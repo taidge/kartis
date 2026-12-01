@@ -89,7 +89,7 @@ jobs:
             git -C "$1" fetch --quiet --depth 1 "https://github.com/glory-rs/$1" "$2"
             git -C "$1" -c core.symlinks=true checkout --quiet --detach FETCH_HEAD
           }
-          checkout_engine glory b082a0a9d5f58d8d90802dd42ad993087af2f185
+          checkout_engine glory 89a96e07889394489472ad6e367df3277fadd9da
           checkout_engine apace 38de803919aab577edaf04bb3126236718685d1c
           checkout_engine takia 237b1174e1668998df1afde187ac74c82ae909ae
           checkout_engine wingy e3570d50929af1a087e77146aa213fdfcbd9d5de
