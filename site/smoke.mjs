@@ -84,8 +84,9 @@ try {
   const geometry=()=>page.locator('#chart-stage .kartis-surface > svg').evaluate(svg=>[...svg.querySelectorAll('path[data-id]')].map(p=>['d','fill','stroke','opacity','data-series'].map(k=>p.getAttribute(k)).join('~')).join('|'));
   const catalogEntries=await page.evaluate(()=>window.kartisExplorer.catalog);
   assert(catalogEntries.length>=35);assert.equal(await page.locator('.catalog-card').count(),catalogEntries.length);
-  assert.equal(await page.locator('.catalog-card .thumbnail > svg').count(),catalogEntries.length);
-  check('35 real Rust-rendered catalog thumbnails');
+  await page.locator('.catalog-card .thumbnail > svg').first().waitFor();
+  assert(await page.locator('.catalog-card .thumbnail > svg').count() < catalogEntries.length);
+  check('offscreen catalog thumbnails are deferred');
   assert.equal(await page.locator('#chart-stage .kartis-surface').count(),1);
   await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating,null,{timeout:10000});
   const mid=await geometry();

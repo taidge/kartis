@@ -23,6 +23,7 @@ web-sys = { version = "=0.3.107", features = [
     "Blob", "BlobPropertyBag", "Clipboard", "CssStyleDeclaration", "Document", "DomRect",
     "DomTokenList", "Element", "Event", "EventTarget", "FocusOptions", "History",
     "HtmlCollection", "HtmlAnchorElement", "HtmlButtonElement", "HtmlElement", "HtmlInputElement",
+    "IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit",
     "KeyboardEvent", "Location", "MediaQueryList", "Navigator", "Node", "NodeList",
     "PageTransitionEvent", "ResizeObserver", "Url", "Window", "console",
 ] }
