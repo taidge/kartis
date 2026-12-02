@@ -66,7 +66,32 @@ try{
 
   try{
 
-   await page.addInitScript(()=>{window.labelCanvasCalls=new WeakMap();const fill=CanvasRenderingContext2D.prototype.fillText,clear=CanvasRenderingContext2D.prototype.clearRect;CanvasRenderingContext2D.prototype.clearRect=function(...args){window.labelCanvasCalls.set(this.canvas,[]);return Reflect.apply(clear,this,args);};CanvasRenderingContext2D.prototype.fillText=function(...args){let calls=window.labelCanvasCalls.get(this.canvas);if(!calls)window.labelCanvasCalls.set(this.canvas,calls=[]);calls.push({text:String(args[0]),point:[args[1],args[2]],matrix:[this.getTransform().a,this.getTransform().b,this.getTransform().c,this.getTransform().d,this.getTransform().e,this.getTransform().f]});return Reflect.apply(fill,this,args);};});
+   await page.addInitScript(()=>{
+    window.labelCanvasCalls=new WeakMap();
+    const proto=CanvasRenderingContext2D.prototype,fill=proto.fillText,clear=proto.clearRect;
+    function bounds(matrix,left,top,right,bottom){
+     const points=[[left,top],[right,top],[left,bottom],[right,bottom]].map(([x,y])=>matrix.transformPoint({x,y}));
+     return {left:Math.min(...points.map(p=>p.x)),top:Math.min(...points.map(p=>p.y)),
+             right:Math.max(...points.map(p=>p.x)),bottom:Math.max(...points.map(p=>p.y))};
+    }
+    proto.clearRect=function(x,y,w,h){
+     const box=bounds(this.getTransform(),x,y,x+w,y+h);
+     const calls=window.labelCanvasCalls.get(this.canvas)||[];
+     // Partial damage leaves glyphs outside the cleared device rectangle intact.
+     window.labelCanvasCalls.set(this.canvas,calls.filter(({ink})=>
+      ink.right<=box.left||ink.left>=box.right||ink.bottom<=box.top||ink.top>=box.bottom));
+     return Reflect.apply(clear,this,arguments);
+    };
+    proto.fillText=function(text,x,y){
+     const m=this.getTransform(),metrics=this.measureText(text);
+     const ink=bounds(m,x-metrics.actualBoundingBoxLeft,y-metrics.actualBoundingBoxAscent,
+                      x+metrics.actualBoundingBoxRight,y+metrics.actualBoundingBoxDescent);
+     const calls=window.labelCanvasCalls.get(this.canvas)||[];
+     calls.push({text:String(text),point:[x,y],matrix:[m.a,m.b,m.c,m.d,m.e,m.f],ink});
+     window.labelCanvasCalls.set(this.canvas,calls);
+     return Reflect.apply(fill,this,arguments);
+    };
+   });
 
    await page.goto(`http://127.0.0.1:${server.address().port}/examples/browser-host/index.html`);await page.waitForFunction(()=>window.hostReady===true);await page.evaluate(()=>{if(document.documentElement.lang!=='en')throw Error('acceptance document must declare authored English lang');document.querySelector('.panels').style.display='none';window.labelIds=new WeakMap();window.labelNextId=1;});
 

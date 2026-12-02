@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- Chart widgets, examples and the showcase use Glory 0.10.0 from crates.io. Applications that pass Glory widgets into Kartis should update both dependencies together.
+
 ## 0.3.0 — 2026-11-22
 
 - Kartis widgets and examples use Glory 0.9. Native chart tests exercise independent trackpad gestures against Apace 0.4.

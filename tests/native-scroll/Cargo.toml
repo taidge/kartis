@@ -18,10 +18,9 @@ glory = { path = "../../../glory/crates/glory", default-features = false, featur
 apace-dom = { path = "../../../apace/packages/apace-dom", default-features = false }
 apace-traits = { path = "../../../apace/packages/apace-traits", default-features = false }
 
-[patch."https://github.com/glory-rs/glory"]
-glory = { path = "../../../glory/crates/glory" }
 
 [patch.crates-io]
+glory = { path = "../../../glory/crates/glory" }
 apace-dom = { path = "../../../apace/packages/apace-dom" }
 apace-paint = { path = "../../../apace/packages/apace-paint" }
 apace-shell = { path = "../../../apace/packages/apace-shell" }
