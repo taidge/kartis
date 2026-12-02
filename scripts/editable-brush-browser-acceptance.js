@@ -187,7 +187,29 @@
       await page.keyboard.down('Shift');await mouse(r,[20,20]);await page.mouse.down();await mouse(r,[30,25]);await page.mouse.up();await page.keyboard.up('Shift');await flush();
       const outside=await state(r);assert(!outside.events.slice(beforeOutside).some(e=>e.other?.startsWith('Interaction(Brush {'))&&rectEqual(outside.editor.selection,[80,80,300,220])&&!outside.editor.active,`${r} outside-extent Shift input created an invisible legacy brush`);
       await page.evaluate(r=>window.hostFixture.editable_brush_configure(r,0,1,false),r);await flush();assert(await page.locator(`#editable-brush-${r} .kartis-editable-brush`).count()===0&&!(await state(r)).editor,`${r} disabling brush left controls`);
-      lifecycle.push({renderer:r,keyboardSelection:true,keyboardHandle:true,accessibleHandles:true,inactiveHandlesUnfocusable:true,currentIds:true,rejectedAtomic:true,callbackReplacement:true,staleQueueRetirement:true,escapeRollback:true,hiddenCancellation:true,hiddenBeforeUp:true,spaceReleaseAcrossGestures:true,outsideExtentArbitration:true,disableCleanup:true});
+      const queued = await page.evaluate(r => {
+        const f = window.hostFixture;
+        const snapshot = () => JSON.parse(f.editable_brush_snapshot(r));
+        f.editable_brush_configure(r, 0, 1, true);
+        f.editable_brush_set(r, [80, 80, 120, 120]);
+        const before = snapshot();
+        f.editable_brush_flush();
+        const enabled = snapshot();
+        f.editable_brush_configure(r, 0, 1, false);
+        const pending = snapshot().pending;
+        let rejection;
+        try { f.editable_brush_set(r, [90, 90, 130, 130]); }
+        catch (error) { rejection = String(error); }
+        const afterRejection = snapshot().pending;
+        f.editable_brush_configure(r, 0, 1, true);
+        f.editable_brush_set(r, [100, 100, 140, 140]);
+        f.editable_brush_flush();
+        return { before, enabled, pending, rejection, afterRejection, recovered: snapshot() };
+      }, r);
+      assert(!queued.before.editor && rectEqual(queued.enabled.editor.selection, [80,80,120,120]), `${r} queued enable and selection must publish in order`);
+      assert(queued.rejection?.includes('not configured') && queued.pending === queued.afterRejection, `${r} queued disable must reject selection immediately`);
+      assert(rectEqual(queued.recovered.editor.selection, [100,100,140,140]), `${r} rejected selection corrupted subsequent commands`);
+      lifecycle.push({renderer:r,keyboardSelection:true,keyboardHandle:true,accessibleHandles:true,inactiveHandlesUnfocusable:true,currentIds:true,rejectedAtomic:true,callbackReplacement:true,staleQueueRetirement:true,escapeRollback:true,hiddenCancellation:true,hiddenBeforeUp:true,spaceReleaseAcrossGestures:true,outsideExtentArbitration:true,disableCleanup:true,queuedConfiguration:true});
     }
     const enhanced=await (0,eval)(extraSource)({page,state,flush,set,mouse,surface,rectEqual,assert,nested:!!options.nested});
     await page.evaluate(()=>window.hostFixture.editable_brush_stop());await flush();
