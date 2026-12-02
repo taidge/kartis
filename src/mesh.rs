@@ -153,12 +153,13 @@ impl PointMesh {
                 c.validate()?;
             }
         }
-        fn build(points: &[MeshPoint], mut ids: Vec<usize>, depth: usize) -> Option<Box<Node>> {
+        fn build(points: &[MeshPoint], ids: &mut [usize], depth: usize) -> Option<Box<Node>> {
             if ids.is_empty() {
                 return None;
             }
             let axis = depth % 2;
-            ids.sort_by(|a, b| {
+            let mid = ids.len() / 2;
+            let (left, point, right) = ids.select_nth_unstable_by(mid, |a, b| {
                 let av = if axis == 0 {
                     points[*a].x
                 } else {
@@ -171,15 +172,15 @@ impl PointMesh {
                 };
                 av.total_cmp(&bv).then_with(|| a.cmp(b))
             });
-            let mid = ids.len() / 2;
             Some(Box::new(Node {
-                point: ids[mid],
+                point: *point,
                 axis,
-                left: build(points, ids[..mid].to_vec(), depth + 1),
-                right: build(points, ids[mid + 1..].to_vec(), depth + 1),
+                left: build(points, left, depth + 1),
+                right: build(points, right, depth + 1),
             }))
         }
-        let root = build(&points, (0..points.len()).collect(), 0);
+        let mut ids: Vec<_> = (0..points.len()).collect();
+        let root = build(&points, &mut ids, 0);
         Ok(Self {
             points,
             root,
