@@ -16,6 +16,53 @@ fn close(a: f64, b: f64) {
 fn number(s: &str) -> f64 {
     s.parse().unwrap()
 }
+
+#[test]
+fn fractional_endpoints_follow_the_selected_linear_tick_profile() {
+    for (domain, legacy, configured) in [
+        ([0., 0.3], vec![0., 0.1, 0.2], vec![0., 0.1, 0.2, 0.3]),
+        (
+            [0.3, 0.6],
+            vec![3. * 0.1, 0.4, 0.5],
+            vec![0.3, 0.4, 0.5, 0.6],
+        ),
+    ] {
+        assert_eq!(
+            ChartScale::new(ScaleKind::Linear, domain, [0., 1.])
+                .unwrap()
+                .ticks(3),
+            legacy
+        );
+        assert_eq!(kartis::scales::ticks(domain, 3), legacy);
+        assert_eq!(
+            ChartScale::with_options(domain, [0., 1.], &Default::default())
+                .unwrap()
+                .ticks(3),
+            configured
+        );
+
+        let descending = [domain[1], domain[0]];
+        assert_eq!(
+            kartis::scales::ticks(descending, 3),
+            legacy.into_iter().rev().collect::<Vec<_>>()
+        );
+        assert_eq!(
+            ChartScale::with_options(descending, [0., 1.], &Default::default())
+                .unwrap()
+                .ticks(3),
+            configured.into_iter().rev().collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn legacy_linear_ticks_preserve_bounds_when_the_span_overflows() {
+    for domain in [[-f64::MAX, f64::MAX], [f64::MAX, -f64::MAX]] {
+        assert_eq!(kartis::scales::ticks(domain, 3), domain);
+        assert!(kartis::scales::ticks(domain, 0).is_empty());
+    }
+}
+
 fn values(s: &str) -> Vec<f64> {
     if s.is_empty() {
         vec![]
