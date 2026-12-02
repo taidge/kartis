@@ -1,3 +1,4 @@
+import {chooseInPage} from './picker-test-helpers.mjs';
 // Compare individually triggered showcase springs against an independent instant mount.
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
@@ -62,7 +63,7 @@ async function audit({slug, renderer, compareFrames = false}) {
     let prior = action === 'entrance' ? null : await pixels();
     const oldSeed = api.snapshot().seed;
     const beforePaints = fullPaints;
-    trigger();
+    await trigger();
     const mounted = surface().parentNode;
     prior ??= await pixels();
     const samples = [];
@@ -108,13 +109,9 @@ async function audit({slug, renderer, compareFrames = false}) {
   motion(true);
   const results = [];
   results.push(await read('entrance',()=>navigate(slug)));
-  const variants = [...el('variant-select').options].map(option=>option.value);
+  const variants = [...el('variant-select').querySelectorAll('select option:not([data-gly-placeholder])')].map(option=>option.value);
   for (const variant of [...variants.slice(1), variants[0]]) {
-    results.push(await read('configuration',()=>{
-      const select = el('variant-select');
-      select.value = variant;
-      select.dispatchEvent(new Event('change',{bubbles:true}));
-    }));
+    results.push(await read('configuration',()=>window.choosePicker(el('variant-select'), variant)));
   }
   results.push(await read('data',()=>el('new-data').click()));
   return results;
@@ -124,6 +121,7 @@ async function openAudit(browser,url,errors,deviceScaleFactor=1,full=false) {
   const page = await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor,reducedMotion:'no-preference'});
   page.on('pageerror', error=>errors.push(String(error)));
   await page.addInitScript(installFrameClock,full);
+  await page.addInitScript({content: 'window.choosePicker = ' + chooseInPage.toString()});
   await page.goto(new URL('#chart/bar',url).href);
   await page.waitForFunction(()=>window.kartisExplorer?.catalog?.length===35,null,{polling:40});
   return page;

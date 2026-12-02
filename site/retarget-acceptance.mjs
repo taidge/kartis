@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 
@@ -9,7 +10,7 @@ export async function checkRetargeting(page, select, settle, paint, slugs, setti
     for (const renderer of ['svg','canvas']) {
       await page.locator('#renderer-'+renderer).click();
       await page.locator('#animation-enabled').check();
-      await page.locator('#spring-preset').selectOption('gentle');
+      await choose(page.locator('#spring-preset'), 'gentle');
       await settle();
       const ink = async () => {
         if (renderer==='canvas') return (await paint()).sha256;
@@ -22,9 +23,9 @@ export async function checkRetargeting(page, select, settle, paint, slugs, setti
         let control;
         if(setting!=='layout') control=page.locator('#chart-option-'+setting);
         else if(slug==='bump') control=page.locator('#variant-select');
-        else control=page.locator('#chart-controls [data-group="Layout"] select').last();
-        const index = await control.evaluate(node=>node.selectedIndex===0?1:0);
-        await control.selectOption({index});
+        else control=page.locator('#chart-controls [data-group="Layout"] .chart-picker').last();
+        const index = await control.evaluate(node=>node.querySelector('select').value===node.querySelector('option:not([data-gly-placeholder])').value?1:0);
+        await choose(control, index);
       };
       const shuffle = () => page.locator('#new-data').click();
       for (const configFirst of [true,false]) {
@@ -36,11 +37,16 @@ export async function checkRetargeting(page, select, settle, paint, slugs, setti
         await first();
         await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating);
         frames.add(await ink());
-        const secondEvent = configFirst ? 'click' : 'change';
-        const interrupted = page.evaluate(eventName => new Promise(resolve => {
-          document.addEventListener(eventName,()=>resolve(window.kartisExplorer.snapshot().animating),
-            {once:true,capture:true});
-        }), secondEvent);
+        const interrupted = page.evaluate(configFirst => new Promise(resolve => {
+          const selector = configFirst ? '#new-data' : '[role=option]';
+          const capture = event => {
+            if (event.target.closest(selector)) {
+              document.removeEventListener('click', capture, true);
+              resolve(window.kartisExplorer.snapshot().animating);
+            }
+          };
+          document.addEventListener('click', capture, true);
+        }), configFirst);
         await second();
         assert(await interrupted,slug+'/'+renderer+' receives the second change during the first spring');
         await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating);

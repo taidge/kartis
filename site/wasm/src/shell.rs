@@ -1,15 +1,15 @@
 use std::cell::RefCell;
 
-use glory::Widget;
-use glory::render::{SelectEntry, SelectOption, SelectProps, SelectSelection};
 use glory::ui::{self, FieldPart, Role, SemanticId, Semantics, TextKind};
 use glory::web::WebApp;
+use glory::{Cage, Widget};
 use wasm_bindgen::JsValue;
 use web_sys::{Document, Element};
 
-use crate::{catalog, navigation};
+use crate::{catalog, navigation, page};
 
 thread_local! {
+    static SPRING_PRESET: std::cell::Cell<Option<Cage<Option<String>>>> = const { std::cell::Cell::new(None) };
     static SHELL: RefCell<Option<WebApp>> = const { RefCell::new(None) };
     static CONFIGURATION: RefCell<Option<(WebApp, WebApp)>> = const { RefCell::new(None) };
 }
@@ -87,28 +87,62 @@ fn label(control: &str) -> ui::View {
     })))
 }
 
-fn picker(key: &str, choices: &[(&str, &str)], selected: &str) -> ui::Select {
-    let mut entries = Vec::with_capacity(choices.len());
-    let mut keys = Vec::new();
-    for (index, &(value, caption)) in choices.iter().enumerate() {
-        let key = id(&format!("choice-{index}"));
-        if value == selected {
-            keys.push(key.clone());
-        }
-        entries.push(SelectEntry::Option(SelectOption {
-            key,
-            value: value.into(),
-            label: caption.into(),
-            disabled: false,
-        }));
+fn picker<F, G>(
+    key: &str,
+    caption: &'static str,
+    choices: &'static [(&str, &str)],
+    configure: F,
+    changed: G,
+) -> ui::View
+where
+    F: Fn(sapid::Select) -> sapid::Select + 'static,
+    G: Fn(String) -> Result<(), JsValue> + Copy + 'static,
+{
+    let namespace = key.to_owned();
+    let theme = sapid::Theme {
+        accent_soft: glory::style::Color(82, 161, 123, 64),
+        ..sapid::Theme::light()
+    };
+    block(key, "chart-picker").fill(sapid::field(key).theme(theme).label(caption).control(
+        move |field| {
+            let select = sapid::select(&namespace)
+                .field(field)
+                .options(
+                    choices
+                        .iter()
+                        .map(|&(value, label)| sapid::select_option(value, label)),
+                )
+                .on_value_change(move |value| {
+                    if let Some(value) = value
+                        && let Err(error) = changed(value)
+                    {
+                        page::report(error);
+                    }
+                });
+            configure(select)
+        },
+    ))
+}
+
+fn spring_picker() -> impl Widget {
+    ui::widget(|scope| {
+        let preset = scope.cage(Some("default".to_owned()));
+        SPRING_PRESET.set(Some(preset));
+        picker(
+            "spring-preset",
+            "Spring preset",
+            SPRINGS,
+            move |select| select.value(preset),
+            page::change_spring,
+        )
+        .show_in(scope)
+    })
+}
+
+pub(crate) fn set_spring_preset(value: &str) {
+    if let Some(preset) = SPRING_PRESET.get() {
+        preset.revise(|current| *current = Some(value.to_owned()));
     }
-    ui::select()
-        .semantics(identified(key))
-        .configuration(SelectProps {
-            entries: entries.into(),
-            selection: SelectSelection { keys, revision: 0 },
-            ..Default::default()
-        })
 }
 
 fn toolbar() -> impl Widget {
@@ -299,8 +333,7 @@ fn settings() -> impl Widget {
                     ui::view().role(Role::Section).fill((
                         heading(3, "motion-title", "Motion"),
                         check("animation-enabled", "Animate updates"),
-                        label("spring-preset").fill(text("", "Spring preset")),
-                        picker("spring-preset", SPRINGS, "default"),
+                        spring_picker(),
                         STIFFNESS.widget(),
                         DAMPING.widget(),
                         button("replay-entrance", "small-button", "Replay entrance"),
@@ -446,13 +479,6 @@ fn attributes(doc: &Document, key: &str, pairs: &[(&str, &str)]) -> Result<(), J
     Ok(())
 }
 
-fn remove_placeholders(root: &Element) -> Result<(), JsValue> {
-    while let Some(option) = root.query_selector("option[data-gly-placeholder]")? {
-        option.remove();
-    }
-    Ok(())
-}
-
 pub(crate) fn mount(root: Element) -> Result<(), JsValue> {
     let doc = root
         .owner_document()
@@ -547,7 +573,6 @@ pub(crate) fn mount(root: Element) -> Result<(), JsValue> {
         // The browser exposes the live checked property to assistive technology.
         by_id(&doc, key)?.remove_attribute("aria-checked")?;
     }
-    remove_placeholders(&root)?;
     let variant =
         glory::web::launch(by_id(&doc, "variant-field")?, ui::fragment(())).map_err(err)?;
     let controls =
@@ -574,10 +599,14 @@ fn groups(slug: &str, settings: &catalog::Settings) -> impl Widget + use<> {
                 .0
                 .get(control.key)
                 .map_or(control.choices[0].0, String::as_str);
-            fields.push(Box::new(ui::view().fill((
-                label(&key).fill(text("", control.label)),
-                picker(&key, control.choices, selected),
-            ))));
+            let selected = selected.to_owned();
+            fields.push(Box::new(picker(
+                &key,
+                control.label,
+                control.choices,
+                move |select| select.default_value(Some(selected.clone())),
+                move |value| page::change_setting(control, value),
+            )));
         }
         groups.push(
             ui::view()
@@ -604,13 +633,19 @@ pub(crate) fn configure(
             .as_ref()
             .ok_or_else(|| err("Showcase settings are not mounted"))?;
         variants.app().clear().map_err(err)?;
-        variants
-            .app()
-            .mount(ui::fragment((
-                label("variant-select").fill(text("", "Layout / shape")),
-                picker("variant-select", choices, variant),
-            )))
-            .map_err(err)?;
+        if !choices.is_empty() {
+            let selected = variant.to_owned();
+            variants
+                .app()
+                .mount(picker(
+                    "variant-select",
+                    "Layout / shape",
+                    choices,
+                    move |select| select.default_value(Some(selected.clone())),
+                    page::change_variant,
+                ))
+                .map_err(err)?;
+        }
         controls.app().clear().map_err(err)?;
         controls.app().mount(groups(slug, settings)).map_err(err)?;
         Ok::<_, JsValue>(())
@@ -625,16 +660,6 @@ pub(crate) fn configure(
         } else {
             el.remove_attribute("hidden")?;
         }
-    }
-    let controls = by_id(&doc, "chart-controls")?;
-    remove_placeholders(&by_id(&doc, "variant-field")?)?;
-    remove_placeholders(&controls)?;
-    for control in catalog::controls(slug) {
-        attributes(
-            &doc,
-            &format!("chart-option-{}", control.key),
-            &[("data-setting", control.key)],
-        )?;
     }
     for (group, entries) in catalog::control_groups(slug) {
         if let Some(first) = entries.first() {

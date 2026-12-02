@@ -170,7 +170,15 @@ main, #collection, #chart-settings, #detail-mount { scroll-margin-top: calc(var(
 .chart-properties { min-inline-size: 0; padding: 12px 0 0; margin-top: 19px; border: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,185px),1fr)); gap: 12px 15px; }
 .chart-properties legend { padding: 0 9px 0 0; font-size: 16px; font-weight: 650; }
 .settings label { display: block; font-size: 15px; font-weight: 550; margin-bottom: 6px; }
-.settings select { width: 100%; padding: 8px 10px; background: var(--surface); border: 1px solid var(--strong-line); border-radius: 5px; min-height: 42px; font-size: 16px; }
+.chart-picker { min-width: 0; }
+/* Sapid writes its theme defaults inline. Use the active site palette and type scale. */
+.chart-picker .sapid-field-label { color: var(--ink) !important; margin: 0; font: 550 15px/1.5 var(--body) !important; }
+.chart-picker .sapid-select, .sapid-select-listbox { background: var(--surface) !important; border-color: var(--strong-line) !important; }
+.chart-picker .sapid-select { min-height: 42px !important; color: var(--ink) !important; font: 400 16px/1.4 var(--body) !important; }
+.chart-picker .sapid-select:hover, .chart-picker .sapid-select[aria-expanded=true] { border-color: var(--accent) !important; }
+.chart-picker .sapid-select-chevron path { stroke: var(--muted); }
+.sapid-select-listbox { box-shadow: 0 5px 16px #10251c26; }
+.sapid-select-listbox .sapid-select-option { display: flex; align-items: center; gap: 8px; text-align: left; color: var(--ink) !important; font: 400 16px/1.4 var(--body) !important; }
 .settings input[type=range] { display: block; width: 100%; min-height: 26px; accent-color: var(--accent); margin: 0 0 13px; }
 .settings label[for=spring-stiffness], #bump-controls { margin-top: 16px; }
 .settings .range-output { float: right; font-variant-numeric: tabular-nums; color: var(--accent); }

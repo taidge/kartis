@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 
@@ -14,7 +15,7 @@ export async function checkVisualControls(page,catalog,select,settle,paint) {
     assert(visual.some(c=>c.key==='label-mode'),slug+' has data labels');
     assert.equal(new Set(controls.map(c=>c.key)).size,controls.length,slug+' has unique settings');
     await select(slug);
-    await page.locator('#variant-select').selectOption(variants[0].value);
+    await choose(page.locator('#variant-select'), variants[0].value);
     for(const renderer of ['svg','canvas']) {
       await page.locator('#renderer-'+renderer).click();
       const initial=await settle();
@@ -24,26 +25,26 @@ export async function checkVisualControls(page,catalog,select,settle,paint) {
         const picker=page.locator('#chart-option-'+control.key);
         const observed=new Set([baseline]);
         for(const [value] of control.choices.slice(1)) {
-          await picker.selectOption(value);
+          await choose(picker, value);
           const updated=await settle();
           assert.equal(updated.settings[control.key],value);
           assert.equal(updated.seed,initial.seed);
           observed.add(await ink());
         }
         assert.equal(observed.size,control.choices.length,`${slug}/${renderer}/${control.key} choices change paint`);
-        await picker.selectOption(control.choices[0][0]);
+        await choose(picker, control.choices[0][0]);
         await settle();
         assert.equal(await ink(),baseline,`${slug}/${renderer} restores ${control.key}`);
       }
       for(const control of visual) {
-        await page.locator('#chart-option-'+control.key).selectOption(control.choices[1][0]);
+        await choose(page.locator('#chart-option-'+control.key), control.choices[1][0]);
       }
       const combined=await settle();
       assert.equal(combined.seed,initial.seed);
       assert.notEqual(await ink(),baseline);
       for(const control of visual) {
         assert.equal(combined.settings[control.key],control.choices[1][0]);
-        await page.locator('#chart-option-'+control.key).selectOption(control.choices[0][0]);
+        await choose(page.locator('#chart-option-'+control.key), control.choices[0][0]);
       }
       await settle();
       assert.equal(await ink(),baseline);

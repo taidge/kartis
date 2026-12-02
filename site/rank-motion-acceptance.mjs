@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 
 async function settledInk(surface) {
@@ -50,7 +51,7 @@ async function checkLabelBounds(page, settle, slug, width) {
   await settle();
   await page.locator('#animation-enabled').uncheck();
   await page.locator('#renderer-svg').click();
-  await page.locator('#chart-option-label-size').selectOption('default');
+  await choose(page.locator('#chart-option-label-size'), 'default');
   await page.locator('#plot-spacing').evaluate(slider => {
     slider.value='100';
     slider.dispatchEvent(new Event('change',{bubbles:true}));
@@ -58,7 +59,7 @@ async function checkLabelBounds(page, settle, slug, width) {
   await settle();
   for (const large of [false,true]) {
     if (large) {
-      await page.locator('#chart-option-label-size').selectOption('large');
+      await choose(page.locator('#chart-option-label-size'), 'large');
       await page.locator('#plot-spacing').evaluate(slider => {
         slider.value=slider.min;
         slider.dispatchEvent(new Event('change',{bubbles:true}));
@@ -103,7 +104,7 @@ export async function checkRankMotion(explorerPage) {
         await page.locator('#chart-nav [data-slug="line"]').click();
         await page.locator('#renderer-'+renderer).click();
         await page.locator('#animation-enabled').check();
-        await page.locator('#spring-preset').selectOption('gentle');
+        await choose(page.locator('#spring-preset'), 'gentle');
         await settle();
         await page.locator('#chart-nav [data-slug="'+slug+'"]').click();
         await page.waitForFunction(() => window.kartisExplorer.snapshot().animating);
@@ -123,9 +124,7 @@ export async function checkRankMotion(explorerPage) {
             assert(cubics.length>=3 && cubics.every(n=>n>=10), name+' retained native cubics in all moving series: '+cubics);
             return Math.min(...cubics);
           };
-          const setCurve = value => page.locator('#variant-select').evaluate((select,value) => {
-            select.value=value; select.dispatchEvent(new Event('change',{bubbles:true}));
-          },value);
+          const setCurve = value => choose(page.locator('#variant-select'), value);
           await page.locator('#new-data').click();
           const data = await frame();
           await setCurve('linear');

@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 
 // Observe the actual plotted layer separately from the tooltip and hover outline.
@@ -53,7 +54,7 @@ async function checkHeatmapMotion(page, surface, renderer, select, settle, first
   const animation = page.locator('#animation-enabled');
   const preset = page.locator('#spring-preset');
   const wasEnabled = await animation.isChecked();
-  const originalPreset = await preset.inputValue();
+  const originalPreset = await preset.locator('select').inputValue();
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const paintHash = () => surface.evaluate(async (node, renderer) => {
     const base = node.querySelector(':scope > ' + renderer);
@@ -65,7 +66,7 @@ async function checkHeatmapMotion(page, surface, renderer, select, settle, first
   try {
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await animation.check();
-    await preset.selectOption('gentle');
+    await choose(preset, 'gentle');
     const start = await settle();
     await surface.scrollIntoViewIfNeeded();
     await move(first);
@@ -74,10 +75,7 @@ async function checkHeatmapMotion(page, surface, renderer, select, settle, first
     await page.waitForFunction(() => window.kartisExplorer.snapshot().animating);
     const liveSurface = await surface.elementHandle();
     try {
-      await preset.evaluate(node => {
-        node.value = 'wobbly';
-        node.dispatchEvent(new Event('change', {bubbles:true}));
-      });
+      await choose(preset, 'wobbly');
       assert(await liveSurface.evaluate(node => node === document.querySelector('#chart-stage .kartis-surface')),
         renderer + ' changing the running spring preserves its chart');
     } finally { await liveSurface.dispose(); }
@@ -102,7 +100,7 @@ async function checkHeatmapMotion(page, surface, renderer, select, settle, first
     assert.equal(await paintHash(), final, renderer + ' settled heat map matches direct rendering');
     return {duringSpring: true, distinctFrames: 3, settledMatchesDirect: true, idleRetained: true};
   } finally {
-    await preset.selectOption(originalPreset);
+    await choose(preset, originalPreset);
     await animation.setChecked(wasEnabled);
     await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
     await settle();
@@ -121,7 +119,7 @@ export async function checkHoverPainting(page, select, settle) {
     for (const renderer of ['svg', 'canvas']) {
       const context = slug + '/' + renderer;
       await page.locator('#renderer-svg').click();
-      await content.selectOption('detail');
+      await choose(content, 'detail');
       await settle();
       await surface.scrollIntoViewIfNeeded();
       const [first, second] = await referenceTargets(surface);
@@ -170,14 +168,14 @@ export async function checkHoverPainting(page, select, settle) {
         await idleBase.evaluate(probe => probe.stop());
         await idleBase.dispose();
       }
-      await content.selectOption('hidden');
+      await choose(content, 'hidden');
       await settle();
       await surface.scrollIntoViewIfNeeded();
       await move(first);
       await tip.waitFor({state: 'hidden'});
       assert(await outline.first().isVisible(), context + ' still indicates the hit with tooltips hidden');
       await leave();
-      await content.selectOption('detail');
+      await choose(content, 'detail');
       const before = await settle();
       const updateBase = await surface.evaluateHandle(watchBase, renderer);
       try {

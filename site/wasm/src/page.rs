@@ -9,6 +9,7 @@ use crate::{SELECTION, Selection, catalog, js, navigation, shell};
 
 mod controls;
 mod events;
+pub(crate) use controls::{change_setting, change_spring, change_variant};
 pub(crate) use events::listen;
 
 type Result<T = ()> = std::result::Result<T, JsValue>;
