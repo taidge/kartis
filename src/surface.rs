@@ -312,6 +312,13 @@ impl SurfaceModel {
     pub fn scene(&self) -> &Scene {
         &self.scene
     }
+    pub(crate) fn visible_scene(&self) -> std::borrow::Cow<'_, Scene> {
+        if self.hidden.is_empty() {
+            std::borrow::Cow::Borrowed(self.scene())
+        } else {
+            std::borrow::Cow::Owned(self.scene.without_series(&self.hidden))
+        }
+    }
     /// Browser SVG literal layers project real original Mark indices. The
     /// authoritative Scene, sites and canonical business map remain complete.
     #[cfg(any(test, all(feature = "web", target_arch = "wasm32")))]
@@ -988,8 +995,7 @@ impl SurfaceModel {
             None
         } else {
             let mut source = self
-                .scene
-                .without_series(&self.hidden)
+                .visible_scene()
                 .without_mark_ink(&self.widget_replacements);
             let mesh = if self.interaction.is_some() {
                 let positions = source
@@ -1844,8 +1850,7 @@ impl SurfaceModel {
     fn brush_ids(&self, bounds: Brush) -> Result<Vec<String>> {
         bounds.select(
             &self
-                .scene
-                .without_series(&self.hidden)
+                .visible_scene()
                 .without_mark_ink(&self.widget_replacements),
         )
     }

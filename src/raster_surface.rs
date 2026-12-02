@@ -349,7 +349,7 @@ fn validate_source(source: &str) -> Result<()> {
     )
 }
 fn visual(model: &SurfaceModel, highlight: bool) -> Result<Scene> {
-    let mut scene = model.scene().without_series(model.hidden());
+    let mut scene = model.visible_scene().into_owned();
     if highlight {
         let active = model
             .hovered()
