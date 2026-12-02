@@ -59,6 +59,7 @@ def main():
         if not bindgen:
             raise RuntimeError("Add Cargo's normal bin directory to PATH, then run the build again")
     metadata = json.loads(run(cargo + ["metadata", "--no-deps", "--format-version", "1", "--locked"], capture=True))
+    site_version = next(pkg["version"] for pkg in metadata["packages"] if pkg["name"] == "kartis-site")
     target = Path(metadata["target_directory"])
     run(cargo + ["build", "--locked", "--release", "--target", "wasm32-unknown-unknown"])
     out = fresh_output()
@@ -104,7 +105,7 @@ def main():
     except OSError:
         commit = ""
     (out / "build.json").write_text(json.dumps({
-        "version": "0.2.0", "target": "wasm32-unknown-unknown", "profile": "release",
+        "version": site_version, "target": "wasm32-unknown-unknown", "profile": "release",
         "source_commit": commit if re.fullmatch(r"[0-9a-fA-F]{40}", commit) else None,
         "asset_revision": asset_revision,
         "wasm_bindgen": VERSION, "assets": assets,

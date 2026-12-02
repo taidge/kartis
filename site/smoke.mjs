@@ -59,6 +59,8 @@ try {
   const manifestResponse=await page.request.get(new URL('/build.json',url).href);
   assert(manifestResponse.ok(),'published build manifest is available');
   const manifest=await manifestResponse.json();
+  assert.equal(await page.locator('.topbar .version').textContent(), 'v' + manifest.version,
+    'manifest version matches the compiled showcase package');
   assert.match(manifest.asset_revision,/^[0-9a-f]{64}$/);
   const assetPrefix='/assets/'+manifest.asset_revision+'/';
   const runtimeResponses=cacheResponses.filter(r=>/\.(?:js|css|wasm)$/.test(new URL(r.url).pathname));
