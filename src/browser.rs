@@ -509,6 +509,8 @@ struct Engine {
     alive: Cell<bool>,
     processing: Cell<bool>,
     queue: RefCell<VecDeque<Input>>,
+    // Admission state for programmatic brush commands still in the FIFO.
+    pending_brush_model: RefCell<Option<Box<SurfaceModel>>>,
     resize_pending: Cell<bool>,
     pending_reduced: Cell<Option<bool>>,
     ticket: Cell<Option<i32>>,
@@ -924,6 +926,7 @@ impl BrowserChart {
             alive: Cell::new(true),
             processing: Cell::new(false),
             queue: RefCell::new(VecDeque::new()),
+            pending_brush_model: RefCell::default(),
             resize_pending: Cell::new(false),
             pending_reduced: Cell::new(None),
             ticket: Cell::new(None),
@@ -1512,33 +1515,17 @@ impl BrowserHandle {
         options: Option<EditableBrushOptions>,
         policy: BrushReconfigure,
     ) -> Result<()> {
-        let engine = self.engine()?;
-        {
-            let state = engine.state.borrow();
-            let state = state
-                .as_ref()
-                .ok_or_else(|| ChartError("browser chart is stopped".into()))?;
-            let mut candidate = state.model.clone();
-            candidate.configure_editable_brush(options, policy)?;
-        }
-        engine.try_enqueue(Input::EditableBrush(editable_brush::Command::Configure(
-            options, policy,
-        )))
+        self.engine()?.queue_brush_update(|model| {
+            model.configure_editable_brush(options, policy)?;
+            Ok(editable_brush::Command::Configure(options, policy))
+        })
     }
     /// Set or clear a persistent selection, retiring any older gesture.
     pub fn set_brush_selection(&self, selection: Option<Brush>) -> Result<()> {
-        let engine = self.engine()?;
-        {
-            let state = engine.state.borrow();
-            let state = state
-                .as_ref()
-                .ok_or_else(|| ChartError("browser chart is stopped".into()))?;
-            let mut candidate = state.model.clone();
-            candidate.set_brush_selection(selection)?;
-        }
-        engine.try_enqueue(Input::EditableBrush(editable_brush::Command::Selection(
-            selection,
-        )))
+        self.engine()?.queue_brush_update(|model| {
+            model.set_brush_selection(selection)?;
+            Ok(editable_brush::Command::Selection(selection))
+        })
     }
     pub fn flush(&self) -> Result<()> {
         let e = self.engine()?;
@@ -1628,6 +1615,21 @@ impl Engine {
             *self.fault.borrow_mut() = Some(error);
         }
     }
+    fn queue_brush_update(
+        &self,
+        validate: impl FnOnce(&mut SurfaceModel) -> Result<editable_brush::Command>,
+    ) -> Result<()> {
+        let state = self.state.borrow();
+        let state = state
+            .as_ref()
+            .ok_or_else(|| ChartError("browser chart is stopped".into()))?;
+        let mut pending = self.pending_brush_model.borrow_mut();
+        let mut candidate = pending.as_deref().unwrap_or(&state.model).clone();
+        let command = validate(&mut candidate)?;
+        self.try_enqueue(Input::EditableBrush(command))?;
+        *pending = Some(Box::new(candidate));
+        Ok(())
+    }
     fn try_enqueue(&self, input: Input) -> Result<()> {
         scene::ensure(self.alive.get(), "browser chart is stopped")?;
         if let Input::ReducedMotion(value) = input {
@@ -1697,6 +1699,7 @@ impl Engine {
         }
         self.listeners.borrow_mut().clear();
         let queued = std::mem::take(&mut *self.queue.borrow_mut());
+        self.pending_brush_model.borrow_mut().take();
         drop(queued);
         self.resize_pending.set(false);
         self.pending_reduced.set(None);
@@ -2222,6 +2225,7 @@ impl Engine {
             inputs.push(Input::ReducedMotion(value));
         }
         inputs.extend(self.queue.borrow_mut().drain(..));
+        self.pending_brush_model.borrow_mut().take();
         if self.resize_pending.replace(false) {
             inputs.push(Input::Resize);
         }
