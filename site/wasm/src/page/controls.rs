@@ -1,25 +1,28 @@
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{Blob, BlobPropertyBag, HtmlAnchorElement, HtmlInputElement, HtmlSelectElement, Url};
+use web_sys::{Blob, BlobPropertyBag, HtmlAnchorElement, HtmlInputElement, Url};
 
 use super::*;
 
 pub(super) fn input(id: &str) -> Result<HtmlInputElement> {
     el(id)?.dyn_into().map_err(Into::into)
 }
-fn select(id: &str) -> Result<HtmlSelectElement> {
-    el(id)?.dyn_into().map_err(Into::into)
+pub(crate) fn change_variant(variant: String) -> Result {
+    layout(variant, selection().settings)
 }
-fn layout() -> Result {
+
+pub(crate) fn change_setting(control: &catalog::Control, value: String) -> Result {
     let current = selection();
-    let variant = select("variant-select")?.value();
-    let spacing = input("plot-spacing")?.value().parse::<u32>().map_err(js)?;
-    let mut settings = catalog::Settings::default();
-    for control in catalog::controls(&current.slug) {
-        let value = select(&format!("chart-option-{}", control.key))?.value();
-        if value != control.choices[0].0 {
-            settings.0.insert(control.key.into(), value);
-        }
+    let mut settings = current.settings;
+    if value == control.choices[0].0 {
+        settings.0.remove(control.key);
+    } else {
+        settings.0.insert(control.key.into(), value);
     }
+    layout(current.variant, settings)
+}
+
+fn layout(variant: String, settings: catalog::Settings) -> Result {
+    let spacing = input("plot-spacing")?.value().parse::<u32>().map_err(js)?;
     crate::configure_chart(
         &serde_json::json!([variant, settings.0]).to_string(),
         spacing,
@@ -28,7 +31,7 @@ fn layout() -> Result {
     )?;
     LAYOUTS.with(|cell| {
         cell.borrow_mut().insert(
-            current.slug,
+            selection().slug,
             Layout {
                 variant,
                 spacing,
@@ -41,12 +44,8 @@ fn layout() -> Result {
     panels()?;
     sync()
 }
-fn change_spring(custom: bool) -> Result {
-    let selector = select("spring-preset")?;
-    if custom {
-        selector.set_value("custom");
-    }
-    let mut preset = selector.value();
+pub(crate) fn change_spring(value: String) -> Result {
+    let mut preset = value.clone();
     let stiffness = input("spring-stiffness")?;
     let damping = input("spring-damping")?;
     if preset == "custom" {
@@ -59,6 +58,7 @@ fn change_spring(custom: bool) -> Result {
     text("stiffness-value", &stiffness.value())?;
     text("damping-value", &damping.value())?;
     crate::configure_motion(selection().animate, &preset)?;
+    shell::set_spring_preset(&value);
     sync()
 }
 pub(super) fn change(node: &Element) -> Result {
@@ -67,10 +67,11 @@ pub(super) fn change(node: &Element) -> Result {
             crate::configure_motion(input("animation-enabled")?.checked(), &selection().preset)?;
             sync()
         }
-        "spring-preset" => change_spring(false),
-        "spring-stiffness" | "spring-damping" => change_spring(true),
-        "variant-select" | "plot-spacing" | "bump-width" | "bump-labels" => layout(),
-        _ if node.has_attribute("data-setting") => layout(),
+        "spring-stiffness" | "spring-damping" => change_spring("custom".into()),
+        "plot-spacing" | "bump-width" | "bump-labels" => {
+            let current = selection();
+            layout(current.variant, current.settings)
+        }
         _ => Ok(()),
     }
 }

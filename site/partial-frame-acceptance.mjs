@@ -1,3 +1,4 @@
+import {chooseInPage} from './picker-test-helpers.mjs';
 // Run after building the site and installing Playwright's Chromium and Firefox.
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
@@ -29,8 +30,7 @@ async function runPieFrames() {
   };
   const change = key => {
     const option = $('#chart-option-'+key);
-    option.selectedIndex = 1;
-    option.dispatchEvent(new Event('change',{bubbles:true}));
+    return window.choosePicker(option, 1);
   };
   api.select('pie');
   $('#renderer-canvas').click();
@@ -43,8 +43,8 @@ async function runPieFrames() {
   const checkpoints = new Set([0,1,2,4,5,6,9,10,11,14,15,16,19,25,35,50,80,119]);
   for (let i=0; i<120; i++) {
     if (i===0 || i===15) $('#new-data').click();
-    if (i===5) change('label-mode');
-    if (i===10) change('palette');
+    if (i===5) await change('label-mode');
+    if (i===10) await change('palette');
     if (window.advanceChartFrame()) invalidations++;
     if (checkpoints.has(i)) {
       samples.push(await readPixels());
@@ -68,6 +68,7 @@ async function pie(url, errors) {
       const page = await browser.newPage({viewport,deviceScaleFactor:1.25,reducedMotion:'no-preference'});
       page.on('pageerror', e => errors.push(String(e)));
       await page.addInitScript(installFrameClock,full);
+      await page.addInitScript({content: 'window.choosePicker = ' + chooseInPage.toString()});
       await page.goto(new URL('#chart/heatmap',url).href);
       await page.waitForFunction(() => window.kartisExplorer?.catalog?.length===35, null,{polling:40});
       return page.evaluate(runPieFrames);
@@ -94,6 +95,7 @@ async function labels(url, errors) {
   try {
     const page = await browser.newPage({viewport,deviceScaleFactor:1,reducedMotion:'reduce'});
     page.on('pageerror',e => errors.push(String(e)));
+    await page.addInitScript({content: 'window.choosePicker = ' + chooseInPage.toString()});
     await page.goto(new URL('#chart/line',url).href);
     await page.waitForFunction(() => window.kartisExplorer?.catalog?.length===35);
     const results = [];
@@ -119,8 +121,7 @@ async function labels(url, errors) {
         await settle();
         const canvas = surface(), before = pixels(canvas);
         const option = $('#chart-option-label-mode');
-        option.value='featured';
-        option.dispatchEvent(new Event('change',{bubbles:true}));
+        await window.choosePicker(option, 'featured');
         await settle();
         const after = pixels(canvas), target = api.targetSvg();
         if (surface()!==canvas || !after.data.some((v,i)=>v!==before.data[i])) throw Error(slug+' label change did not paint');

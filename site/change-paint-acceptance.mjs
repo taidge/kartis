@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 
@@ -145,10 +146,10 @@ export async function checkChangePainting(explorerPage) {
     return settle();
   };
   const animation = page.locator('#animation-enabled');
-  const option = (key, value) => page.locator('#chart-option-' + key).selectOption(value);
+  const option = (key, value) => choose(page.locator('#chart-option-' + key), value);
   const defaultLayout = async () => {
-    for (const picker of await page.locator('#chart-controls select, #variant-select').all()) {
-      await picker.selectOption({index:0});
+    for (const picker of await page.locator('#chart-controls .chart-picker, #variant-select').all()) {
+      await choose(picker, 0);
     }
     await settle();
   };
@@ -257,8 +258,8 @@ export async function checkChangePainting(explorerPage) {
       await settle();
       await run('enable animation', () => animation.check(), 'no-ink');
       const spring = page.locator('#spring-preset');
-      const nextSpring = await spring.inputValue() === 'gentle' ? 'default' : 'gentle';
-      await run('change spring', () => spring.selectOption(nextSpring), 'no-ink');
+      const nextSpring = await spring.locator('select').inputValue() === 'gentle' ? 'default' : 'gentle';
+      await run('change spring', () => choose(spring, nextSpring), 'no-ink');
       await run('animate X tick removal', () => option('axis-x','hide'), 'axis-motion');
       await option('axis-x','show');
       await settle();

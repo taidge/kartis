@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 import assert from 'node:assert/strict';
 
 // Exercise the same native mark in the SVG chart and the Canvas hit tester.
@@ -38,18 +39,18 @@ export async function checkBrowserPresentation(page, select, settle) {
       await tip.waitFor({state:'visible'});
       const detail = await tip.textContent();
       assert(detail.includes(':'), renderer + ' native detail tooltip');
-      await option('tooltip-content').selectOption('value');
-      await option('tooltip-format').selectOption('fixed');
-      await option('tooltip-style').selectOption('light');
+      await choose(option('tooltip-content'), 'value');
+      await choose(option('tooltip-format'), 'fixed');
+      await choose(option('tooltip-style'), 'light');
       await hover();
       assert.match(await tip.textContent(), /^-?\d+\.\d{2}$/);
       assert.equal(await tip.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(251, 253, 248)');
-      await option('tooltip-content').selectOption('hidden');
+      await choose(option('tooltip-content'), 'hidden');
       await hover();
       await tip.waitFor({state:'hidden'});
       // Restore the same native pointer target, formatter and colours.
       for (const [key, value] of [['tooltip-content','detail'],['tooltip-format','auto'],['tooltip-style','default']]) {
-        await option(key).selectOption(value);
+        await choose(option(key), value);
       }
       await hover();
       await tip.waitFor({state:'visible'});
@@ -59,10 +60,10 @@ export async function checkBrowserPresentation(page, select, settle) {
         const series = (await button.textContent()).replace(/^Hide /,'');
         await button.click();
         await settle();
-        await option('legend-display').selectOption('hidden');
+        await choose(option('legend-display'), 'hidden');
         await settle();
         assert(!await legend.isVisible());
-        await option('legend-display').selectOption('stacked');
+        await choose(option('legend-display'), 'stacked');
         await settle();
         const rows = await legend.locator('.kartis-legend-item').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));
         assert(rows.length >= 2 && rows[1] > rows[0], renderer+' stacked legend');
@@ -72,7 +73,7 @@ export async function checkBrowserPresentation(page, select, settle) {
         }), renderer+' entire native legend fits above the status bar');
         await legend.getByRole('button', {name:'Show '+series, exact:true}).click();
         await settle();
-        await option('legend-display').selectOption('inline');
+        await choose(option('legend-display'), 'inline');
       } else {
         assert.equal(await option('legend-display').count(),0);
       }
@@ -87,21 +88,18 @@ export async function checkBrowserPresentation(page, select, settle) {
       await page.locator('#new-data').click();
       await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating);
       // Dispatch through the visible control while an actual spring is in flight.
-      const transition=await option('tooltip-content').evaluate(node=>{
-        const before=window.kartisExplorer.snapshot();
-        node.value='value';node.dispatchEvent(new Event('change',{bubbles:true}));
-        const after=window.kartisExplorer.snapshot();
-        return {before,after};
-      });
-      assert(transition.before.animating && transition.after.animating);
-      assert.equal(transition.before.seed,transition.after.seed);
-      assert.equal(transition.after.settings['tooltip-content'],'value');
-      assert.equal(transition.before.revision,transition.after.revision);
+      const before = await page.evaluate(() => window.kartisExplorer.snapshot());
+      await choose(option('tooltip-content'), 'value');
+      const after = await page.evaluate(() => window.kartisExplorer.snapshot());
+      assert(before.animating && after.animating);
+      assert.equal(before.seed,after.seed);
+      assert.equal(after.settings['tooltip-content'],'value');
+      assert.equal(before.revision,after.revision);
       const finished=await settle();
-      assert.equal(finished.seed,transition.before.seed);
+      assert.equal(finished.seed,before.seed);
       assert(await runningSurface.evaluate(node=>node===document.querySelector('#chart-stage .kartis-surface')));
       await runningSurface.dispose();
-      await option('tooltip-content').selectOption('detail');
+      await choose(option('tooltip-content'), 'detail');
       await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
       if(!animationWasEnabled) await page.locator('#animation-enabled').uncheck();
       report.push({slug,renderer,hover:true,fixedDecimals:true,lightTooltip:true,hiddenTooltip:true,retainedMotion:true,legend:slug==='bar'?'hidden, stacked and toggled':'no legend control'});
@@ -110,7 +108,7 @@ export async function checkBrowserPresentation(page, select, settle) {
   await select('waffle');
   for (const renderer of ['svg','canvas']) {
     await page.locator('#renderer-'+renderer).click();
-    await page.locator('#chart-option-legend-display').selectOption('stacked');
+    await choose(page.locator('#chart-option-legend-display'), 'stacked');
     await settle();
     const bounds = await page.locator('#chart-stage .kartis-legend').evaluate(legend => {
       const items = [...legend.querySelectorAll('.kartis-legend-item')];
@@ -119,7 +117,7 @@ export async function checkBrowserPresentation(page, select, settle) {
     });
     assert.equal(bounds.items,4);
     assert(bounds.last<=bounds.status+1, renderer+' complete Waffle legend is visible');
-    await page.locator('#chart-option-legend-display').selectOption('inline');
+    await choose(page.locator('#chart-option-legend-display'), 'inline');
     await settle();
     report.push({slug:'waffle',renderer,legendBounds:bounds});
   }

@@ -1,3 +1,4 @@
+import {choose} from './picker-test-helpers.mjs';
 // Independent public-explorer checks: actual controls, renderers and Rust springs.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -161,11 +162,11 @@ try {
   // Controls must change real layout geometry, rather than presentation text.
   for(const slug of ['line','bar','pie','tree']) {
     await select(slug); await page.locator('#renderer-svg').click(); await settle();
-    const variants = await page.locator('#variant-select option').evaluateAll(nodes=>nodes.map(node=>node.value));
+    const variants = await page.locator('#variant-select option:not([data-gly-placeholder])').evaluateAll(nodes=>nodes.map(node=>node.value));
     assert(variants.length>=2,`${slug} configurable layout`);
     const outcomes=[];
     for(const variant of variants) {
-      await page.locator('#variant-select').selectOption(variant); await settle();
+      await choose(page.locator('#variant-select'), variant); await settle();
       outcomes.push({variant,sha256:sha(JSON.stringify(await geometry()))});
     }
     assert.equal(new Set(outcomes.map(row=>row.sha256)).size,outcomes.length,`${slug} actual geometry for every variant`);
@@ -185,7 +186,7 @@ try {
     await settle();
     const painted = new Set();
     for(const {value} of variants) {
-      await page.locator('#variant-select').selectOption(value);
+      await choose(page.locator('#variant-select'), value);
       const state = await settle();
       assert.equal(state.variant,value);
       assert.equal(state.seed,seed);
@@ -199,7 +200,7 @@ try {
       const canvasStates = new Set([defaultPixels]);
       // Walk both independent switches separately, together, then back to baseline.
       for(const [control,index] of [[a,1],[b,1],[a,0],[b,0]]) {
-        await page.locator('#chart-option-'+control.key).selectOption(control.choices[index][0]);
+        await choose(page.locator('#chart-option-'+control.key), control.choices[index][0]);
         const updated = await settle();
         assert.equal(updated.seed,seed);
         assert.equal(updated.variant,value);
@@ -223,7 +224,7 @@ try {
   checked('Independent controls combine and restore across every preset in SVG and Canvas');
 
   await select('bump');
-  await page.locator('#variant-select').selectOption('linear');
+  await choose(page.locator('#variant-select'), 'linear');
   await settle();
   const initialInk = (await paint()).sha256;
   await page.locator('#bump-width').press('ArrowRight');
@@ -263,14 +264,14 @@ try {
     await slider.press('ArrowRight');
     const before = await settle();
     assert.match(before.preset,/^custom\//);
-    const variants = await page.locator('#variant-select option').evaluateAll(nodes=>nodes.map(node=>node.value));
+    const variants = await page.locator('#variant-select option:not([data-gly-placeholder])').evaluateAll(nodes=>nodes.map(node=>node.value));
     const next = variants.find(value=>value!==before.variant);
     const ink = () => renderer==='svg'
       ? page.locator('#chart-stage .kartis-surface > svg').evaluate(node=>node.innerHTML).then(sha)
       : paint().then(result=>result.sha256);
     for(const effect of ['layout','margins','entrance']) {
       const start = await ink();
-      if(effect==='layout') await page.locator('#variant-select').selectOption(next);
+      if(effect==='layout') await choose(page.locator('#variant-select'), next);
       if(effect==='margins') await page.locator('#plot-spacing').press('ArrowLeft');
       if(effect==='entrance') await page.locator('#replay-entrance').click();
       await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating);
@@ -288,7 +289,7 @@ try {
   checked('Bump layout, margin and entrance springs produce live SVG and Canvas frames with custom damping');
   for(const renderer of ['svg','canvas']) for(const slug of ['line','bar','pie','tree','funnel','circle-packing']) {
     await select(slug); await page.locator(`#renderer-${renderer}`).click(); await settle();
-    await page.locator('#spring-preset').selectOption('gentle'); await settle();
+    await choose(page.locator('#spring-preset'), 'gentle'); await settle();
     const start = renderer==='svg'?sha(JSON.stringify(await geometry())):(await paint()).sha256;
     await page.locator('#new-data').click();
     await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating,{},{timeout:3000});
