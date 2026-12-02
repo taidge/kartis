@@ -108,7 +108,26 @@ try {
   const required = ['line','area','bar','scatter','radar','stream','bump','area-bump','marimekko','parallel-coordinates','pie','radial-bar','polar-bar','waffle','funnel','tree','treemap','sunburst','circle-packing','icicle','chord','sankey','network','choropleth','geo-map','heatmap','boxplot','bullet','calendar','time-range','swarm','voronoi','delaunay','contour','density'];
   assert.deepEqual(catalog.map(chart=>chart.slug).sort(),required.sort());
   assert.equal(await page.locator('#catalog-grid .catalog-card').count(),35);
-  for(const slug of required) assert(await page.locator(`#catalog-grid .catalog-card[data-slug="${slug}"] svg`).count()>0,`${slug} real SVG thumbnail`);
+  const lastCard = page.locator('#catalog-grid .catalog-card').last();
+  assert.equal(await lastCard.locator('svg').count(), 0);
+  const firstCard = page.locator('#catalog-grid .catalog-card').first();
+  await firstCard.scrollIntoViewIfNeeded();
+  await firstCard.locator('.thumbnail > svg').waitFor();
+  const original = await firstCard.locator('.thumbnail').innerHTML();
+  await page.locator('#theme-toggle').click();
+  await page.locator('#search').fill(await lastCard.getAttribute('data-slug'));
+  await lastCard.scrollIntoViewIfNeeded();
+  await lastCard.locator('.thumbnail > svg').waitFor();
+  assert.equal(await lastCard.getAttribute('data-preview-theme'), await page.locator('html').getAttribute('data-theme'));
+  await page.locator('#search').fill('');
+  await firstCard.scrollIntoViewIfNeeded();
+  await page.waitForFunction(old => document.querySelector('.catalog-card .thumbnail').innerHTML !== old, original);
+  await page.locator('#theme-toggle').click();
+  for (const slug of required) {
+    const card = page.locator(`#catalog-grid .catalog-card[data-slug="${slug}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await card.locator('.thumbnail > svg').waitFor();
+  }
   assert.equal(await page.locator('script[src*="cloudflareinsights"],script[data-cf-beacon]').count(),0);
   assert.equal(await page.locator('#auto-demo').getAttribute('aria-pressed'),'false','OS reduced motion disables automatic demo');
   checked('35 distinct chart families, Rust SVG thumbnails and reduced-motion initial state');
