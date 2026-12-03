@@ -53,6 +53,7 @@ impl LinearScale {
         let t = if self.clamp { t.clamp(0., 1.) } else { t };
         self.domain[0] * (1. - t) + self.domain[1] * t
     }
+    /// Generate ticks using the historical [`ticks`] spacing rules.
     pub fn ticks(&self, count: usize) -> Vec<f64> {
         ticks(self.domain, count)
     }
@@ -133,6 +134,10 @@ fn nice_increment(lo: f64, hi: f64, count: usize) -> Option<f64> {
         Some(step)
     }
 }
+/// Generate the legacy linear tick sequence. Fractional steps are multiples
+/// of a floating-point increment, so a decimal endpoint can be omitted.
+/// For D3-style decimal ticks, construct a [`crate::ChartScale`] with
+/// [`crate::ChartScale::with_options`] and [`crate::ContinuousScaleOptions::default`].
 pub fn ticks(domain: [f64; 2], count: usize) -> Vec<f64> {
     if count == 0 || !domain.iter().all(|v| v.is_finite()) {
         return vec![];
