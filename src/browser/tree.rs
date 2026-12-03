@@ -519,11 +519,12 @@ impl BrowserTree {
                     request.config.clone(),
                     initial.clone(),
                 )?;
-                let window = web_sys::window()
-                    .ok_or_else(|| ChartError("browser window unavailable".into()))?;
                 let document = root
                     .owner_document()
                     .ok_or_else(|| ChartError("Tree root has no document".into()))?;
+                let window = document
+                    .default_view()
+                    .ok_or_else(|| ChartError("Tree root has no window".into()))?;
                 let mut model = SurfaceModel::new_with_interaction(
                     frame.scene.clone(),
                     chart_options.interaction.clone(),
