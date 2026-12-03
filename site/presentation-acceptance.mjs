@@ -39,7 +39,16 @@ export async function checkBrowserPresentation(page, select, settle) {
       await tip.waitFor({state:'visible'});
       const detail = await tip.textContent();
       assert(detail.includes(':'), renderer + ' native detail tooltip');
+      await page.mouse.move(0, 0);
+      await settle();
+      const idlePlot = () => surface.evaluate(node => {
+        const canvas = node.querySelector('canvas');
+        return canvas ? canvas.toDataURL() : node.querySelector('svg').outerHTML;
+      });
+      const idle = await idlePlot();
       await choose(option('tooltip-content'), 'value');
+      await settle();
+      assert(await idlePlot() === idle, 'an idle tooltip change preserves the rendered plot');
       await choose(option('tooltip-format'), 'fixed');
       await choose(option('tooltip-style'), 'light');
       await hover();
@@ -89,12 +98,15 @@ export async function checkBrowserPresentation(page, select, settle) {
       await page.waitForFunction(()=>window.kartisExplorer.snapshot().animating);
       // Dispatch through the visible control while an actual spring is in flight.
       const before = await page.evaluate(() => window.kartisExplorer.snapshot());
+      const targetBefore = await page.evaluate(() => window.kartisExplorer.targetSvg());
       await choose(option('tooltip-content'), 'value');
       const after = await page.evaluate(() => window.kartisExplorer.snapshot());
       assert(before.animating && after.animating);
       assert.equal(before.seed,after.seed);
       assert.equal(after.settings['tooltip-content'],'value');
-      assert.equal(before.revision,after.revision);
+      // The picker spans animation frames. Paint revisions can advance on those frames.
+      assert.equal(after.animationKind, before.animationKind);
+      assert(await page.evaluate(() => window.kartisExplorer.targetSvg()) === targetBefore, 'tooltip settings preserve the active spring target');
       const finished=await settle();
       assert.equal(finished.seed,before.seed);
       assert(await runningSurface.evaluate(node=>node===document.querySelector('#chart-stage .kartis-surface')));
