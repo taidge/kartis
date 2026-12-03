@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.10.1
+
+- Queued brush updates apply in submission order, so a selection can use a configuration submitted earlier in the same frame.
+- Point meshes build their search index in place. Chart surfaces reuse the admitted scene when all series are visible.
+- Tree Canvas uses the mount window for the initial pixel ratio. The linear scale documentation explains how decimal endpoint behavior differs between legacy and configured ticks.
+- The showcase renders thumbnails near the viewport, uses Sapid Select for chart settings, and reports its Cargo package version in the build manifest.
+
 ## 0.10.0
 
 - Chart widgets, examples and the showcase use Glory 0.10.0 from crates.io. Applications that pass Glory widgets into Kartis should update both dependencies together.

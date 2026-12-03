@@ -168,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "kartis"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "glory",
  "libm",
@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "kartis-site"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "glory",
  "js-sys",
@@ -252,9 +252,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "sapid"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef01ef7201eaf114f02457359d9304232bc4201b788dc45fdf56a8e734198e43"
+checksum = "6e0c263b03ddf4fbc0f684b651569271c9b221e2e4b9f058b5340942f10f0001"
 dependencies = [
  "glory",
 ]

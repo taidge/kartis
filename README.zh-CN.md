@@ -57,7 +57,7 @@ Kartis 要求 Rust 1.95 或更新版本。根据数据创建图表布局，再�
 
 ```toml
 [dependencies]
-kartis = "0.10.0"
+kartis = "0.10.1"
 glory = { version = "0.10.0", default-features = false }
 ```
 

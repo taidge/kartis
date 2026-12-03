@@ -59,7 +59,7 @@ Add the crates.io dependencies to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-kartis = "0.10.0"
+kartis = "0.10.1"
 glory = { version = "0.10.0", default-features = false }
 ```
 
