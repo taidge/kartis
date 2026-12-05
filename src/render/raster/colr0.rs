@@ -39,7 +39,13 @@ fn array(data: &[u8], offset: usize, count: usize, stride: usize) -> Result<&[u8
 // palette row first so malformed data and oversized layer lists are rejected
 // before the parser starts invoking callbacks.
 fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) -> Result<usize> {
-    let table = face.tables().colr.ok_or_else(invalid)?;
+    let Some(table) = face.tables().colr else {
+        ensure(
+            face.glyph_raster_image(glyph, 256).is_none() && face.glyph_svg_image(glyph).is_none(),
+            "bitmap/SVG glyph requires an outline font or supported COLR v0 font",
+        )?;
+        return Err(invalid());
+    };
     ensure(
         table.is_simple(),
         "color glyph requires COLR v0; COLR v1 is unsupported",
@@ -138,12 +144,17 @@ pub(super) fn layers(
         )?;
         return Ok((count, painter.layers));
     }
-    if mode != ColorGlyphMode::Reject
-        && face.raw_face().table(Tag::from_bytes(b"COLR")).is_some()
-        && face.raw_face().table(Tag::from_bytes(b"CPAL")).is_some()
-        && face.tables().colr.is_none()
-    {
-        return Err(invalid());
+    if mode != ColorGlyphMode::Reject {
+        if face.raw_face().table(Tag::from_bytes(b"COLR")).is_some()
+            && face.raw_face().table(Tag::from_bytes(b"CPAL")).is_some()
+            && face.tables().colr.is_none()
+        {
+            return Err(invalid());
+        }
+        ensure(
+            face.glyph_raster_image(glyph, 256).is_none() && face.glyph_svg_image(glyph).is_none(),
+            "bitmap/SVG glyph requires an outline font or supported COLR v0 font",
+        )?;
     }
     let mut outline = Outline::default();
     let bounds = face.outline_glyph(glyph, &mut outline);
