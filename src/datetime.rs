@@ -137,49 +137,17 @@ impl Default for TimeLocale {
 }
 impl TimeLocale {
     pub fn en_us() -> Self {
-        Self {
-            date_time: "%x, %X".into(),
-            date: "%-m/%-d/%Y".into(),
-            time: "%-I:%M:%S %p".into(),
-            periods: ["AM", "PM"].map(str::to_string),
-            days: [
-                "Sunday",
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-            ]
-            .map(str::to_string),
-            short_days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(str::to_string),
-            months: [
-                "January",
-                "February",
-                "March",
-                "April",
-                "May",
-                "June",
-                "July",
-                "August",
-                "September",
-                "October",
-                "November",
-                "December",
-            ]
-            .map(str::to_string),
-            short_months: [
-                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-            ]
-            .map(str::to_string),
-        }
+        locales::static_locale("en-US")
+            .expect("bundled en-US locale")
+            .into_time_locale()
     }
     pub fn zh_cn() -> Self {
-        Self {
-            date_time: "%x %A %X".into(),
-            date: "%Y年%-m月%-d日".into(),
-            time: "%H:%M:%S".into(),
-            periods: ["上午", "下午"].map(str::to_string),
+        const ZH_CN: locales::StaticTimeLocale = locales::StaticTimeLocale {
+            name: "zh-CN",
+            date_time: "%x %A %X",
+            date: "%Y年%-m月%-d日",
+            time: "%H:%M:%S",
+            periods: ["上午", "下午"],
             days: [
                 "星期日",
                 "星期一",
@@ -188,10 +156,8 @@ impl TimeLocale {
                 "星期四",
                 "星期五",
                 "星期六",
-            ]
-            .map(str::to_string),
-            short_days: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
-                .map(str::to_string),
+            ],
+            short_days: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
             months: [
                 "一月",
                 "二月",
@@ -205,14 +171,13 @@ impl TimeLocale {
                 "十月",
                 "十一月",
                 "十二月",
-            ]
-            .map(str::to_string),
+            ],
             short_months: [
                 "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月",
                 "12月",
-            ]
-            .map(str::to_string),
-        }
+            ],
+        };
+        ZH_CN.into_time_locale()
     }
     pub fn validate(&self) -> Result<()> {
         let templates = [&self.date_time, &self.date, &self.time];

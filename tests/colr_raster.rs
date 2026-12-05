@@ -260,6 +260,51 @@ fn palette_metadata_and_colr_version_errors_preserve_the_last_frame() {
             .painted_label(&scene("B").labels[0], MissingGlyphPolicy::Error)
             .is_err()
     );
+
+    // Replace COLR/CPAL tags with an OpenType `SVG ` color table in-memory and
+    // verify ColrV0 mode reports an explicit bitmap/SVG diagnostic rather than
+    // "malformed COLR v0/CPAL glyph data".
+    let mut svg_font = FONT.to_vec();
+    let num_tables = u16::from_be_bytes([svg_font[4], svg_font[5]]) as usize;
+    let svg_offset = svg_font.len() as u32;
+    let mut svg_table = Vec::new();
+    svg_table.extend_from_slice(&0u16.to_be_bytes()); // version
+    svg_table.extend_from_slice(&10u32.to_be_bytes()); // offsetToSVGDocumentList
+    svg_table.extend_from_slice(&0u32.to_be_bytes()); // reserved
+    svg_table.extend_from_slice(&1u16.to_be_bytes()); // numEntries
+    svg_table.extend_from_slice(&0u16.to_be_bytes()); // startGlyphID
+    svg_table.extend_from_slice(&64u16.to_be_bytes()); // endGlyphID
+    svg_table.extend_from_slice(&14u32.to_be_bytes()); // svgDocOffset
+    svg_table.extend_from_slice(&6u32.to_be_bytes()); // svgDocLength
+    svg_table.extend_from_slice(b"<svg/>");
+    let svg_len = svg_table.len() as u32;
+    svg_font.extend_from_slice(&svg_table);
+    for idx in 0..num_tables {
+        let rec = 12 + idx * 16;
+        if &svg_font[rec..rec + 4] == b"COLR" {
+            svg_font[rec..rec + 4].copy_from_slice(b"SVG ");
+            svg_font[rec + 8..rec + 12].copy_from_slice(&svg_offset.to_be_bytes());
+            svg_font[rec + 12..rec + 16].copy_from_slice(&svg_len.to_be_bytes());
+        } else if &svg_font[rec..rec + 4] == b"CPAL" {
+            svg_font[rec..rec + 4].copy_from_slice(b"ZZZZ");
+        }
+    }
+    let mut records: Vec<[u8; 16]> = svg_font[12..12 + num_tables * 16]
+        .chunks_exact(16)
+        .map(|chunk| chunk.try_into().unwrap())
+        .collect();
+    records.sort_by_key(|rec| [rec[0], rec[1], rec[2], rec[3]]);
+    for (idx, rec) in records.into_iter().enumerate() {
+        svg_font[12 + idx * 16..12 + (idx + 1) * 16].copy_from_slice(&rec);
+    }
+    let svg_fonts = registered(&svg_font, ColorGlyphMode::ColrV0 { palette: 0 });
+    let err = svg_fonts
+        .painted_label(&scene("B").labels[0], MissingGlyphPolicy::Error)
+        .unwrap_err();
+    assert_eq!(
+        err.0,
+        "bitmap/SVG glyph requires an outline font or supported COLR v0 font"
+    );
 }
 
 #[test]
