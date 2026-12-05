@@ -581,3 +581,64 @@ fn typed_raster_layout_rejection_retains_binding_plot_image_and_control_identity
     assert_eq!(handle.interaction_data().unwrap(), None);
     assert!(handle.active_interaction().unwrap().is_none());
 }
+
+#[test]
+fn cached_glyph_outlines_and_unpremultiply_fast_paths_preserve_exact_pixels() {
+    let mut fonts = FontRegistry::new();
+    fonts
+        .register(include_bytes!("fonts/ABeeZee-Regular.ttf").as_slice(), 0)
+        .unwrap();
+    let mut s = ChartConfig {
+        width: 240.,
+        height: 120.,
+        theme: Theme {
+            background: Color(0, 0, 0, 0),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+    .scene()
+    .unwrap();
+    s.marks.push(Mark::new(
+        "semi",
+        Geometry::Rect {
+            x: 10.,
+            y: 10.,
+            width: 80.,
+            height: 40.,
+        },
+        Color(120, 180, 240, 128),
+    ));
+    s.marks.push(Mark::new(
+        "opaque",
+        Geometry::Rect {
+            x: 100.,
+            y: 10.,
+            width: 80.,
+            height: 40.,
+        },
+        Color(40, 90, 200, 255),
+    ));
+    for i in 0..4 {
+        s.labels.push(Label {
+            x: 16.,
+            y: 72. + i as f64 * 12.,
+            text: "0123456789 Repeat ABeeZee".into(),
+            size: 12.,
+            rotation: 0.,
+            anchor: TextAnchor::Start,
+            color: Color(25, 35, 45, 255),
+        });
+    }
+    let first = render_raster(&s, &fonts, &RasterOptions::default()).unwrap();
+    let cloned_fonts = fonts.clone();
+    let second = render_raster(&s, &cloned_fonts, &RasterOptions::default()).unwrap();
+    assert_eq!(first, second);
+    // Transparent background stays exact zero RGBA; opaque rect keeps exact RGB.
+    assert_eq!(&first.rgba[0..4], &[0, 0, 0, 0]);
+    let opaque_offset = (20 * first.width as usize + 120) * 4;
+    assert_eq!(
+        &first.rgba[opaque_offset..opaque_offset + 4],
+        &[40, 90, 200, 255]
+    );
+}

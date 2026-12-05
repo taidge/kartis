@@ -41,6 +41,7 @@ const MAX_PATTERN_CACHE_ENTRIES: usize = 1024;
 const MAX_MASK_CACHE_PIXELS: u64 = 134_217_728;
 const MAX_MASK_CACHE_ENTRIES: usize = 256;
 const MAX_MASK_KEY_BYTES: usize = 8 * 1024 * 1024;
+const MAX_GLYPH_CACHE_ENTRIES: usize = 4096;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ClipKind {
     Rect,
@@ -107,9 +108,58 @@ impl RasterOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FontId(pub usize);
 #[derive(Clone, Debug)]
+struct CachedGlyph {
+    commands: Arc<[OutlineCommand]>,
+    has_bounds: bool,
+    overflow: bool,
+    color_glyph: bool,
+    bitmap_or_svg: bool,
+}
+#[derive(Clone, Debug)]
 struct Font {
     bytes: Arc<[u8]>,
     index: u32,
+    glyph_cache: Arc<std::sync::Mutex<BTreeMap<u16, CachedGlyph>>>,
+}
+impl Font {
+    fn cached_glyph<'a>(
+        &'a self,
+        face: &mut Option<ttf_parser::Face<'a>>,
+        id: ttf_parser::GlyphId,
+    ) -> CachedGlyph {
+        if let Ok(cache) = self.glyph_cache.lock()
+            && let Some(entry) = cache.get(&id.0)
+        {
+            return entry.clone();
+        }
+        let parsed =
+            face.get_or_insert_with(|| ttf_parser::Face::parse(&self.bytes, self.index).unwrap());
+        let color_glyph = parsed.is_color_glyph(id);
+        let mut outline = Outline::default();
+        let has_bounds = if color_glyph {
+            false
+        } else {
+            parsed.outline_glyph(id, &mut outline).is_some()
+        };
+        let bitmap_or_svg = !color_glyph
+            && !has_bounds
+            && (parsed.glyph_raster_image(id, 256).is_some()
+                || parsed.glyph_svg_image(id).is_some());
+        let entry = CachedGlyph {
+            commands: outline.commands.into(),
+            has_bounds,
+            overflow: outline.overflow,
+            color_glyph,
+            bitmap_or_svg,
+        };
+        if let Ok(mut cache) = self.glyph_cache.lock() {
+            if cache.len() >= MAX_GLYPH_CACHE_ENTRIES {
+                cache.clear();
+            }
+            cache.insert(id.0, entry.clone());
+        }
+        entry
+    }
 }
 /// Inline direction for native raster text and explicit glyph outlines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -352,6 +402,7 @@ impl FontRegistry {
         self.fonts.push(Font {
             bytes,
             index: face_index,
+            glyph_cache: Arc::new(std::sync::Mutex::new(BTreeMap::new())),
         });
         Ok(id)
     }
@@ -501,11 +552,14 @@ impl FontRegistry {
         let mut result = Vec::new();
         let mut layers_seen = 0;
         let mut commands_seen = 0;
+        let mut parsed_faces: Vec<Option<ttf_parser::Face<'_>>> =
+            (0..self.fonts.len()).map(|_| None).collect();
         for (index, glyph) in text.glyphs.iter().enumerate() {
             let font = &self.fonts[glyph.font];
-            let face = ttf_parser::Face::parse(&font.bytes, font.index).unwrap();
+            let face = parsed_faces[glyph.font]
+                .get_or_insert_with(|| ttf_parser::Face::parse(&font.bytes, font.index).unwrap());
             let (count, layers) = colr0::layers(
-                &face,
+                face,
                 glyph.id,
                 mode,
                 foreground,
@@ -672,10 +726,10 @@ impl FontRegistry {
         }
         let mut glyphs = vec![];
         let mut width = 0.;
+        let mut buffer = rustybuzz::UnicodeBuffer::new();
         for (font, run) in runs {
             let face = &faces[font];
             let scale = size / f64::from(face.units_per_em());
-            let mut buffer = rustybuzz::UnicodeBuffer::new();
             buffer.push_str(&run);
             buffer.guess_segment_properties();
             buffer.set_direction(rustybuzz::Direction::LeftToRight);
@@ -697,6 +751,7 @@ impl FontRegistry {
                 });
                 width += f64::from(p.x_advance) * scale;
             }
+            buffer = shaped.clear();
         }
         ensure(
             width.is_finite() && width.abs() <= MAX_COORDINATE,
@@ -1287,36 +1342,42 @@ impl RasterCanvas {
             .fonts
             .shape(&label.text, label.size, self.options.missing_glyph)?;
         let transform = LabelTransform::new(label, self.fonts.writing_mode, text.advance);
+        let cached_glyphs: Vec<_> = {
+            let mut parsed_faces: Vec<Option<ttf_parser::Face<'_>>> =
+                (0..self.fonts.fonts.len()).map(|_| None).collect();
+            text.glyphs
+                .into_iter()
+                .map(|glyph| {
+                    let cached = self.fonts.fonts[glyph.font]
+                        .cached_glyph(&mut parsed_faces[glyph.font], glyph.id);
+                    (glyph, cached)
+                })
+                .collect()
+        };
         let mut stroked_paths = Vec::new();
-        for glyph in text.glyphs {
-            let font = &self.fonts.fonts[glyph.font];
-            let face = ttf_parser::Face::parse(&font.bytes, font.index).unwrap();
+        for (glyph, cached) in cached_glyphs {
             ensure(
-                !face.is_color_glyph(glyph.id),
+                !cached.color_glyph,
                 "color glyph requires explicit COLR v0 mode",
             )?;
-            let mut outline = Outline::default();
-            let bounds = face.outline_glyph(glyph.id, &mut outline);
             ensure(
-                !outline.overflow,
+                !cached.overflow,
                 "raster glyph outline command budget exceeded",
             )?;
-            if bounds.is_none() {
+            if !cached.has_bounds {
                 ensure(
-                    !face.is_color_glyph(glyph.id)
-                        && face.glyph_raster_image(glyph.id, 256).is_none()
-                        && face.glyph_svg_image(glyph.id).is_none(),
+                    !cached.bitmap_or_svg,
                     "raster color/bitmap/SVG glyphs require an outline font",
                 )?;
                 continue;
             }
-            self.charge(outline.commands.len())?;
+            self.charge(cached.commands.len())?;
             let mut path = PathBuilder::new();
             let point = |x: f32, y: f32| -> Result<(f32, f32)> {
                 let (x, y) = transform.point(&glyph, x, y);
                 self.point(x, y)
             };
-            for command in outline.commands {
+            for &command in cached.commands.iter() {
                 match command {
                     OutlineCommand::Move(x, y) => {
                         let (x, y) = point(x, y)?;
@@ -1423,6 +1484,7 @@ struct Outline {
     commands: Vec<OutlineCommand>,
     overflow: bool,
 }
+#[derive(Clone, Copy, Debug)]
 enum OutlineCommand {
     Move(f32, f32),
     Line(f32, f32),
@@ -1899,6 +1961,15 @@ impl Canvas for RasterCanvas {
         let mut rgba = pending.pixels.take();
         for pixel in rgba.as_chunks_mut::<4>().0 {
             let a = u32::from(pixel[3]);
+            if a == 255 {
+                continue;
+            }
+            if a == 0 {
+                pixel[0] = 0;
+                pixel[1] = 0;
+                pixel[2] = 0;
+                continue;
+            }
             for v in &mut pixel[..3] {
                 *v = (u32::from(*v) * 255 + a / 2)
                     .checked_div(a)
