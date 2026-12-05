@@ -167,6 +167,46 @@ fn filled(rule: ClipRule, winding: i32) -> bool {
     }
 }
 
+fn path_control_bounds(path: &[C]) -> Option<[f64; 4]> {
+    if path.is_empty() || path.len() > MAX_CLIP_COMMANDS {
+        return None;
+    }
+    let mut bounds = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let mut any = false;
+    let mut extend = |p: P| -> bool {
+        if !point_valid(p) {
+            return false;
+        }
+        bounds[0] = bounds[0].min(p.x);
+        bounds[1] = bounds[1].min(p.y);
+        bounds[2] = bounds[2].max(p.x);
+        bounds[3] = bounds[3].max(p.y);
+        any = true;
+        true
+    };
+    for command in path {
+        match *command {
+            C::Move(p) | C::Line(p) => {
+                if !extend(p) {
+                    return None;
+                }
+            }
+            C::Cubic { first, second, end } => {
+                if !extend(first) || !extend(second) || !extend(end) {
+                    return None;
+                }
+            }
+            C::Close => {}
+        }
+    }
+    any.then_some(bounds)
+}
+
 impl ClipPath {
     pub fn circle(x: f64, y: f64, radius: f64) -> Self {
         Self {
@@ -338,6 +378,17 @@ impl ClipPath {
                     && y <= cy + height
             }
             Geometry::Path(path) => {
+                let Some(bounds) = path_control_bounds(path) else {
+                    return false;
+                };
+                let band = CLIP_PICK_TOLERANCE + 1e-9;
+                if x < bounds[0] - band
+                    || x > bounds[2] + band
+                    || y < bounds[1] - band
+                    || y > bounds[3] + band
+                {
+                    return false;
+                }
                 let mut wind = 0i32;
                 let mut boundary = false;
                 let point = P::new(x, y);
