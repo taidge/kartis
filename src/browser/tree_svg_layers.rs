@@ -526,8 +526,11 @@ impl Host {
             .owner_document()
             .ok_or_else(|| ChartError("Tree SVG document missing".into()))?;
         let root = svg_node(&document, "svg")?;
-        root.set_attribute("id", &svg::owner_namespace(&document)?)
-            .map_err(host)?;
+        root.set_attribute(
+            "id",
+            &svg::owner_namespace_in(Some(self.content.as_ref()), &document)?,
+        )
+        .map_err(host)?;
         root.set_attribute("class", "kartis-tree-svg-layers")
             .map_err(host)?;
         root.set_attribute("data-tree-svg-active", "false")
@@ -1082,8 +1085,11 @@ impl Stage {
             .owner_document()
             .ok_or_else(|| ChartError("Tree SVG document missing".into()))?;
         let root = svg_node(&document, "svg")?;
-        root.set_attribute("id", &svg::owner_namespace(&document)?)
-            .map_err(host)?;
+        root.set_attribute(
+            "id",
+            &svg::owner_namespace_in(Some(owner.content.as_ref()), &document)?,
+        )
+        .map_err(host)?;
         root.set_attribute("class", "kartis-tree-svg-layers")
             .map_err(host)?;
         root.set_attribute("data-tree-svg-active", "false")
@@ -1249,7 +1255,7 @@ impl Stage {
         let focus = owner
             .content
             .owner_document()
-            .and_then(|d| d.active_element())
+            .and_then(|d| super::deep_active_element(&d))
             .filter(|active| {
                 self.carriers
                     .iter()

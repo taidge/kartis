@@ -108,7 +108,7 @@ fn restore_native_focus(element: &Element) -> Result<()> {
     if !element.is_connected()
         || element
             .owner_document()
-            .and_then(|d| d.active_element())
+            .and_then(|d| super::deep_active_element(&d))
             .is_some_and(|active| active.is_same_node(Some(element.as_ref())))
     {
         return Ok(());
@@ -451,7 +451,7 @@ impl Stage {
         let focus = owner
             .content
             .owner_document()
-            .and_then(|d| d.active_element())
+            .and_then(|d| super::deep_active_element(&d))
             .filter(|active| owner.content.contains(Some(active.as_ref())));
         *self.placement.borrow_mut() = Some(Placement {
             moves,

@@ -915,7 +915,7 @@ impl Stage {
             return Ok(());
         }
         if let Some(owner) = self.owner.upgrade()
-            && let Some(focus) = owner.document.active_element()
+            && let Some(focus) = super::deep_active_element(&owner.document)
             && self
                 .rows
                 .iter()
