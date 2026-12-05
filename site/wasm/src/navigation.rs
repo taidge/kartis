@@ -501,11 +501,21 @@ pub(crate) fn install() -> Result<(), JsValue> {
     page::listen(window.as_ref(), "keydown", |raw| {
         let event = raw.dyn_into::<KeyboardEvent>()?;
         match event.key().as_str() {
-            "/" if !document().active_element().is_some_and(|e| {
-                matches!(e.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")
-                    || e.dyn_ref::<HtmlElement>()
-                        .is_some_and(HtmlElement::is_content_editable)
-            }) =>
+            "/" if !event.ctrl_key()
+                && !event.meta_key()
+                && !event.alt_key()
+                && !event.default_prevented()
+                && !document().active_element().is_some_and(|e| {
+                    matches!(e.tag_name().as_str(), "INPUT" | "TEXTAREA" | "SELECT")
+                        || e.dyn_ref::<HtmlElement>()
+                            .is_some_and(HtmlElement::is_content_editable)
+                        || e.closest(
+                            "[role='combobox'],[role='listbox'],[role='option'],.sapid-select",
+                        )
+                        .ok()
+                        .flatten()
+                        .is_some()
+                }) =>
             {
                 event.prevent_default();
                 set_menu(true)?;

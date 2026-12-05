@@ -133,6 +133,9 @@ try {
   assert(await layout.evaluate(node => parseFloat(getComputedStyle(node).fontSize)>=16));
   const originalVariant = (await snapshot()).variant;
   await layout.focus();
+  await layout.press('/');
+  await layout.press('Control+/');
+  assert(await layout.evaluate(node => document.activeElement === node && !document.querySelector('#sidebar').classList.contains('open')));
   await layout.press('ArrowDown');
   await page.getByRole('listbox', {name:'Layout / shape'}).waitFor();
   await layout.press('Escape');
