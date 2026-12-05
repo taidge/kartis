@@ -461,3 +461,38 @@ fn painted_caps_and_rotated_glyphs_do_not_share_pixels() {
     assert!(b.iter().filter(|pixel| **pixel).count() >= 25);
     assert!(a.into_iter().zip(b).all(|(a, b)| !(a && b)));
 }
+
+#[test]
+fn mixed_radius_active_window_preserves_separation_beyond_smaller_neighbors() {
+    let opts = SwarmLayoutOptions {
+        spacing: 2.,
+        value_domain: Some([0., 100.]),
+        ..bare()
+    };
+    let mut points = vec![SwarmPoint {
+        size: Some(48.),
+        ..SwarmPoint::new("giant", "G", 10.)
+    }];
+    for idx in 0..8 {
+        points.push(SwarmPoint {
+            size: Some(4.),
+            ..SwarmPoint::new(format!("tiny-{idx}"), "G", 11. + idx as f64 * 0.5)
+        });
+    }
+    points.push(SwarmPoint {
+        size: Some(12.),
+        ..SwarmPoint::new("probe", "G", 16.)
+    });
+    let out = swarm_layout(&frame(420., 240.), &points, &opts).unwrap();
+    for (i, a) in out.sites.iter().enumerate() {
+        for b in &out.sites[i + 1..] {
+            let dist = (a.position[0] - b.position[0]).hypot(a.position[1] - b.position[1]);
+            assert!(
+                dist >= a.ink_radius + b.ink_radius + opts.spacing,
+                "pair ({}, {}) overlapped: {dist}",
+                a.node_id,
+                b.node_id
+            );
+        }
+    }
+}

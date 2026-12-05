@@ -169,24 +169,39 @@ impl Bounds {
 struct Quad {
     bounds: Bounds,
     children: [Option<usize>; 4],
-    members: Vec<usize>,
+    member_range: [usize; 2],
     count: usize,
     center: [f64; 2],
     max_radius: f64,
 }
+impl Quad {
+    fn has_members(&self) -> bool {
+        self.member_range[0] < self.member_range[1]
+    }
+}
 struct QuadTree {
     cells: Vec<Quad>,
+    members: Vec<usize>,
     max_depth: usize,
 }
 impl QuadTree {
-    fn build(positions: &[[f64; 2]], radii: &[f64]) -> Result<Self> {
+    fn members(&self, quad: &Quad) -> &[usize] {
+        &self.members[quad.member_range[0]..quad.member_range[1]]
+    }
+    fn build(positions: &[[f64; 2]], radii: Option<&[f64]>) -> Result<Self> {
+        if positions.is_empty() {
+            return Ok(Self {
+                cells: vec![],
+                members: vec![],
+                max_depth: 0,
+            });
+        }
         let mut tree = Self {
-            cells: vec![],
+            cells: Vec::with_capacity(positions.len().min(MAX_QUADTREE_CELLS)),
+            members: (0..positions.len()).collect(),
             max_depth: 0,
         };
-        if positions.is_empty() {
-            return Ok(tree);
-        }
+        let mut scratch = vec![0; positions.len()];
         let mut min = [f64::INFINITY; 2];
         let mut max = [f64::NEG_INFINITY; 2];
         for p in positions {
@@ -199,7 +214,8 @@ impl QuadTree {
         tree.partition(
             positions,
             radii,
-            (0..positions.len()).collect(),
+            [0, positions.len()],
+            &mut scratch,
             Bounds {
                 x: min[0],
                 y: min[1],
@@ -212,8 +228,9 @@ impl QuadTree {
     fn partition(
         &mut self,
         positions: &[[f64; 2]],
-        radii: &[f64],
-        indices: Vec<usize>,
+        radii: Option<&[f64]>,
+        range: [usize; 2],
+        scratch: &mut [usize],
         bounds: Bounds,
         depth: usize,
     ) -> Result<usize> {
@@ -222,46 +239,61 @@ impl QuadTree {
             "force quadtree cell budget exceeded",
         )?;
         self.max_depth = self.max_depth.max(depth);
-        let count = indices.len();
+        let slice = &self.members[range[0]..range[1]];
+        let count = slice.len();
         let mut center = [0., 0.];
         let mut max_radius = 0f64;
-        for &i in &indices {
+        for &i in slice {
             center[0] += positions[i][0] / count as f64;
             center[1] += positions[i][1] / count as f64;
-            max_radius = max_radius.max(radii[i]);
+            if let Some(radii) = radii {
+                max_radius = max_radius.max(radii[i]);
+            }
         }
-        let coincident = indices
-            .iter()
-            .all(|i| positions[*i] == positions[indices[0]]);
+        let coincident = slice.iter().all(|&i| positions[i] == positions[slice[0]]);
         let leaf = count <= LEAF_CAPACITY || depth >= MAX_QUADTREE_DEPTH || coincident;
         let index = self.cells.len();
         self.cells.push(Quad {
             bounds,
             children: [None; 4],
-            members: vec![],
+            member_range: if leaf { range } else { [0, 0] },
             count,
             center,
             max_radius,
         });
-        if leaf {
-            self.cells[index].members = indices;
-        } else {
+        if !leaf {
             let half = bounds.size / 2.;
-            let mut parts: [Vec<usize>; 4] = std::array::from_fn(|_| vec![]);
-            for i in indices {
-                let q = usize::from(positions[i][0] >= bounds.x + half)
-                    + 2 * usize::from(positions[i][1] >= bounds.y + half);
-                parts[q].push(i);
+            let mid_x = bounds.x + half;
+            let mid_y = bounds.y + half;
+            let mut counts = [0usize; 4];
+            for &i in &self.members[range[0]..range[1]] {
+                let q = usize::from(positions[i][0] >= mid_x)
+                    + 2 * usize::from(positions[i][1] >= mid_y);
+                counts[q] += 1;
             }
-            for (q, part) in parts.into_iter().enumerate() {
-                if !part.is_empty() {
+            let mut offsets = [range[0]; 4];
+            for q in 1..4 {
+                offsets[q] = offsets[q - 1] + counts[q - 1];
+            }
+            let subranges: [[usize; 2]; 4] =
+                std::array::from_fn(|q| [offsets[q], offsets[q] + counts[q]]);
+            let mut cursors = offsets;
+            for &i in &self.members[range[0]..range[1]] {
+                let q = usize::from(positions[i][0] >= mid_x)
+                    + 2 * usize::from(positions[i][1] >= mid_y);
+                scratch[cursors[q]] = i;
+                cursors[q] += 1;
+            }
+            self.members[range[0]..range[1]].copy_from_slice(&scratch[range[0]..range[1]]);
+            for (q, sub) in subranges.into_iter().enumerate() {
+                if sub[0] < sub[1] {
                     let child = Bounds {
                         x: bounds.x + (q % 2) as f64 * half,
                         y: bounds.y + (q / 2) as f64 * half,
                         size: half,
                     };
                     self.cells[index].children[q] =
-                        Some(self.partition(positions, radii, part, child, depth + 1)?);
+                        Some(self.partition(positions, radii, sub, scratch, child, depth + 1)?);
                 }
             }
         }
@@ -300,7 +332,7 @@ pub fn many_body_forces(positions: &[[f64; 2]], o: &ForceOptions) -> Result<Many
         positions.len() <= MAX_FORCE_NODES && positions.iter().copied().all(position_valid),
         "invalid force positions or node budget",
     )?;
-    let tree = QuadTree::build(positions, &vec![0.; positions.len()])?;
+    let tree = QuadTree::build(positions, None)?;
     let mut stats = ForceStats {
         quadtree_cells: tree.cells.len(),
         max_depth: tree.max_depth,
@@ -310,12 +342,12 @@ pub fn many_body_forces(positions: &[[f64; 2]], o: &ForceOptions) -> Result<Many
     if o.repulsion == 0. {
         return Ok(ManyBodyForces { forces, stats });
     }
+    let mut stack = Vec::with_capacity(tree.max_depth.saturating_mul(3) + 4);
     for (i, &p) in positions.iter().enumerate() {
-        let mut stack = if tree.cells.is_empty() {
-            vec![]
-        } else {
-            vec![0]
-        };
+        stack.clear();
+        if !tree.cells.is_empty() {
+            stack.push(0);
+        }
         while let Some(index) = stack.pop() {
             let quad = &tree.cells[index];
             if o.distance_max
@@ -338,8 +370,8 @@ pub fn many_body_forces(positions: &[[f64; 2]], o: &ForceOptions) -> Result<Many
                 forces[i][0] += f[0];
                 forces[i][1] += f[1];
                 stats.approximated_cells += 1;
-            } else if !quad.members.is_empty() {
-                for &j in &quad.members {
+            } else if quad.has_members() {
+                for &j in tree.members(quad) {
                     if i != j {
                         let delta = [p[0] - positions[j][0], p[1] - positions[j][1]];
                         let fallback = if delta == [0., 0.] {
@@ -764,15 +796,15 @@ impl ForceSimulation {
     fn collide(&self, next: &mut [Kinematic], stats: &mut ForceStats) -> Result<()> {
         let positions: Vec<_> = next.iter().map(|n| n.position).collect();
         let radii: Vec<_> = self.nodes.iter().map(|n| n.radius).collect();
-        let tree = QuadTree::build(&positions, &radii)?;
+        let tree = QuadTree::build(&positions, Some(&radii))?;
         stats.quadtree_cells = stats.quadtree_cells.max(tree.cells.len());
         stats.max_depth = stats.max_depth.max(tree.max_depth);
+        let mut stack = Vec::with_capacity(tree.max_depth.saturating_mul(3) + 4);
         for i in 0..next.len() {
-            let mut stack = if tree.cells.is_empty() {
-                vec![]
-            } else {
-                vec![0]
-            };
+            stack.clear();
+            if !tree.cells.is_empty() {
+                stack.push(0);
+            }
             while let Some(index) = stack.pop() {
                 let quad = &tree.cells[index];
                 if quad.bounds.min_distance(positions[i])
@@ -780,11 +812,11 @@ impl ForceSimulation {
                 {
                     continue;
                 }
-                if quad.members.is_empty() {
+                if !quad.has_members() {
                     stack.extend(quad.children.iter().rev().flatten().copied());
                     continue;
                 }
-                for &j in &quad.members {
+                for &j in tree.members(quad) {
                     if j <= i {
                         continue;
                     }

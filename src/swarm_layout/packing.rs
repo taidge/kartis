@@ -11,6 +11,7 @@ pub(super) struct Placed {
 /// At a fixed primary coordinate, every older disc forbids an open interval
 /// on the cross axis. Find the legal point nearest the lane center. Touching
 /// interval endpoints are retained, since exact tangency is legal.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn place(
     primary: f64,
     radius: f64,
@@ -18,15 +19,20 @@ pub(super) fn place(
     lane: [f64; 2],
     center: f64,
     placed: &[Placed],
+    max_placed_radius: f64,
     intervals: &mut Vec<[f64; 2]>,
 ) -> Result<f64> {
     let lo = lane[0] + radius;
     let hi = lane[1] - radius;
     ensure(lo <= hi, "swarm node envelope exceeds its group band")?;
     intervals.clear();
-    for old in placed {
-        let separation = radius + old.radius + spacing;
+    let max_separation = radius + max_placed_radius + spacing;
+    for old in placed.iter().rev() {
         let dx = (primary - old.primary).abs();
+        if dx >= max_separation {
+            break;
+        }
+        let separation = radius + old.radius + spacing;
         if dx >= separation {
             continue;
         }
@@ -87,9 +93,13 @@ pub(super) fn place(
     let cross =
         best.ok_or_else(|| ChartError("swarm group cannot fit without collisions".into()))?;
     ensure(
-        placed.iter().all(|old| {
-            (primary - old.primary).hypot(cross - old.cross) >= radius + old.radius + spacing
-        }),
+        placed
+            .iter()
+            .rev()
+            .take_while(|old| (primary - old.primary).abs() < max_separation)
+            .all(|old| {
+                (primary - old.primary).hypot(cross - old.cross) >= radius + old.radius + spacing
+            }),
         "swarm candidate cannot preserve separation at this coordinate",
     )?;
     Ok(cross)

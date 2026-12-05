@@ -775,6 +775,7 @@ pub fn swarm_layout(
         });
         let group = &layout.groups[gi];
         placed.clear();
+        let mut max_placed_radius = 0f64;
         for (i, primary) in nodes {
             let p = &data[i];
             let n = &prepared[i];
@@ -785,6 +786,7 @@ pub fn swarm_layout(
                 lane,
                 group.center,
                 &placed,
+                max_placed_radius,
                 &mut intervals,
             )?;
             let position = coordinates.position(primary, cross);
@@ -846,6 +848,7 @@ pub fn swarm_layout(
                 ink_radius: n.radius,
                 mark_index,
             });
+            max_placed_radius = max_placed_radius.max(n.radius);
             placed.push(packing::Placed {
                 primary,
                 cross,
