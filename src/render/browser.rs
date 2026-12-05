@@ -44,8 +44,13 @@ extern "C" {
 fn host_error(value: wasm_bindgen::JsValue) -> ChartError {
     ChartError(format!("canvas host call failed: {value:?}"))
 }
+pub(crate) fn supports_font_kerning(context: &CanvasRenderingContext2d) -> bool {
+    let prototype = context_prototype(context);
+    prototype_has_property(&prototype, "fontKerning")
+}
 struct BrowserCanvas {
     context: CanvasRenderingContext2d,
+    supports_font_kerning: bool,
     view: crate::annotations::ZoomTransform,
     ratio: f64,
     size: [u32; 2],
@@ -304,10 +309,7 @@ impl Canvas for BrowserCanvas {
                 TextAnchor::Start => "left",
                 TextAnchor::End => "right",
             });
-            // Inspect the native prototype chain, not caller-owned expandos.
-            // Unsupported engines keep their original drawing/state behavior.
-            let prototype = context_prototype(&self.context);
-            if prototype_has_property(&prototype, "fontKerning") {
+            if self.supports_font_kerning {
                 self.context
                     .unchecked_ref::<CanvasTextKerning>()
                     .set_font_kerning("normal");
@@ -346,8 +348,7 @@ impl Canvas for BrowserCanvas {
                 TextAnchor::End => "right",
             });
             self.context.set_text_baseline("alphabetic");
-            let prototype = context_prototype(&self.context);
-            if prototype_has_property(&prototype, "fontKerning") {
+            if self.supports_font_kerning {
                 self.context
                     .unchecked_ref::<CanvasTextKerning>()
                     .set_font_kerning("normal");
@@ -499,8 +500,10 @@ pub(crate) fn prepare_canvas(
             }
         }
     }
+    let supports_font_kerning = supports_font_kerning(&context);
     let mut prepared = BrowserCanvas {
         context,
+        supports_font_kerning,
         view,
         ratio: pixel_ratio,
         size: [w as u32, h as u32],

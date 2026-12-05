@@ -57,7 +57,9 @@ fn gradient_only_visible_marks_participate_in_mesh_and_brush() {
             .points()
             .is_empty()
     );
-    render::to_svg(&scene).unwrap();
+    let svg = render::to_svg(&scene).unwrap();
+    assert_eq!(svg.matches("<defs>").count(), 1);
+    assert_eq!(svg.matches("</defs>").count(), 1);
     render::to_canvas_script(&scene, "gradient").unwrap();
 }
 #[test]

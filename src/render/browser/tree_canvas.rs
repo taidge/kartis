@@ -44,6 +44,7 @@ fn adapter(
     let density = ((aa + bb + (aa - bb).hypot(2. * ab)) / 2.).sqrt();
     ensure(density.is_finite(), "Tree Canvas density is not finite")?;
     Ok(BrowserCanvas {
+        supports_font_kerning: super::supports_font_kerning(context),
         context: context.clone(),
         view,
         ratio: pixel_ratio,
