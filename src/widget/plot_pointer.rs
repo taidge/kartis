@@ -285,6 +285,10 @@ impl BoundPlot {
             })
             .transpose()
     }
+    pub fn has_datum(&self, id: &str) -> bool {
+        let _ = self.revision.get();
+        self.lookup.borrow().contains_key(id) && self.model.borrow().logical_datum(id).is_some()
+    }
     pub fn lookup(&self, id: &str) -> Option<Mark> {
         let _ = self.revision.get();
         let index = *self.lookup.borrow().get(id)?;

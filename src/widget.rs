@@ -635,6 +635,21 @@ fn validate_legend(scene: &Scene, options: &LegendOptions) -> Result<()> {
 fn ui_error(_: ChartError) -> glory::ui::Error {
     glory::render::Error::InvalidProps("invalid kartis input; inspect on_reject diagnostic").into()
 }
+fn geometry_command_count(geometry: &Geometry) -> usize {
+    match geometry {
+        Geometry::Path(commands) => commands.len(),
+        Geometry::Rect { .. } => 5,
+        Geometry::Circle { .. } => 6,
+    }
+}
+fn mark_index_map(scene: &Scene) -> BTreeMap<String, usize> {
+    scene
+        .marks
+        .iter()
+        .enumerate()
+        .map(|(index, mark)| (mark.id.clone(), index))
+        .collect()
+}
 fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
     scene.validate()?;
     ensure(
@@ -663,7 +678,7 @@ fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
             || scene
                 .marks
                 .iter()
-                .all(|m| m.geometry.commands().len() <= MAX_GRAPHIC_COMMANDS),
+                .all(|m| geometry_command_count(&m.geometry) <= MAX_GRAPHIC_COMMANDS),
         "Glory Graphic allows 256 commands per mark; use SVG/Canvas export for longer paths",
     )
 }
@@ -873,6 +888,8 @@ struct State {
     // One sparse index per accepted Scene; source changes replace it before
     // publishing the reactive Scene. Hidden-only updates reuse the same index.
     group_opacities: Rc<RefCell<BTreeMap<String, f64>>>,
+    mark_indices: Rc<RefCell<BTreeMap<String, usize>>>,
+    active_id: Option<Bond<Option<String>>>,
     plot_widgets: Option<PlotWidgetsState>,
     hidden: Cage<BTreeSet<String>>,
     selected: Cage<Option<String>>,
@@ -881,7 +898,6 @@ struct State {
     controlled_hidden: bool,
     controlled_selection: bool,
     controlled_hover: bool,
-    highlight: bool,
     selection: Callback<Mark>,
     selection_change: Callback<Option<Mark>>,
     hidden_change: Callback<BTreeSet<String>>,
@@ -901,6 +917,21 @@ struct State {
     tooltip_value: Cage<String>,
 }
 impl State {
+    fn has_datum(&self, id: &str) -> bool {
+        if let Some(bound) = &self.bound_plot {
+            return bound.has_datum(id);
+        }
+        self.hidden.with(|hidden| {
+            self.scene.with(|s| {
+                let groups = self.group_opacities.borrow();
+                self.mark_indices
+                    .borrow()
+                    .get(id)
+                    .and_then(|&index| s.marks.get(index))
+                    .is_some_and(|m| m.id == id && datum(m, hidden, &groups))
+            })
+        })
+    }
     fn lookup(&self, id: &str) -> Option<Mark> {
         if let Some(bound) = &self.bound_plot {
             return bound.lookup(id);
@@ -908,9 +939,11 @@ impl State {
         self.hidden.with(|hidden| {
             self.scene.with(|s| {
                 let groups = self.group_opacities.borrow();
-                s.marks
-                    .iter()
-                    .find(|m| m.id == id && datum(m, hidden, &groups))
+                self.mark_indices
+                    .borrow()
+                    .get(id)
+                    .and_then(|&index| s.marks.get(index))
+                    .filter(|m| m.id == id && datum(m, hidden, &groups))
                     .cloned()
             })
         })
@@ -1113,12 +1146,12 @@ impl State {
                 .emit(next.as_deref().and_then(|id| self.lookup(id)));
         }
     }
-    fn active(&self) -> Option<String> {
+    fn compute_active(&self) -> Option<String> {
         self.hovered
             .get()
             .or_else(|| self.focused.get())
             .or_else(|| self.selected.get())
-            .filter(|id| self.lookup(id).is_some())
+            .filter(|id| self.has_datum(id))
     }
     fn tooltip(&self) -> String {
         self.tooltip_value.get()
@@ -1773,7 +1806,7 @@ impl Widget for Chart {
             .map(|source| glory::core::untracked(|| source.try_get()))
             .transpose()?
             .unwrap_or_default();
-        let state = State {
+        let mut state = State {
             bound_plot,
             data_pointer: scope.cage(data_pointer),
             data_pointer_style,
@@ -1804,6 +1837,8 @@ impl Widget for Chart {
             #[cfg(feature = "raster")]
             raster,
             group_opacities: Rc::new(RefCell::new(initial.mark_group_opacities())),
+            mark_indices: Rc::new(RefCell::new(mark_index_map(&initial))),
+            active_id: None,
             paint_scene: scope.cage(initial_paint),
             composition: self.composition.clone().map(|config| CompositionState {
                 config,
@@ -1818,7 +1853,6 @@ impl Widget for Chart {
             controlled_hidden: self.hidden.is_some(),
             controlled_selection: self.selected.is_some(),
             controlled_hover: self.hovered.is_some(),
-            highlight: self.highlight,
             selection: Callback::new(self.selection.take()),
             selection_change: Callback::new(self.selection_change.take()),
             hidden_change: Callback::new(self.hidden_change.take()),
@@ -1837,6 +1871,10 @@ impl Widget for Chart {
             tooltip_marks: tooltip_marks.map(|ids| scope.cage(ids)),
             tooltip_value: scope.cage(String::new()),
         };
+        if self.highlight {
+            let active_state = state.clone();
+            state.active_id = Some(scope.bond(move || active_state.compute_active()));
+        }
         let cleanup = state.clone();
         let clean_rejection = rejection.clone();
         scope.on_cleanup(move || {
@@ -2314,6 +2352,7 @@ impl Widget for Chart {
                     }
                     if observed.scene.with(|old| old != &scene) {
                         *observed.group_opacities.borrow_mut() = scene.mark_group_opacities();
+                        *observed.mark_indices.borrow_mut() = mark_index_map(&scene);
                         observed.scene.revise(|old| *old = scene);
                     }
                     if observed.paint_scene.with(|old| old != &paint_scene) {
@@ -2392,6 +2431,9 @@ impl Widget for Chart {
                         }
                         // Clear on formatting failure so another datum's old
                         // tooltip cannot be mistaken for the current identity.
+                        if observed.tooltip_rect.get_untracked().is_some() {
+                            observed.tooltip_rect.revise(|old| *old = None);
+                        }
                         if !observed.tooltip_value.get_untracked().is_empty() {
                             observed.tooltip_value.revise(String::clear);
                         }
@@ -2850,9 +2892,8 @@ fn build_plot(scope: &Scope, state: State) -> glory::ui::Result {
 fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Result {
     let scene = state.scene;
     let hidden = state.hidden;
-    let active = state.clone();
+    let active_id = state.active_id;
     let drawings = state.drawings;
-    let dashed = state.clone();
     glory::ui::view()
         .class("kartis-mark-clip kartis-paint-item")
         .style(
@@ -2863,10 +2904,12 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
                 .class("kartis-mark")
                 .drawing(scope.bond(move || mark.with(|m| scene.with(|s| drawing(m, s)))))
                 .style(scope.bond(move || {
-                    let active = active.highlight.then(|| active.active()).flatten();
                     mark.with(|m| {
                         scene.with(|s| {
-                            let mut style = mark_style(m, s, active.as_deref());
+                            let mut style = match active_id {
+                                Some(active) => active.with(|id| mark_style(m, s, id.as_deref())),
+                                None => mark_style(m, s, None),
+                            };
                             if drawings.with(|parts| parts.contains_key(&m.id)) {
                                 style.display = Some(Display::None);
                             }
@@ -2879,10 +2922,12 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
             glory::ui::view()
                 .class("kartis-mark-parts")
                 .style(scope.bond(move || {
-                    let active = dashed.highlight.then(|| dashed.active()).flatten();
                     mark.with(|m| {
                         scene.with(|s| {
-                            let mut style = mark_style(m, s, active.as_deref());
+                            let mut style = match active_id {
+                                Some(active) => active.with(|id| mark_style(m, s, id.as_deref())),
+                                None => mark_style(m, s, None),
+                            };
                             style.display =
                                 Some(if drawings.with(|parts| parts.contains_key(&m.id)) {
                                     Display::Block
