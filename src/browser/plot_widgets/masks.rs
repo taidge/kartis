@@ -17,7 +17,7 @@ impl MaskLayer {
         let document = root
             .owner_document()
             .ok_or_else(|| ChartError("plot Widget layer has no document".into()))?;
-        let owner = Rc::<str>::from(svg::owner_namespace(&document)?);
+        let owner = Rc::<str>::from(svg::owner_namespace_in(Some(root.as_ref()), &document)?);
         let content = document.create_element("div").map_err(host)?;
         let style = document.create_element("style").map_err(host)?;
         let svg = document

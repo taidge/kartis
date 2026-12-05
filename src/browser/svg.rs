@@ -8,9 +8,16 @@ const NS: &str = "http://www.w3.org/2000/svg";
 thread_local! {
     static NEXT_OWNER: Cell<u64> = const { Cell::new(0) };
 }
-pub(super) fn owner_namespace(document: &web_sys::Document) -> Result<String> {
+pub(super) fn owner_namespace_in(
+    scope: Option<&web_sys::Node>,
+    document: &web_sys::Document,
+) -> Result<String> {
+    let shadow = scope
+        .map(web_sys::Node::get_root_node)
+        .and_then(|root| root.dyn_into::<web_sys::ShadowRoot>().ok());
     // The checked counter reserves detached instances in this module. The DOM
-    // lookup also avoids attached owners from other copies of the library.
+    // lookup also avoids attached owners from other copies of the library,
+    // including instances mounted inside the same open or closed ShadowRoot.
     for _ in 0..1024 {
         let sequence = NEXT_OWNER
             .with(|counter| {
@@ -20,7 +27,10 @@ pub(super) fn owner_namespace(document: &web_sys::Document) -> Result<String> {
             })
             .ok_or_else(|| ChartError("SVG owner namespace counter exhausted".into()))?;
         let id = format!("kartis-svg-owner-{sequence}");
-        if document.get_element_by_id(&id).is_none() {
+        let taken_in_shadow = shadow
+            .as_ref()
+            .is_some_and(|root| root.get_element_by_id(&id).is_some());
+        if document.get_element_by_id(&id).is_none() && !taken_in_shadow {
             return Ok(id);
         }
     }
@@ -39,6 +49,13 @@ fn attr(node: &Element, name: &str, value: &str) -> Result<()> {
         node.set_attribute(name, value).map_err(host)?;
     }
     Ok(())
+}
+fn patch_attr(known_changed: bool, node: &Element, name: &str, value: &str) -> Result<()> {
+    if known_changed {
+        node.set_attribute(name, value).map_err(host)
+    } else {
+        attr(node, name, value)
+    }
 }
 fn unset(node: &Element, name: &str) -> Result<()> {
     if node.has_attribute(name) {
@@ -217,24 +234,27 @@ impl MarkNode {
         // the cache before writing so repainting the accepted scene repairs it.
         let accepted = self.accepted.take();
         let old = accepted.as_ref();
+        let known = old.is_some();
         if old.is_none() {
             attr(&self.path, "data-id", &mark.id)?;
         }
         if old.is_none_or(|old| old.series != mark.series) {
-            attr(&self.path, "data-series", &mark.series)?;
+            patch_attr(known, &self.path, "data-series", &mark.series)?;
         }
         if old.is_none_or(|old| old.value != mark.value) {
-            attr(&self.path, "data-value", &mark.value.to_string())?;
+            patch_attr(known, &self.path, "data-value", &mark.value.to_string())?;
         }
         if old.is_none_or(|old| old.geometry != mark.geometry) {
-            attr(
+            patch_attr(
+                known,
                 &self.path,
                 "d",
                 &render::path_data(&mark.geometry.commands()),
             )?;
         }
         if old.is_none_or(|old| old.fill != mark.fill || old.fill_paint != mark.fill_paint) {
-            attr(
+            patch_attr(
+                known,
                 &self.path,
                 "fill",
                 &mark
@@ -249,7 +269,7 @@ impl MarkNode {
             )?;
         }
         if old.is_none_or(|old| old.opacity != mark.opacity) {
-            attr(&self.path, "opacity", &mark.opacity.to_string())?;
+            patch_attr(known, &self.path, "opacity", &mark.opacity.to_string())?;
         }
         if old.is_none_or(|old| old.stroke != mark.stroke) {
             if let Some(stroke) = mark.stroke {
@@ -493,7 +513,13 @@ pub(super) struct RetainedSvg {
 }
 impl RetainedSvg {
     pub fn new(document: &web_sys::Document) -> Result<Self> {
-        let namespace = owner_namespace(document)?;
+        Self::new_with_scope(None, document)
+    }
+    pub fn new_in(scope: &web_sys::Node, document: &web_sys::Document) -> Result<Self> {
+        Self::new_with_scope(Some(scope), document)
+    }
+    fn new_with_scope(scope: Option<&web_sys::Node>, document: &web_sys::Document) -> Result<Self> {
+        let namespace = owner_namespace_in(scope, document)?;
         let root = node(document, "svg")?;
         attr(&root, "id", &namespace)?;
         let title = node(document, "title")?;

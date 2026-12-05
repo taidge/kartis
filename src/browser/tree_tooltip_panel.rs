@@ -263,7 +263,7 @@ impl<F: Payload> PanelStage<F> {
         // blur its focused descendant before a later style write is rejected.
         let focus = if host.runtime_budget.is_some() {
             root.owner_document()
-                .and_then(|document| document.active_element())
+                .and_then(|document| super::deep_active_element(&document))
                 .filter(|active| {
                     self.record
                         .as_ref()

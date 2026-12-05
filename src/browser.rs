@@ -509,8 +509,6 @@ struct Engine {
     alive: Cell<bool>,
     processing: Cell<bool>,
     queue: RefCell<VecDeque<Input>>,
-    // Admission state for programmatic brush commands still in the FIFO.
-    pending_brush_model: RefCell<Option<Box<SurfaceModel>>>,
     resize_pending: Cell<bool>,
     pending_reduced: Cell<Option<bool>>,
     ticket: Cell<Option<i32>>,
@@ -554,14 +552,28 @@ pub struct BrowserHandle {
 fn host(error: impl std::fmt::Debug) -> ChartError {
     ChartError(format!("browser chart host error: {error:?}"))
 }
+/// Traverse open shadow roots so focus tracking and restoration inside a
+/// ShadowRoot see the actual focused control rather than its shadow host.
+pub(super) fn deep_active_element(document: &web_sys::Document) -> Option<Element> {
+    let mut active = document.active_element()?;
+    while let Some(inner) = active
+        .shadow_root()
+        .and_then(|shadow| shadow.active_element())
+    {
+        if inner.is_same_node(Some(active.as_ref())) {
+            break;
+        }
+        active = inner;
+    }
+    Some(active)
+}
 /// Restore an existing owned control after moving its native carrier, without
 /// turning the restoration into a viewport scroll or reconstructing its Scope.
 fn restore_dom_focus(element: &HtmlElement) -> Result<()> {
     let document = element
         .owner_document()
         .ok_or_else(|| ChartError("browser focus document missing".into()))?;
-    if document
-        .active_element()
+    if deep_active_element(&document)
         .is_some_and(|active| active.is_same_node(Some(element.as_ref())))
         || !element.is_connected()
     {
@@ -720,6 +732,24 @@ impl BrowserChart {
             mount.layout.validate()?;
             model.set_widget_replacements(mount.layout.replace_ink().clone())?;
         }
+        scene::ensure(
+            options
+                .height
+                .is_none_or(|h| h.is_finite() && (1. ..=16384.).contains(&h)),
+            "invalid browser surface height",
+        )?;
+        scene::ensure(
+            !root.has_child_nodes()
+                && !root.has_attribute("data-gly-app")
+                && !root.has_attribute("data-kartis-browser"),
+            "browser chart needs an empty unclaimed root",
+        )?;
+        let document = root
+            .owner_document()
+            .ok_or_else(|| ChartError("root has no document".into()))?;
+        let window = document
+            .default_view()
+            .ok_or_else(|| ChartError("root has no window".into()))?;
         if let Some(raw) = &tree_canvas {
             tree_canvas_frame::policy(&options, widget_mount.as_ref().map(|m| &m.layout))?;
             tree_canvas_frame::validate_bitmap(&scene, raw)?;
@@ -727,12 +757,7 @@ impl BrowserChart {
             scene::ensure(
                 model.paint_transform() == raw.options().view
                     && raw.options().pixel_ratio
-                        == blends::ratio(
-                            web_sys::window()
-                                .ok_or_else(|| ChartError("browser window unavailable".into()))?
-                                .device_pixel_ratio(),
-                            &scene,
-                        ),
+                        == blends::ratio(window.device_pixel_ratio(), &scene),
                 "raw Tree Canvas initial view or DPR differs",
             )?;
         }
@@ -761,24 +786,6 @@ impl BrowserChart {
             }
             BrowserAnimation::Scene => {}
         }
-        scene::ensure(
-            options
-                .height
-                .is_none_or(|h| h.is_finite() && (1. ..=16384.).contains(&h)),
-            "invalid browser surface height",
-        )?;
-        scene::ensure(
-            !root.has_child_nodes()
-                && !root.has_attribute("data-gly-app")
-                && !root.has_attribute("data-kartis-browser"),
-            "browser chart needs an empty unclaimed root",
-        )?;
-        let document = root
-            .owner_document()
-            .ok_or_else(|| ChartError("root has no document".into()))?;
-        let window = document
-            .default_view()
-            .ok_or_else(|| ChartError("root has no window".into()))?;
         blends::admit(
             options.renderer,
             &window,
@@ -926,7 +933,6 @@ impl BrowserChart {
             alive: Cell::new(true),
             processing: Cell::new(false),
             queue: RefCell::new(VecDeque::new()),
-            pending_brush_model: RefCell::default(),
             resize_pending: Cell::new(false),
             pending_reduced: Cell::new(None),
             ticket: Cell::new(None),
@@ -1619,16 +1625,54 @@ impl Engine {
         &self,
         validate: impl FnOnce(&mut SurfaceModel) -> Result<editable_brush::Command>,
     ) -> Result<()> {
-        let state = self.state.borrow();
-        let state = state
-            .as_ref()
-            .ok_or_else(|| ChartError("browser chart is stopped".into()))?;
-        let mut pending = self.pending_brush_model.borrow_mut();
-        let mut candidate = pending.as_deref().unwrap_or(&state.model).clone();
+        let mut candidate = {
+            let state = self.state.borrow();
+            let state = state
+                .as_ref()
+                .ok_or_else(|| ChartError("browser chart is stopped".into()))?;
+            let mut candidate = state.model.clone();
+            for queued in self.queue.borrow().iter() {
+                match queued {
+                    Input::EditableBrush(editable_brush::Command::Configure(options, policy)) => {
+                        candidate.configure_editable_brush(*options, *policy)?;
+                    }
+                    Input::EditableBrush(editable_brush::Command::Selection(selection)) => {
+                        candidate.set_brush_selection(*selection)?;
+                    }
+                    Input::Scene(scene, _) | Input::ContourScene(scene, _) => {
+                        candidate.set_scene_with_interaction(scene.clone(), None)?;
+                    }
+                    Input::InteractionScene(item) => {
+                        candidate
+                            .set_scene_with_interaction(item.0.clone(), Some(item.1.clone()))?;
+                    }
+                    Input::BlendedAnimation(request) => {
+                        candidate.set_scene_with_interaction(
+                            request.scene.clone(),
+                            request.interaction.clone(),
+                        )?;
+                    }
+                    Input::Layout(item) => {
+                        candidate.set_layout(item.0.clone())?;
+                    }
+                    Input::PlotWidgetLayout(item) => {
+                        candidate.set_layout(item.0.clone())?;
+                    }
+                    Input::PlotWidgetComposition(item) => {
+                        if let Some(layout) = &item.0 {
+                            candidate.set_layout(layout.clone())?;
+                        }
+                    }
+                    Input::Hidden(hidden) => {
+                        candidate.set_hidden(hidden.clone())?;
+                    }
+                    _ => {}
+                }
+            }
+            candidate
+        };
         let command = validate(&mut candidate)?;
-        self.try_enqueue(Input::EditableBrush(command))?;
-        *pending = Some(Box::new(candidate));
-        Ok(())
+        self.try_enqueue(Input::EditableBrush(command))
     }
     fn try_enqueue(&self, input: Input) -> Result<()> {
         scene::ensure(self.alive.get(), "browser chart is stopped")?;
@@ -1699,7 +1743,6 @@ impl Engine {
         }
         self.listeners.borrow_mut().clear();
         let queued = std::mem::take(&mut *self.queue.borrow_mut());
-        self.pending_brush_model.borrow_mut().take();
         drop(queued);
         self.resize_pending.set(false);
         self.pending_reduced.set(None);
@@ -2225,7 +2268,6 @@ impl Engine {
             inputs.push(Input::ReducedMotion(value));
         }
         inputs.extend(self.queue.borrow_mut().drain(..));
-        self.pending_brush_model.borrow_mut().take();
         if self.resize_pending.replace(false) {
             inputs.push(Input::Resize);
         }
@@ -3452,7 +3494,7 @@ impl State {
             editable_focus: self
                 .surface
                 .owner_document()
-                .and_then(|document| document.active_element())
+                .and_then(|document| deep_active_element(&document))
                 .filter(|element| self.surface.contains(Some(element)))
                 .and_then(|element| {
                     element
@@ -3910,7 +3952,11 @@ impl State {
                 Some(packet) => packet.project_scene(model.scene()),
                 None => model.scene().without_mark_ink(model.widget_replacements()),
             };
-            projected.without_series(model.hidden())
+            if model.hidden().is_empty() {
+                projected
+            } else {
+                projected.without_series(model.hidden())
+            }
         };
         let tooltip_ids = self.tooltip_ids(model);
         let interaction = model.active_interaction(&tooltip_ids);
@@ -4198,7 +4244,7 @@ impl State {
                     .surface
                     .owner_document()
                     .ok_or_else(|| ChartError("SVG surface has no document".into()))?;
-                let mut svg = svg::RetainedSvg::new(&document)?;
+                let mut svg = svg::RetainedSvg::new_in(self.surface.as_ref(), &document)?;
                 if self.tree_labels_passive {
                     svg.make_labels_passive();
                 }

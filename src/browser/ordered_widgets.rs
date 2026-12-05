@@ -112,8 +112,8 @@ impl PaintStage {
     fn focused(&self) -> Option<HtmlElement> {
         let root = self.native_root.borrow();
         let root = root.as_ref()?;
-        root.owner_document()?
-            .active_element()
+        root.owner_document()
+            .and_then(|d| super::deep_active_element(&d))
             .filter(|active| root.contains(Some(active.as_ref())))?
             .dyn_into::<HtmlElement>()
             .ok()
@@ -248,7 +248,7 @@ impl OrderedPaint {
             .content
             .owner_document()
             .ok_or_else(|| ChartError("ordered paint has no document".into()))?;
-        let namespace = svg::owner_namespace(&document)?;
+        let namespace = svg::owner_namespace_in(Some(self.content.as_ref()), &document)?;
         let mut lease = Lease::new(self.budget.clone());
         let mut planes = vec![];
         let mut patterns = PatternCost::default();
