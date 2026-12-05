@@ -230,62 +230,92 @@ fn mark_values(mark: &Mark) -> Vec<f64> {
     }
     values
 }
-fn mark_paths(mark: &Mark) -> Vec<String> {
-    let mut paths: Vec<String> = match &mark.geometry {
-        Geometry::Rect { .. } => [
-            "geometry.x",
-            "geometry.y",
-            "geometry.width",
-            "geometry.height",
-        ]
-        .into_iter()
-        .map(str::to_string)
-        .collect(),
-        Geometry::Circle { .. } => ["geometry.x", "geometry.y", "geometry.radius"]
-            .into_iter()
-            .map(str::to_string)
-            .collect(),
-        Geometry::Path(commands) => {
-            let mut paths = Vec::new();
-            for (index, command) in commands.iter().enumerate() {
-                match command {
-                    PathCommand::Move(_) | PathCommand::Line(_) => {
-                        paths.push(format!("geometry.path.{index}.x"));
-                        paths.push(format!("geometry.path.{index}.y"));
-                    }
-                    PathCommand::Cubic { .. } => {
-                        for point in ["first", "second", "end"] {
-                            for axis in ["x", "y"] {
-                                paths.push(format!("geometry.path.{index}.{point}.{axis}"));
-                            }
-                        }
-                    }
-                    PathCommand::Close => {}
+fn path_command_scalars(command: &PathCommand) -> usize {
+    match command {
+        PathCommand::Move(_) | PathCommand::Line(_) => 2,
+        PathCommand::Cubic { .. } => 6,
+        PathCommand::Close => 0,
+    }
+}
+fn mark_property_index(mark: &Mark, property: &str) -> Option<usize> {
+    if property.starts_with("geometry.") {
+        return match &mark.geometry {
+            Geometry::Rect { .. } => [
+                "geometry.x",
+                "geometry.y",
+                "geometry.width",
+                "geometry.height",
+            ]
+            .iter()
+            .position(|&p| p == property),
+            Geometry::Circle { .. } => ["geometry.x", "geometry.y", "geometry.radius"]
+                .iter()
+                .position(|&p| p == property),
+            Geometry::Path(commands) => {
+                let tail = property.strip_prefix("geometry.path.")?;
+                let (idx_str, field) = tail.split_once('.')?;
+                if idx_str.is_empty() || (idx_str.len() > 1 && idx_str.starts_with('0')) {
+                    return None;
                 }
+                let index: usize = idx_str.parse().ok()?;
+                let command = commands.get(index)?;
+                let offset: usize = commands[..index].iter().map(path_command_scalars).sum();
+                let sub = match (command, field) {
+                    (PathCommand::Move(_) | PathCommand::Line(_), "x") => 0,
+                    (PathCommand::Move(_) | PathCommand::Line(_), "y") => 1,
+                    (PathCommand::Cubic { .. }, "first.x") => 0,
+                    (PathCommand::Cubic { .. }, "first.y") => 1,
+                    (PathCommand::Cubic { .. }, "second.x") => 2,
+                    (PathCommand::Cubic { .. }, "second.y") => 3,
+                    (PathCommand::Cubic { .. }, "end.x") => 4,
+                    (PathCommand::Cubic { .. }, "end.y") => 5,
+                    _ => return None,
+                };
+                Some(offset + sub)
             }
-            paths
-        }
+        };
+    }
+    let mut base = match &mark.geometry {
+        Geometry::Rect { .. } => 4,
+        Geometry::Circle { .. } => 3,
+        Geometry::Path(commands) => commands.iter().map(path_command_scalars).sum(),
     };
     if mark.fill.is_some() {
-        paths.extend(["fill.r", "fill.g", "fill.b", "fill.a"].map(str::to_string));
+        if let Some(i) = ["fill.r", "fill.g", "fill.b", "fill.a"]
+            .iter()
+            .position(|&p| p == property)
+        {
+            return Some(base + i);
+        }
+        base += 4;
     }
     if mark.stroke.is_some() {
-        paths.extend(
-            [
-                "stroke.r",
-                "stroke.g",
-                "stroke.b",
-                "stroke.a",
-                "stroke.width",
-            ]
-            .map(str::to_string),
-        );
+        if let Some(i) = [
+            "stroke.r",
+            "stroke.g",
+            "stroke.b",
+            "stroke.a",
+            "stroke.width",
+        ]
+        .iter()
+        .position(|&p| p == property)
+        {
+            return Some(base + i);
+        }
+        base += 5;
     }
-    paths.push("opacity".into());
-    if mark.clip.is_some() {
-        paths.extend(["clip.x", "clip.y", "clip.width", "clip.height"].map(str::to_string));
+    if property == "opacity" {
+        return Some(base);
     }
-    paths
+    base += 1;
+    if mark.clip.is_some()
+        && let Some(i) = ["clip.x", "clip.y", "clip.width", "clip.height"]
+            .iter()
+            .position(|&p| p == property)
+    {
+        return Some(base + i);
+    }
+    None
 }
 fn mark_compatible(a: &Mark, b: &Mark) -> bool {
     let shape = match (&a.geometry, &b.geometry) {
@@ -418,6 +448,9 @@ impl MarkTrack {
         self.values.tick(dt)?;
         self.presence.tick(dt)?;
         Ok(())
+    }
+    fn is_live(&self) -> bool {
+        !self.exiting || !self.presence.is_settled() || self.presence.value() != 0.
     }
     fn settled(&self) -> bool {
         self.values.settled() && self.presence.is_settled()
@@ -582,6 +615,9 @@ impl LabelTrack {
         self.presence.tick(dt)?;
         Ok(())
     }
+    fn is_live(&self) -> bool {
+        !self.exiting || !self.presence.is_settled() || self.presence.value() != 0.
+    }
     fn settled(&self) -> bool {
         self.values.settled() && self.presence.is_settled()
     }
@@ -745,7 +781,7 @@ impl PropertyMotion {
         MarkBlends::from_motion_entries(
             self.marks
                 .values()
-                .filter(|track| track.blend != BlendMode::Normal)
+                .filter(|track| track.is_live() && track.blend != BlendMode::Normal)
                 .map(|track| (track.metadata.id.clone(), track.blend)),
         )
     }
@@ -817,9 +853,7 @@ impl PropertyMotion {
         if property == "presence" {
             return Some((&track.presence).into());
         }
-        let index = mark_paths(&track.metadata)
-            .iter()
-            .position(|path| path == property)?;
+        let index = mark_property_index(&track.metadata, property)?;
         Some((&track.values.0[index]).into())
     }
     pub fn mark_velocity(&self, id: &str, property: &str) -> Option<f64> {
@@ -930,22 +964,34 @@ impl PropertyMotion {
         if self.is_settled() || dt == 0. {
             return Ok(&self.current);
         }
-        let mut next = self.clone();
-        next.globals.tick(dt)?;
-        for mark in next.marks.values_mut() {
-            mark.tick(dt)?;
+        let checkpoint = self.scalar_checkpoint();
+        let step = (|| {
+            self.globals.tick(dt)?;
+            for mark in self.marks.values_mut() {
+                mark.tick(dt)?;
+            }
+            for label in self.labels.values_mut() {
+                label.tick(dt)?;
+            }
+            let current = self.paint()?;
+            let blends = self.paint_blends()?;
+            Ok((current, blends))
+        })();
+        match step {
+            Ok((current, blends)) => {
+                self.prune();
+                self.current = current;
+                self.current_blends = blends;
+                if self.is_settled() {
+                    self.finish();
+                }
+                Ok(&self.current)
+            }
+            Err(err) => {
+                self.restore_scalar_checkpoint(&checkpoint);
+                Err(err)
+            }
         }
-        for label in next.labels.values_mut() {
-            label.tick(dt)?;
-        }
-        next.prune();
-        next.current = next.paint()?;
-        next.current_blends = next.paint_blends()?;
-        if next.is_settled() {
-            next.finish();
-        }
-        *self = next;
-        Ok(&self.current)
     }
     pub fn set_reduced_motion(&mut self, reduced: bool) {
         self.reduced_motion = reduced;
@@ -1007,16 +1053,66 @@ impl PropertyMotion {
         self.current_blends = self.target_blends.clone();
     }
     fn prune(&mut self) {
-        self.marks
-            .retain(|_, m| !m.exiting || !m.presence.is_settled() || m.presence.value() != 0.);
-        self.labels
-            .retain(|_, l| !l.exiting || !l.presence.is_settled() || l.presence.value() != 0.);
+        self.marks.retain(|_, m| m.is_live());
+        self.labels.retain(|_, l| l.is_live());
         let marks = &self.marks;
         let labels = &self.labels;
         self.order.retain(|item| match item {
             Item::Mark(id) => marks.contains_key(id),
             Item::Label(key) => labels.contains_key(key),
         });
+    }
+    fn scalar_checkpoint(&self) -> Vec<SpringValue> {
+        let cap = self.globals.0.len()
+            + self
+                .marks
+                .values()
+                .map(|m| m.values.0.len() + 1)
+                .sum::<usize>()
+            + self
+                .labels
+                .values()
+                .map(|l| l.values.0.len() + 1)
+                .sum::<usize>();
+        let mut out = Vec::with_capacity(cap);
+        out.extend(self.globals.0.iter().cloned());
+        for mark in self.marks.values() {
+            out.extend(mark.values.0.iter().cloned());
+            out.push(mark.presence.clone());
+        }
+        for label in self.labels.values() {
+            out.extend(label.values.0.iter().cloned());
+            out.push(label.presence.clone());
+        }
+        out
+    }
+    fn restore_scalar_checkpoint(&mut self, checkpoint: &[SpringValue]) {
+        let mut cursor = 0;
+        let glen = self.globals.0.len();
+        self.globals
+            .0
+            .clone_from_slice(&checkpoint[cursor..cursor + glen]);
+        cursor += glen;
+        for mark in self.marks.values_mut() {
+            let len = mark.values.0.len();
+            mark.values
+                .0
+                .clone_from_slice(&checkpoint[cursor..cursor + len]);
+            cursor += len;
+            mark.presence = checkpoint[cursor].clone();
+            cursor += 1;
+        }
+        for label in self.labels.values_mut() {
+            let len = label.values.0.len();
+            label
+                .values
+                .0
+                .clone_from_slice(&checkpoint[cursor..cursor + len]);
+            cursor += len;
+            label.presence = checkpoint[cursor].clone();
+            cursor += 1;
+        }
+        debug_assert_eq!(cursor, checkpoint.len());
     }
     fn ghost(&mut self, reserved: &mut BTreeSet<String>) -> Result<(u64, String)> {
         loop {
@@ -1464,24 +1560,44 @@ impl PropertyMotion {
         Ok(())
     }
     fn paint(&self) -> Result<Scene> {
-        let mut scene = self.target.clone();
         let mut r = Reader::new(&self.globals);
-        scene.width = r.next().clamp(1., 16384.);
-        scene.height = r.next().clamp(1., 16384.);
-        scene.background = r.color();
-        scene.marks.clear();
-        scene.labels.clear();
-        scene.label_series.clear();
-        scene.label_clips.clear();
-        scene.typography.labels.clear();
-        scene.typography.label_whitespace.clear();
+        let width = r.next().clamp(1., 16384.);
+        let height = r.next().clamp(1., 16384.);
+        let background = r.color();
+        let mut scene = Scene {
+            typography: crate::SceneTypography {
+                default: self.target.typography.default.clone(),
+                legend: self.target.typography.legend.clone(),
+                tooltip: self.target.typography.tooltip.clone(),
+                ..Default::default()
+            },
+            width,
+            height,
+            title: self.target.title.clone(),
+            background,
+            marks: Vec::with_capacity(self.marks.len()),
+            opacity_groups: self.target.opacity_groups.clone(),
+            labels: Vec::with_capacity(self.labels.len()),
+            legend: self.target.legend.clone(),
+            legend_roles: self.target.legend_roles.clone(),
+            legend_targets: self.target.legend_targets.clone(),
+            draw_order: Vec::with_capacity(self.order.len()),
+            label_series: BTreeMap::new(),
+            label_clips: BTreeMap::new(),
+        };
         let mut marks = BTreeMap::new();
         let mut labels = BTreeMap::new();
         for (id, track) in &self.marks {
-            marks.insert(id.clone(), scene.marks.len());
+            if !track.is_live() {
+                continue;
+            }
+            marks.insert(id.as_str(), scene.marks.len());
             scene.marks.push(track.paint());
         }
         for (key, track) in &self.labels {
+            if !track.is_live() {
+                continue;
+            }
             labels.insert(*key, scene.labels.len());
             if track.whitespace != crate::LabelWhitespace::Legacy {
                 scene
@@ -1509,9 +1625,9 @@ impl PropertyMotion {
         scene.draw_order = self
             .order
             .iter()
-            .map(|item| match item {
-                Item::Mark(id) => DrawItem::Mark(marks[id]),
-                Item::Label(key) => DrawItem::Label(labels[key]),
+            .filter_map(|item| match item {
+                Item::Mark(id) => marks.get(id.as_str()).copied().map(DrawItem::Mark),
+                Item::Label(key) => labels.get(key).copied().map(DrawItem::Label),
             })
             .collect();
         self.options.admit(

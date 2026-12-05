@@ -959,15 +959,43 @@ pub(crate) fn overlay_scene_admission(scene: &Scene, options: &CrosshairOptions)
         ..options.clone()
     };
     let marks = crosshair_marks(plot, [scene.width / 2., scene.height / 2.], &worst, None)?;
-    let mut candidate = scene.clone();
-    let start = candidate.marks.len();
-    if !candidate.draw_order.is_empty() {
-        candidate
-            .draw_order
-            .extend((start..start + marks.len()).map(DrawItem::Mark));
+    let standalone = Scene {
+        typography: Default::default(),
+        width: scene.width,
+        height: scene.height,
+        title: scene.title.clone(),
+        background: scene.background,
+        marks,
+        opacity_groups: Vec::new(),
+        labels: Vec::new(),
+        legend: Vec::new(),
+        legend_roles: Default::default(),
+        legend_targets: Default::default(),
+        draw_order: Vec::new(),
+        label_series: Default::default(),
+        label_clips: Default::default(),
+    };
+    standalone.validate()?;
+    if worst.dash.is_some() && scene.marks.iter().any(|m| m.stroke_dash.is_some()) {
+        let mut dash_commands = 0usize;
+        let mut dash_segments = 0usize;
+        let mut dash_work = 0usize;
+        for mark in scene.marks.iter().chain(&standalone.marks) {
+            if let Some(dash) = &mark.stroke_dash {
+                let limits = crate::StrokeDashLimits {
+                    max_output_commands: crate::MAX_DASH_COMMANDS - dash_commands,
+                    max_flattened_segments: crate::MAX_DASH_COMMANDS - dash_segments,
+                    max_work: crate::MAX_DASH_WORK.saturating_sub(dash_work),
+                    ..Default::default()
+                };
+                let detailed = crate::dash_geometry_detailed(&mark.geometry, dash, &limits)?;
+                dash_commands += detailed.geometry.command_count();
+                dash_segments += detailed.flattened_segments;
+                dash_work += detailed.work;
+            }
+        }
     }
-    candidate.marks.extend(marks);
-    candidate.validate()
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1096,5 +1124,23 @@ mod overlay_scene_admission_tests {
         // their combined dash command count is over the shared 200k limit.
         assert!(overlay_scene_admission(&source, &CrosshairOptions::default()).is_err());
         assert_eq!(source, old);
+    }
+
+    #[test]
+    fn small_zero_margin_scene_below_default_chart_margins_is_admitted() {
+        let compact = ChartConfig {
+            width: 40.,
+            height: 30.,
+            margin: crate::Margin {
+                top: 0.,
+                right: 0.,
+                bottom: 0.,
+                left: 0.,
+            },
+            ..Default::default()
+        }
+        .scene()
+        .unwrap();
+        overlay_scene_admission(&compact, &CrosshairOptions::default()).unwrap();
     }
 }
