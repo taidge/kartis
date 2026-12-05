@@ -491,3 +491,106 @@ fn externally_controlled_hover_updates_tooltips_and_button_events_only_propose()
     app.flush().unwrap();
     assert_eq!(text(&app, tooltip), "beta: 11");
 }
+
+#[test]
+fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error() {
+    let app = App::memory();
+    let mut large = ChartConfig::default().scene().unwrap();
+    for i in 0..1_000 {
+        let mut mark = Mark::new(
+            format!("m-{i}"),
+            Geometry::Circle {
+                x: 80. + (i % 50) as f64 * 10.,
+                y: 50. + (i / 50) as f64 * 12.,
+                radius: 3.,
+            },
+            Color(30, 90, 150, 255),
+        );
+        mark.series = if i % 2 == 0 { "even" } else { "odd" }.into();
+        mark.label = format!("Point {i}");
+        mark.value = i as f64;
+        large.marks.push(mark);
+    }
+    let fail_formatter = Rc::new(Cell::new(false));
+    let fail = fail_formatter.clone();
+    let rejections = Rc::new(Cell::new(0usize));
+    let rejected = rejections.clone();
+    app.mount(
+        chart(large)
+            .text_measurer(|value, _| {
+                Ok(TextSize {
+                    width: value.len() as f64 * 6.,
+                    height: 14.,
+                })
+            })
+            .tooltip_layout(TooltipLayoutOptions::default())
+            .tooltip_formatter(move |marks| {
+                if fail.get() {
+                    Err(ChartError("formatter rejected".into()))
+                } else {
+                    Ok(marks.first().map(|m| m.label.clone()).unwrap_or_default())
+                }
+            })
+            .on_reject(move |_| rejected.set(rejected.get() + 1)),
+    )
+    .unwrap();
+    let buttons = nodes(&app, "kartis-datum");
+    assert_eq!(buttons.len(), 1_000);
+    pointer(&app, buttons[500], PointerPhase::Enter);
+    let marks = nodes(&app, "kartis-mark");
+    assert_eq!(
+        app.tree()
+            .node(marks[500])
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .opacity,
+        Some(1.)
+    );
+    assert_eq!(
+        app.tree()
+            .node(marks[0])
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .opacity,
+        Some(0.35)
+    );
+    let tooltip = nodes(&app, "kartis-tooltip")[0];
+    assert_eq!(text(&app, tooltip), "Point 500");
+    assert!(
+        app.tree()
+            .node(tooltip)
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .left
+            .is_some()
+    );
+    fail_formatter.set(true);
+    pointer(&app, buttons[501], PointerPhase::Enter);
+    assert_eq!(rejections.get(), 1);
+    assert_eq!(
+        app.tree()
+            .node(tooltip)
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .display,
+        Some(Display::None)
+    );
+    assert_eq!(
+        app.tree()
+            .node(tooltip)
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .left,
+        None
+    );
+}
