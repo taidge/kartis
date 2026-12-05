@@ -1,4 +1,3 @@
-#[cfg(feature = "raster")]
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     use kartis::render::raster::*;
     use kartis::*;
@@ -54,8 +53,4 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         image.width, image.height
     );
     Ok(())
-}
-#[cfg(not(feature = "raster"))]
-fn main() {
-    eprintln!("Run with --features raster and an output PNG path.");
 }
