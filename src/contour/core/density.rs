@@ -275,8 +275,63 @@ fn blur_vertical(
     height: usize,
     radius: f64,
 ) -> Result<()> {
-    for x in 0..width {
-        blur_line(target, source, x, x + width * height, width, radius)?;
+    if width == 0 || height == 0 {
+        return Ok(());
+    }
+    const TILE: usize = 64;
+    let last = height - 1;
+    let r = radius.floor() as usize;
+    let t = radius - r as f64;
+    let weight = 2. * radius + 1.;
+    for x0 in (0..width).step_by(TILE) {
+        let len = (width - x0).min(TILE);
+        let mut sums = [0f64; TILE];
+        let first_row = &source[x0..x0 + len];
+        for (sum, &sample) in sums[..len].iter_mut().zip(first_row) {
+            *sum = r as f64 * f64::from(sample);
+        }
+        for ry in 0..r {
+            let row = &source[ry.min(last) * width + x0..][..len];
+            for (sum, &sample) in sums[..len].iter_mut().zip(row) {
+                *sum += f64::from(sample);
+            }
+        }
+        for y in 0..height {
+            let add_row = &source[y.saturating_add(r).min(last) * width + x0..][..len];
+            let sub_row = &source[y.saturating_sub(r) * width + x0..][..len];
+            let out_row = &mut target[y * width + x0..][..len];
+            if t == 0. {
+                for (((sum, &add), &sub), out) in sums[..len]
+                    .iter_mut()
+                    .zip(add_row)
+                    .zip(sub_row)
+                    .zip(out_row)
+                {
+                    *sum += f64::from(add);
+                    let value = (*sum / weight) as f32;
+                    ensure(value.is_finite(), "density Float32 blur overflow")?;
+                    *out = value;
+                    *sum -= f64::from(sub);
+                }
+            } else {
+                let lo_row = &source[y.saturating_sub(r + 1) * width + x0..][..len];
+                let hi_row = &source[y.saturating_add(r + 1).min(last) * width + x0..][..len];
+                for (((((sum, &add), &sub), &lo), &hi), out) in sums[..len]
+                    .iter_mut()
+                    .zip(add_row)
+                    .zip(sub_row)
+                    .zip(lo_row)
+                    .zip(hi_row)
+                    .zip(out_row)
+                {
+                    *sum += f64::from(add);
+                    let value = ((*sum + t * (f64::from(lo) + f64::from(hi))) / weight) as f32;
+                    ensure(value.is_finite(), "density Float32 blur overflow")?;
+                    *out = value;
+                    *sum -= f64::from(sub);
+                }
+            }
+        }
     }
     Ok(())
 }

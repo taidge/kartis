@@ -233,6 +233,17 @@ struct Stitcher {
     rings: Vec<Ring>,
 }
 impl Stitcher {
+    fn with_grid(width: usize, height: usize) -> Self {
+        let cap = width.saturating_add(height).clamp(16, 4096);
+        Self {
+            starts: HashMap::with_capacity(cap),
+            ends: HashMap::with_capacity(cap),
+            fragments: Vec::with_capacity(cap),
+            vacant: Vec::new(),
+            links: Vec::with_capacity(cap.saturating_mul(2)),
+            rings: Vec::new(),
+        }
+    }
     fn vertex(&mut self, point: Vertex, next: Option<usize>, budget: &mut Budget) -> Result<usize> {
         budget.point()?;
         let index = self.links.len();
@@ -334,7 +345,7 @@ fn rings(grid: Field<'_>, threshold: f64, smooth: bool, budget: &mut Budget) -> 
         .and_then(|w| grid.height.checked_add(1).and_then(|h| w.checked_mul(h)))
         .ok_or_else(|| Error("contour scan overflow".into()))?;
     budget.work(cell_work)?;
-    let mut stitcher = Stitcher::default();
+    let mut stitcher = Stitcher::with_grid(grid.width, grid.height);
     for y in -1..height {
         for x in -1..width {
             let above = |x, y| grid.get(x, y).is_some_and(|v| v >= threshold);
