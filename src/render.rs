@@ -71,7 +71,19 @@ fn paint_definition(paint: &FillPaint, namespace: &str, out: &mut String) {
     write!(out, "</{tag}>").unwrap();
 }
 fn clip_definition(clip: &ClipPath, namespace: &str, out: &mut String) {
-    write!(out,"<clipPath id=\"{namespace}{}\" clipPathUnits=\"userSpaceOnUse\"><path d=\"{}\" clip-rule=\"{}\"/></clipPath>",clip.svg_id(),path_data(&clip.geometry.commands()),clip_rule(clip.rule)).unwrap();
+    write!(
+        out,
+        "<clipPath id=\"{namespace}{}\" clipPathUnits=\"userSpaceOnUse\"><path d=\"",
+        clip.svg_id(),
+    )
+    .unwrap();
+    write_geometry_path_data(&clip.geometry, out);
+    write!(
+        out,
+        "\" clip-rule=\"{}\"/></clipPath>",
+        clip_rule(clip.rule)
+    )
+    .unwrap();
 }
 pub(crate) fn clip_rule(rule: ClipRule) -> &'static str {
     match rule {
@@ -79,20 +91,30 @@ pub(crate) fn clip_rule(rule: ClipRule) -> &'static str {
         ClipRule::EvenOdd => "evenodd",
     }
 }
+fn write_path_command(command: PathCommand, out: &mut String) {
+    match command {
+        PathCommand::Move(p) => write!(out, "M{} {}", p.x, p.y),
+        PathCommand::Line(p) => write!(out, "L{} {}", p.x, p.y),
+        PathCommand::Cubic { first, second, end } => write!(
+            out,
+            "C{} {} {} {} {} {}",
+            first.x, first.y, second.x, second.y, end.x, end.y
+        ),
+        PathCommand::Close => write!(out, "Z"),
+    }
+    .expect("String writes are infallible");
+}
+fn write_geometry_path_data(geometry: &Geometry, out: &mut String) {
+    let _ = geometry.try_for_each_command(|command| {
+        write_path_command(command, out);
+        Ok(())
+    });
+}
+#[cfg_attr(not(all(feature = "web", target_arch = "wasm32")), allow(dead_code))]
 pub(crate) fn path_data(commands: &[PathCommand]) -> String {
-    let mut out = String::new();
-    for command in commands {
-        match command {
-            PathCommand::Move(p) => write!(out, "M{} {}", p.x, p.y),
-            PathCommand::Line(p) => write!(out, "L{} {}", p.x, p.y),
-            PathCommand::Cubic { first, second, end } => write!(
-                out,
-                "C{} {} {} {} {} {}",
-                first.x, first.y, second.x, second.y, end.x, end.y
-            ),
-            PathCommand::Close => write!(out, "Z"),
-        }
-        .expect("String writes are infallible");
+    let mut out = String::with_capacity(commands.len() * 24);
+    for &command in commands {
+        write_path_command(command, &mut out);
     }
     out
 }
@@ -160,7 +182,9 @@ fn to_svg_inner(
         .iter()
         .map(paint_mark)
         .collect::<Result<Vec<_>>>()?;
-    let mut out = format!(
+    let mut out = String::with_capacity(256 + scene.marks.len() * 160 + scene.labels.len() * 128);
+    write!(
+        out,
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" direction=\"ltr\" aria-label=\"{}\" overflow=\"hidden\"{}><title>{}</title><desc>",
         scene.width,
         scene.height,
@@ -173,11 +197,13 @@ fn to_svg_inner(
             " style=\"isolation:isolate\""
         },
         escape(&scene.title)
-    );
+    )
+    .expect("String write");
     for item in &scene.legend {
         write!(out, "{}; ", escape(&item.label)).expect("String write");
     }
     out.push_str("</desc>");
+    let mut defs_open = false;
     let mut clips = std::collections::BTreeSet::new();
     for clip in scene
         .marks
@@ -186,18 +212,25 @@ fn to_svg_inner(
         .chain(scene.label_clips.values())
     {
         if clips.insert(clip.svg_id()) {
-            out.push_str("<defs>");
+            if !defs_open {
+                out.push_str("<defs>");
+                defs_open = true;
+            }
             clip_definition(clip, namespace, &mut out);
-            out.push_str("</defs>");
         }
     }
     let mut paints = std::collections::BTreeSet::new();
     for paint in paint_marks.iter().filter_map(|m| m.fill_paint.as_ref()) {
         if paints.insert(paint.svg_id()) {
-            out.push_str("<defs>");
+            if !defs_open {
+                out.push_str("<defs>");
+                defs_open = true;
+            }
             paint_definition(paint, namespace, &mut out);
-            out.push_str("</defs>");
         }
+    }
+    if defs_open {
+        out.push_str("</defs>");
     }
     write!(
         out,
@@ -249,7 +282,21 @@ fn to_svg_inner(
                 } else {
                     "opacity"
                 };
-                write!(out,"<path data-id=\"{}\" data-series=\"{}\" data-value=\"{}\" d=\"{}\" fill=\"{}\" {opacity_attribute}=\"{}\"",escape(&mark.id),escape(&mark.series),mark.value,path_data(&mark.geometry.commands()),fill,mark.opacity).expect("String write");
+                write!(
+                    out,
+                    "<path data-id=\"{}\" data-series=\"{}\" data-value=\"{}\" d=\"",
+                    escape(&mark.id),
+                    escape(&mark.series),
+                    mark.value,
+                )
+                .expect("String write");
+                write_geometry_path_data(&mark.geometry, &mut out);
+                write!(
+                    out,
+                    "\" fill=\"{}\" {opacity_attribute}=\"{}\"",
+                    fill, mark.opacity,
+                )
+                .expect("String write");
                 if let Some(stroke) = mark.stroke {
                     write!(
                         out,
@@ -831,17 +878,14 @@ pub(crate) fn paint_mark(mark: &Mark) -> Result<std::borrow::Cow<'_, Mark>> {
 }
 fn replay_path<T: Canvas + ?Sized>(target: &mut T, geometry: &Geometry) -> Result<()> {
     target.begin_path()?;
-    for c in geometry.commands() {
-        match c {
-            PathCommand::Move(p) => target.move_to(p.x, p.y)?,
-            PathCommand::Line(p) => target.line_to(p.x, p.y)?,
-            PathCommand::Cubic { first, second, end } => {
-                target.cubic_to(first.x, first.y, second.x, second.y, end.x, end.y)?
-            }
-            PathCommand::Close => target.close_path()?,
+    geometry.try_for_each_command(|c| match c {
+        PathCommand::Move(p) => target.move_to(p.x, p.y),
+        PathCommand::Line(p) => target.line_to(p.x, p.y),
+        PathCommand::Cubic { first, second, end } => {
+            target.cubic_to(first.x, first.y, second.x, second.y, end.x, end.y)
         }
-    }
-    Ok(())
+        PathCommand::Close => target.close_path(),
+    })
 }
 
 fn js_string(value: &str) -> String {

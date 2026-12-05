@@ -392,26 +392,45 @@ pub enum PaintItem<'a> {
     Label(&'a Label),
 }
 impl Geometry {
-    pub fn commands(&self) -> Vec<PathCommand> {
+    pub fn command_count(&self) -> usize {
+        match self {
+            Self::Path(commands) => commands.len(),
+            Self::Rect { .. } => 5,
+            Self::Circle { .. } => 6,
+        }
+    }
+
+    pub(crate) fn try_for_each_command(
+        &self,
+        mut f: impl FnMut(PathCommand) -> Result<()>,
+    ) -> Result<()> {
         use PathCommand::{Close, Cubic, Line, Move};
         let p = GraphicPoint::new;
         match self {
-            Self::Path(commands) => commands.clone(),
+            Self::Path(commands) => {
+                for &command in commands {
+                    f(command)?;
+                }
+            }
             Self::Rect {
                 x,
                 y,
                 width: w,
                 height: h,
-            } => vec![
-                Move(p(*x, *y)),
-                Line(p(x + w, *y)),
-                Line(p(x + w, y + h)),
-                Line(p(*x, y + h)),
-                Close,
-            ],
+            } => {
+                for command in [
+                    Move(p(*x, *y)),
+                    Line(p(x + w, *y)),
+                    Line(p(x + w, y + h)),
+                    Line(p(*x, y + h)),
+                    Close,
+                ] {
+                    f(command)?;
+                }
+            }
             Self::Circle { x, y, radius: r } => {
                 let k = r * 0.5522847498307936;
-                vec![
+                for command in [
                     Move(p(x + r, *y)),
                     Cubic {
                         first: p(x + r, y + k),
@@ -434,9 +453,21 @@ impl Geometry {
                         end: p(x + r, *y),
                     },
                     Close,
-                ]
+                ] {
+                    f(command)?;
+                }
             }
         }
+        Ok(())
+    }
+
+    pub fn commands(&self) -> Vec<PathCommand> {
+        let mut out = Vec::with_capacity(self.command_count());
+        let _ = self.try_for_each_command(|command| {
+            out.push(command);
+            Ok(())
+        });
+        out
     }
 }
 
@@ -702,7 +733,7 @@ impl Scene {
                     ..Default::default()
                 };
                 let detailed = crate::dash_geometry_detailed(&mark.geometry, dash, &limits)?;
-                dash_commands += detailed.geometry.commands().len();
+                dash_commands += detailed.geometry.command_count();
                 dash_segments += detailed.flattened_segments;
                 dash_work += detailed.work;
             }
@@ -1324,6 +1355,38 @@ pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
                 || (stroke > 0. && (distance - r).abs() <= stroke)
         }
         Geometry::Path(commands) => {
+            if commands.is_empty() {
+                return false;
+            }
+            let mut min_x = f64::INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            let mut extend = |p: GraphicPoint| {
+                min_x = min_x.min(p.x);
+                min_y = min_y.min(p.y);
+                max_x = max_x.max(p.x);
+                max_y = max_y.max(p.y);
+            };
+            for cmd in commands {
+                match *cmd {
+                    PathCommand::Move(p) | PathCommand::Line(p) => extend(p),
+                    PathCommand::Cubic { first, second, end } => {
+                        extend(first);
+                        extend(second);
+                        extend(end);
+                    }
+                    PathCommand::Close => {}
+                }
+            }
+            if min_x > max_x
+                || x < min_x - stroke
+                || x > max_x + stroke
+                || y < min_y - stroke
+                || y > max_y + stroke
+            {
+                return false;
+            }
             let mut winding = 0i32;
             let mut hit = false;
             let mut current = GraphicPoint::new(0., 0.);

@@ -59,10 +59,36 @@ impl Budget {
         Ok(result.contours)
     }
 }
+fn union_bounds(a: Option<[f64; 4]>, b: Option<[f64; 4]>) -> Option<[f64; 4]> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some([
+            a[0].min(b[0]),
+            a[1].min(b[1]),
+            a[2].max(b[2]),
+            a[3].max(b[3]),
+        ]),
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
+}
+fn contour_bounds(contours: &[(Vec<P>, bool)], pad: f64) -> Option<[f64; 4]> {
+    let mut bounds: Option<[f64; 4]> = None;
+    for (points, _) in contours {
+        for p in points {
+            bounds = Some(match bounds {
+                Some([x0, y0, x1, y1]) => [x0.min(p.x), y0.min(p.y), x1.max(p.x), y1.max(p.y)],
+                None => [p.x, p.y, p.x, p.y],
+            });
+        }
+    }
+    bounds.map(|[x0, y0, x1, y1]| [x0 - pad, y0 - pad, x1 + pad, y1 + pad])
+}
 struct PhysicalInk {
     physical: String,
     owner: Option<String>,
     series: String,
+    bounds: Option<[f64; 4]>,
     fill: Option<Shape>,
     stroke: Option<StrokeInk>,
     clip: Option<ClipRect>,
@@ -100,6 +126,20 @@ impl Shape {
             Self::Rect(r) => r.width > 0. && r.height > 0.,
             Self::Circle { radius, .. } => *radius > 0.,
             Self::Path(contours) => contours.iter().any(|(points, _)| noncollinear(points)),
+        }
+    }
+    fn bounds(&self) -> Option<[f64; 4]> {
+        match self {
+            Self::Rect(r) => {
+                (r.width > 0. && r.height > 0.).then_some([r.x, r.y, r.x + r.width, r.y + r.height])
+            }
+            Self::Circle { center, radius } => (*radius > 0.).then_some([
+                center.x - radius,
+                center.y - radius,
+                center.x + radius,
+                center.y + radius,
+            ]),
+            Self::Path(contours) => contour_bounds(contours, 0.),
         }
     }
     fn contains(&self, p: P) -> bool {
@@ -350,6 +390,36 @@ impl StrokeInk {
             }
         }
     }
+    fn bounds(&self) -> Option<[f64; 4]> {
+        match self {
+            Self::Circle {
+                center,
+                radius,
+                width,
+            } => {
+                let outer = radius + width / 2.;
+                Some([
+                    center.x - outer,
+                    center.y - outer,
+                    center.x + outer,
+                    center.y + outer,
+                ])
+            }
+            Self::Runs {
+                contours,
+                stroke,
+                dots,
+            } => {
+                // Miter joins are bounded at 4 * half = 2 * stroke.width.
+                let pad = 2. * stroke.width + 1.;
+                let mut bounds = contour_bounds(contours, pad);
+                for dot in dots {
+                    bounds = union_bounds(bounds, dot.bounds());
+                }
+                bounds
+            }
+        }
+    }
     fn contains(&self, p: P) -> bool {
         match self {
             Self::Circle {
@@ -468,10 +538,26 @@ impl PreparedPainted {
             if excluded.contains(&original.id) {
                 continue;
             }
+            let bounds = union_bounds(
+                fill.as_ref().and_then(Shape::bounds),
+                stroke.as_ref().and_then(StrokeInk::bounds),
+            )
+            .and_then(|[x0, y0, x1, y1]| match mark.clip {
+                Some(c) => {
+                    let cx0 = x0.max(c.x);
+                    let cy0 = y0.max(c.y);
+                    let cx1 = x1.min(c.x + c.width);
+                    let cy1 = y1.min(c.y + c.height);
+                    (c.width > 0. && c.height > 0. && cx0 <= cx1 && cy0 <= cy1)
+                        .then_some([cx0, cy0, cx1, cy1])
+                }
+                None => Some([x0, y0, x1, y1]),
+            });
             entries.push(PhysicalInk {
                 physical: mark.id.clone(),
                 owner: owner.cloned(),
                 series: mark.series.clone(),
+                bounds,
                 fill,
                 stroke,
                 clip: mark.clip,
@@ -507,6 +593,9 @@ impl PreparedPainted {
         let p = P::new(point.0, point.1);
         self.entries.iter().rev().find(|e| {
             !hidden.contains(&e.series)
+                && e.bounds.is_some_and(|[x0, y0, x1, y1]| {
+                    p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1
+                })
                 && e.clip
                     .is_none_or(|c| c.width > 0. && c.height > 0. && c.contains(p.x, p.y))
                 && e.clip_path.as_ref().is_none_or(|c| c.contains(p.x, p.y))
