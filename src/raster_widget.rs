@@ -163,7 +163,11 @@ fn prepare(
     hidden: &BTreeSet<String>,
     options: &RasterOptions,
 ) -> Result<RasterFrame> {
-    let visible = scene.without_series(hidden);
+    let visible = if hidden.is_empty() {
+        std::borrow::Cow::Borrowed(scene)
+    } else {
+        std::borrow::Cow::Owned(scene.without_series(hidden))
+    };
     let image = render_raster(&visible, fonts, options)?;
     let source = publisher.publish(&image)?;
     ensure(

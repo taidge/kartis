@@ -69,6 +69,9 @@ pub struct RasterSurfaceBounds {
 }
 impl RasterSurfaceBounds {
     fn point(self, p: (f64, f64), scene: &Scene) -> Result<(f64, f64)> {
+        self.point_dimensions(p, (scene.width, scene.height))
+    }
+    fn point_dimensions(self, p: (f64, f64), dimensions: (f64, f64)) -> Result<(f64, f64)> {
         scene::ensure(
             [self.x, self.y, self.width, self.height, p.0, p.1]
                 .into_iter()
@@ -78,8 +81,8 @@ impl RasterSurfaceBounds {
             "invalid raster host input bounds",
         )?;
         let point = (
-            (p.0 - self.x) / self.width * scene.width,
-            (p.1 - self.y) / self.height * scene.height,
+            (p.0 - self.x) / self.width * dimensions.0,
+            (p.1 - self.y) / self.height * dimensions.1,
         );
         scene::ensure(
             [point.0, point.1]
@@ -515,18 +518,16 @@ impl Engine {
         let revision = revision
             .checked_add(1)
             .ok_or_else(|| ChartError("raster surface revision exhausted".into()))?;
-        let metadata_changed = {
+        let (scene_changed, metadata_changed) = {
             let data = self.data.borrow();
-            let old = data
-                .as_ref()
-                .expect("checked live surface")
-                .model
-                .interaction_data();
-            match (old, model.interaction_data()) {
+            let old_model = &data.as_ref().expect("checked live surface").model;
+            let scene_changed = !std::ptr::eq(old_model.scene(), model.scene());
+            let metadata_changed = match (old_model.interaction_data(), model.interaction_data()) {
                 (Some(old), Some(next)) => !std::ptr::eq(old, next),
                 (None, None) => false,
                 _ => true,
-            }
+            };
+            (scene_changed, metadata_changed)
         };
         let brush_frame = editable_brush::snapshot(&model)?;
         self.scope
@@ -535,13 +536,15 @@ impl Engine {
                 if self.data_pointer.get_untracked() != enabled {
                     self.data_pointer.revise(|old| *old = enabled);
                 }
-                let scene = model.controls_scene();
-                if self.scene.get_untracked() != scene {
-                    self.scene.revise(|old| *old = scene);
-                }
-                let labels = model.data_control_labels();
-                if self.data_labels.get_untracked() != labels {
-                    self.data_labels.revise(|old| *old = labels);
+                if scene_changed || metadata_changed {
+                    let scene = model.controls_scene();
+                    if self.scene.get_untracked() != scene {
+                        self.scene.revise(|old| *old = scene);
+                    }
+                    let labels = model.data_control_labels();
+                    if self.data_labels.get_untracked() != labels {
+                        self.data_labels.revise(|old| *old = labels);
+                    }
                 }
                 if metadata_changed {
                     self.metadata_version.revise(|version| *version = revision);
@@ -712,43 +715,44 @@ impl RasterSurfaceHandle {
         bounds: RasterSurfaceBounds,
     ) -> Result<Vec<SurfaceEvent>> {
         let engine = self.engine()?;
-        let scene = engine
-            .data
-            .borrow()
-            .as_ref()
-            .ok_or_else(|| ChartError("raster surface stopped".into()))?
-            .model
-            .scene()
-            .clone();
+        let dimensions = {
+            let data = engine.data.borrow();
+            let scene = data
+                .as_ref()
+                .ok_or_else(|| ChartError("raster surface stopped".into()))?
+                .model
+                .scene();
+            (scene.width, scene.height)
+        };
         let input = match input {
             SurfaceInput::Move { id, point } => SurfaceInput::Move {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
             },
             SurfaceInput::Down { id, point, brush } => SurfaceInput::Down {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
                 brush,
             },
             SurfaceInput::Up { id, point } => SurfaceInput::Up {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
             },
             SurfaceInput::Wheel { point, delta } => SurfaceInput::Wheel {
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
                 delta,
             },
             SurfaceInput::TouchStart { id, point } => SurfaceInput::TouchStart {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
             },
             SurfaceInput::TouchMove { id, point } => SurfaceInput::TouchMove {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
             },
             SurfaceInput::TouchEnd { id, point } => SurfaceInput::TouchEnd {
                 id,
-                point: bounds.point(point, &scene)?,
+                point: bounds.point_dimensions(point, dimensions)?,
             },
             other => other,
         };
