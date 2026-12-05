@@ -169,7 +169,14 @@ impl Host {
         brush: Option<&EditableBrush>,
         scene: &Scene,
     ) -> Result<()> {
+        let focused_control = surface
+            .owner_document()
+            .and_then(|document| super::deep_active_element(&document))
+            .filter(|element| self.root.contains(Some(element)));
         let Some(brush) = brush else {
+            if focused_control.is_some() {
+                let _ = surface.focus();
+            }
             self.root.remove();
             return Ok(());
         };
@@ -189,6 +196,9 @@ impl Host {
         };
         bounds(&self.overlay, extent)?;
         let selection = brush.selection();
+        if selection.is_none() && focused_control.is_some() {
+            let _ = surface.focus();
+        }
         css(
             &self.selection,
             "display",
@@ -239,6 +249,13 @@ impl Host {
                 )
                 .map_err(host)?;
             } else {
+                if selection.is_some()
+                    && focused_control
+                        .as_ref()
+                        .is_some_and(|el| node.contains(Some(el)))
+                {
+                    let _ = surface.focus();
+                }
                 css(node, "display", "none")?;
             }
         }

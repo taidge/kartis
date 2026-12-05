@@ -331,3 +331,25 @@ fn svg_ids_preserve_exact_identity_without_cloning_or_hashing_large_paths() {
     assert!(first.len() < 459_000);
     assert_eq!(first, id(large));
 }
+
+#[test]
+fn cubic_clip_path_bounds_fast_path_preserves_boundary_band_and_rejects_outside() {
+    let arch = ClipPath {
+        geometry: Geometry::Path(vec![
+            C::Move(P::new(20., 80.)),
+            C::Cubic {
+                first: P::new(20., 20.),
+                second: P::new(80., 20.),
+                end: P::new(80., 80.),
+            },
+            C::Close,
+        ]),
+        rule: ClipRule::NonZero,
+    };
+    assert!(arch.contains(50., 50.));
+    assert!(arch.contains(20., 80.));
+    assert!(!arch.contains(19.9, 50.));
+    assert!(!arch.contains(80.1, 50.));
+    assert!(!arch.contains(50., 19.9));
+    assert!(!arch.contains(50., 80.1));
+}

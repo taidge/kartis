@@ -35,6 +35,7 @@ pub struct PreparedTreeCanvas {
     frame: TreeCanvasFrame,
     size: [u32; 2],
     options: TreeCanvasOptions,
+    #[cfg_attr(not(feature = "web"), allow(dead_code))]
     admission: Rc<()>,
 }
 struct PendingCanvas(HtmlCanvasElement);
@@ -59,17 +60,21 @@ impl PreparedTreeCanvas {
     pub fn to_png_data_url(&self) -> Result<String> {
         self.sealed.to_data_url().map_err(host)
     }
+    #[cfg_attr(not(feature = "web"), allow(dead_code))]
     pub(crate) fn same_bitmap(&self, other: &Self) -> bool {
         self.sealed == other.sealed
     }
+    #[cfg_attr(not(feature = "web"), allow(dead_code))]
     pub(crate) fn same_admission(&self, other: &Self) -> bool {
         self.same_bitmap(other) || Rc::ptr_eq(&self.admission, &other.admission)
     }
+    #[cfg_attr(not(feature = "web"), allow(dead_code))]
     pub(crate) fn inherit_admission(&mut self, other: &Self) {
         self.admission = other.admission.clone();
     }
     /// Exact sealed backing transfer. This does not reinterpret a new camera,
     /// resize source coordinates or reexecute any user callback.
+    #[cfg_attr(not(feature = "web"), allow(dead_code))]
     pub(crate) fn blit(&self, destination: &HtmlCanvasElement) -> Result<()> {
         destination.set_width(self.size[0]);
         destination.set_height(self.size[1]);
