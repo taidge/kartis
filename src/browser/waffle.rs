@@ -151,7 +151,7 @@ pub(super) struct Driver {
     listeners: RefCell<Vec<Listener>>,
     resize: RefCell<Option<ResizeRegistration>>,
     error: RefCell<Option<ChartError>>,
-    ui_errors: RefCell<Vec<ChartError>>,
+    ui_errors: RefCell<VecDeque<ChartError>>,
     event_errors: RefCell<VecDeque<ChartError>>,
     last_hit: RefCell<Option<(BrowserWaffleSvgHit, SourceEnvelope)>>,
 }
@@ -269,7 +269,7 @@ impl BrowserWaffle {
             listeners: RefCell::new(Vec::new()),
             resize: RefCell::new(None),
             error: RefCell::new(None),
-            ui_errors: RefCell::new(Vec::new()),
+            ui_errors: RefCell::new(VecDeque::new()),
             event_errors: RefCell::new(VecDeque::new()),
             last_hit: RefCell::new(None),
         });
@@ -506,7 +506,7 @@ impl Driver {
             pending: !self.pending.borrow().is_empty(),
             raf_pending: self.raf_id.get().is_some(),
             error: self.error.borrow().clone(),
-            ui_errors: self.ui_errors.borrow().clone(),
+            ui_errors: self.ui_errors.borrow().iter().cloned().collect(),
             event_errors: self.event_errors.borrow().iter().cloned().collect(),
             last_hit: self.last_hit.borrow().as_ref().map(|v| v.0.clone()),
             tooltip: self.tooltip.frame(),
@@ -760,7 +760,7 @@ impl Driver {
         }
         errors.extend(tip.publish());
         errors.extend(tip.finish());
-        self.ui_errors.borrow_mut().extend(errors);
+        self.push_ui_errors(errors);
         Ok(())
     }
     fn tooltip_config(&self) -> Result<tooltip::Config> {
@@ -847,6 +847,18 @@ impl Driver {
         *self.last_hit.borrow_mut() = Some((hit.clone(), stage.source.clone()));
         Ok(Some((stage, hit)))
     }
+    fn push_ui_error(&self, e: ChartError) {
+        let mut errors = self.ui_errors.borrow_mut();
+        if errors.len() == 64 {
+            errors.pop_front();
+        }
+        errors.push_back(e);
+    }
+    fn push_ui_errors(&self, batch: impl IntoIterator<Item = ChartError>) {
+        for e in batch {
+            self.push_ui_error(e);
+        }
+    }
     fn push_event_error(&self, e: ChartError) {
         let mut errors = self.event_errors.borrow_mut();
         if errors.len() == 64 {
@@ -903,7 +915,7 @@ impl Driver {
         for record in self.all_records.borrow().iter().filter_map(Weak::upgrade) {
             record.frame.revise(|frame| *frame = None);
             if let Some(e) = record.retire() {
-                self.ui_errors.borrow_mut().push(e);
+                self.push_ui_error(e);
             }
         }
         self.pending.borrow_mut().clear();
