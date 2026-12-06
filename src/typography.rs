@@ -888,11 +888,56 @@ fn table_strong_char_direction(ch: char) -> Option<&'static str> {
     }
 }
 
+/// SVG and host block-flow directionality (`writing-mode`).
+/// Default preserves horizontal top-to-bottom layout (`horizontal-tb`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SceneWritingMode {
+    #[default]
+    HorizontalTb,
+    VerticalRl,
+    VerticalLr,
+}
+
+impl SceneWritingMode {
+    pub fn is_vertical(self) -> bool {
+        !matches!(self, Self::HorizontalTb)
+    }
+
+    pub fn css_value(self) -> &'static str {
+        match self {
+            Self::HorizontalTb => "horizontal-tb",
+            Self::VerticalRl => "vertical-rl",
+            Self::VerticalLr => "vertical-lr",
+        }
+    }
+}
+
+/// CSS `text-orientation` applied when `SceneWritingMode` is vertical.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SceneTextOrientation {
+    #[default]
+    Mixed,
+    Upright,
+    Sideways,
+}
+
+impl SceneTextOrientation {
+    pub fn css_value(self) -> &'static str {
+        match self {
+            Self::Mixed => "mixed",
+            Self::Upright => "upright",
+            Self::Sideways => "sideways",
+        }
+    }
+}
+
 /// Font declarations travel with a Scene, including retained updates, exports,
 /// hiding and animation. Label keys refer to the corresponding Scene label slot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneTypography {
     pub direction: SceneTextDirection,
+    pub writing_mode: SceneWritingMode,
+    pub text_orientation: SceneTextOrientation,
     pub default: FontOptions,
     pub labels: BTreeMap<usize, FontOptions>,
     /// Sparse opt-in label modes; absent slots retain legacy host behavior.

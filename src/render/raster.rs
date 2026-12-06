@@ -1726,6 +1726,21 @@ impl Canvas for RasterCanvas {
     fn supports_text_rotation(&self) -> bool {
         true
     }
+    fn supports_vertical_text(
+        &self,
+        mode: crate::SceneWritingMode,
+        orientation: crate::SceneTextOrientation,
+    ) -> bool {
+        self.fonts.writing_mode == RasterWritingMode::Vertical
+            && orientation != crate::SceneTextOrientation::Sideways
+            && (orientation == crate::SceneTextOrientation::Mixed)
+                == (self.fonts.vertical_layout.orientation == RasterGlyphOrientation::Mixed)
+            && match self.fonts.vertical_layout.columns {
+                RasterVerticalColumns::Single => true,
+                RasterVerticalColumns::RightToLeft => mode == crate::SceneWritingMode::VerticalRl,
+                RasterVerticalColumns::LeftToRight => mode == crate::SceneWritingMode::VerticalLr,
+            }
+    }
     fn supports_clipping(&self) -> bool {
         true
     }

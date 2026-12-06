@@ -407,6 +407,8 @@ struct LabelNode {
     accepted_font: Option<crate::ResolvedFont>,
     accepted_whitespace: Option<crate::LabelWhitespace>,
     accepted_auto_direction: Option<&'static str>,
+    accepted_writing_mode: crate::SceneWritingMode,
+    accepted_text_orientation: crate::SceneTextOrientation,
     accepted_stroke: Option<crate::LabelStroke>,
     mask: Option<Element>,
     accepted_clip: Option<ClipPath>,
@@ -423,6 +425,8 @@ impl LabelNode {
         font: &crate::ResolvedFont,
         whitespace: crate::LabelWhitespace,
         auto_direction: Option<&'static str>,
+        writing_mode: crate::SceneWritingMode,
+        text_orientation: crate::SceneTextOrientation,
         stroke: Option<crate::LabelStroke>,
         clip: Option<&ClipPath>,
         namespace: &str,
@@ -431,6 +435,8 @@ impl LabelNode {
             && self.accepted_font.as_ref() == Some(font)
             && self.accepted_whitespace == Some(whitespace)
             && self.accepted_auto_direction == auto_direction
+            && self.accepted_writing_mode == writing_mode
+            && self.accepted_text_orientation == text_orientation
             && self.accepted_stroke == stroke
             && self.accepted_clip.as_ref() == clip
         {
@@ -474,8 +480,14 @@ impl LabelNode {
             unset(&self.node, "direction")?;
             unset(&self.node, "unicode-bidi")?;
         }
-        if whitespace == crate::LabelWhitespace::Preserve {
-            attr(&self.node, "style", "white-space:pre")?;
+        if writing_mode.is_vertical() {
+            attr(&self.node, "writing-mode", writing_mode.css_value())?;
+        } else {
+            unset(&self.node, "writing-mode")?;
+        }
+        if let Some(style) = render::label_inline_style(whitespace, writing_mode, text_orientation)
+        {
+            attr(&self.node, "style", style)?;
         } else {
             unset(&self.node, "style")?;
         }
@@ -501,6 +513,8 @@ impl LabelNode {
         self.accepted_font = Some(font.clone());
         self.accepted_whitespace = Some(whitespace);
         self.accepted_auto_direction = auto_direction;
+        self.accepted_writing_mode = writing_mode;
+        self.accepted_text_orientation = text_orientation;
         self.accepted_stroke = stroke;
         self.accepted_clip = clip.cloned();
         Ok(())
@@ -809,6 +823,8 @@ impl RetainedSvg {
                     accepted_font: None,
                     accepted_whitespace: None,
                     accepted_auto_direction: None,
+                    accepted_writing_mode: crate::SceneWritingMode::HorizontalTb,
+                    accepted_text_orientation: crate::SceneTextOrientation::Mixed,
                     accepted_stroke: None,
                     mask: None,
                     accepted_clip: None,
@@ -829,6 +845,8 @@ impl RetainedSvg {
                 &scene.resolved_label_font(index),
                 whitespace,
                 auto_direction,
+                scene.typography.writing_mode,
+                scene.typography.text_orientation,
                 scene.typography.label_strokes.get(&index).copied(),
                 scene.label_clips.get(&index),
                 &self.namespace,

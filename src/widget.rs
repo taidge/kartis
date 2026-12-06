@@ -657,6 +657,10 @@ fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
         "Glory semantic text does not support label strokes; use SVG/Canvas/raster",
     )?;
     ensure(
+        !plot || !scene.typography.writing_mode.is_vertical() || scene.labels.is_empty(),
+        "Glory semantic text does not support vertical writing-mode; use SVG/raster",
+    )?;
+    ensure(
         !plot || scene.marks.iter().all(|mark| mark.fill_paint.is_none()),
         "Glory semantic Graphic has no gradient or pattern fill; use SVG/Canvas/raster",
     )?;

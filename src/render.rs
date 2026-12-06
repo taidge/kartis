@@ -170,6 +170,26 @@ pub fn to_svg_with_namespace_and_blends(
     )?;
     to_svg_inner(scene, &format!("kartis-ns-{namespace}-"), blends)
 }
+pub(crate) fn label_inline_style(
+    whitespace: LabelWhitespace,
+    writing_mode: crate::SceneWritingMode,
+    orientation: crate::SceneTextOrientation,
+) -> Option<&'static str> {
+    let preserve = whitespace == LabelWhitespace::Preserve;
+    let orient = writing_mode.is_vertical().then_some(orientation);
+    match (preserve, orient) {
+        (false, None | Some(crate::SceneTextOrientation::Mixed)) => None,
+        (true, None | Some(crate::SceneTextOrientation::Mixed)) => Some("white-space:pre"),
+        (false, Some(crate::SceneTextOrientation::Upright)) => Some("text-orientation:upright"),
+        (false, Some(crate::SceneTextOrientation::Sideways)) => Some("text-orientation:sideways"),
+        (true, Some(crate::SceneTextOrientation::Upright)) => {
+            Some("white-space:pre;text-orientation:upright")
+        }
+        (true, Some(crate::SceneTextOrientation::Sideways)) => {
+            Some("white-space:pre;text-orientation:sideways")
+        }
+    }
+}
 fn to_svg_inner(
     scene: &Scene,
     namespace: &str,
@@ -357,11 +377,23 @@ fn to_svg_inner(
                     )
                     .expect("String write");
                 }
+                if scene.typography.writing_mode.is_vertical() {
+                    write!(
+                        out,
+                        " writing-mode=\"{}\"",
+                        scene.typography.writing_mode.css_value()
+                    )
+                    .expect("String write");
+                }
                 if let Some(stroke) = scene.typography.label_strokes.get(&index) {
                     write!(out, " stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\" paint-order=\"fill stroke\"", css_color(stroke.color), stroke.width).expect("String write");
                 }
-                if whitespace == LabelWhitespace::Preserve {
-                    out.push_str(" style=\"white-space:pre\"");
+                if let Some(style) = label_inline_style(
+                    whitespace,
+                    scene.typography.writing_mode,
+                    scene.typography.text_orientation,
+                ) {
+                    write!(out, " style=\"{style}\"").expect("String write");
                 }
                 if label.rotation != 0. {
                     write!(
@@ -484,6 +516,14 @@ pub trait Canvas {
     }
     /// A backend must opt in before receiving nonzero `Label.rotation`.
     fn supports_text_rotation(&self) -> bool {
+        false
+    }
+    /// Opt in when the backend honors vertical `SceneWritingMode` and orientation.
+    fn supports_vertical_text(
+        &self,
+        _mode: crate::SceneWritingMode,
+        _orientation: crate::SceneTextOrientation,
+    ) -> bool {
         false
     }
     /// Opt in to the resolved family/weight protocol. Legacy backends receive
@@ -658,6 +698,19 @@ pub(super) fn draw_filtered_validated(
     ensure(
         scene.typography.label_strokes.is_empty() || target.supports_text_stroke(),
         "Canvas backend does not support label strokes",
+    )?;
+    ensure(
+        !scene.typography.writing_mode.is_vertical()
+            || !scene
+                .labels
+                .iter()
+                .enumerate()
+                .any(|(i, _)| include(DrawItem::Label(i)))
+            || target.supports_vertical_text(
+                scene.typography.writing_mode,
+                scene.typography.text_orientation,
+            ),
+        "Canvas backend does not support vertical writing-mode or mismatched orientation",
     )?;
     ensure(
         !scene.marks.iter().any(|m| m.clip.is_some()) || target.supports_clipping(),

@@ -132,6 +132,8 @@ impl Plan {
                     && from.label_clips.get(i) == to.label_clips.get(i)
                     && from.resolved_label_font(*i) == to.resolved_label_font(*i)
                     && from.typography.label_whitespace(*i) == to.typography.label_whitespace(*i)
+                    && from.typography.writing_mode == to.typography.writing_mode
+                    && from.typography.text_orientation == to.typography.text_orientation
             })
             .map(|(i, _)| i)
             .collect();
@@ -297,6 +299,8 @@ impl Plan {
         let mut out = Scene {
             typography: crate::SceneTypography {
                 direction: self.to.typography.direction,
+                writing_mode: self.to.typography.writing_mode,
+                text_orientation: self.to.typography.text_orientation,
                 default: self.to.typography.default.clone(),
                 legend: self.to.typography.legend.clone(),
                 tooltip: self.to.typography.tooltip.clone(),
