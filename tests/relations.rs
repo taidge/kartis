@@ -794,3 +794,126 @@ fn actual_cpu_highlight_and_hidden_remove_owned_ink_and_preserve_custom_layer() 
     let hidden = render(&l);
     assert_eq!(pixel(&hidden, 225, 100), [255, 255, 255, 255]);
 }
+
+#[test]
+fn hierarchy_and_sunburst_relation_adapters_highlight_ancestors_descendants_and_omitted_roots() {
+    let config = ChartConfig::default();
+    let data = vec![
+        HierarchyDatum::new("root", None, 0.),
+        HierarchyDatum::new("eng", Some("root".into()), 0.),
+        HierarchyDatum::new("core", Some("eng".into()), 40.),
+        HierarchyDatum::new("web", Some("eng".into()), 30.),
+        HierarchyDatum::new("sales", Some("root".into()), 50.),
+    ];
+    let tree_opts = RelationOptions {
+        mode: RelationMode::Tree(TreeRelationOptions {
+            ancestor_nodes: true,
+            descendant_nodes: true,
+            ancestor_links: false,
+            descendant_links: false,
+        }),
+        ..Default::default()
+    };
+
+    let mut treemap_opts = TreemapLayoutOptions::default();
+    treemap_opts.style.include_focus = false;
+    let treemap = treemap_layout(&config, &data, None, &treemap_opts).unwrap();
+    let mut tm_rel = treemap.relation_layout(&tree_opts).unwrap();
+    assert_eq!(
+        tm_rel.graph().focus_for_mark("node:core"),
+        Some(&RelationFocus::Node("core".into()))
+    );
+    tm_rel
+        .set_focus(Some(RelationFocus::Node("eng".into())))
+        .unwrap();
+    let core_mark = tm_rel
+        .scene()
+        .marks
+        .iter()
+        .find(|m| m.id == "node:core")
+        .unwrap();
+    let sales_mark = tm_rel
+        .scene()
+        .marks
+        .iter()
+        .find(|m| m.id == "node:sales")
+        .unwrap();
+    assert!(core_mark.opacity > sales_mark.opacity);
+
+    let icicle = icicle_layout(&config, &data, None, &IcicleLayoutOptions::default()).unwrap();
+    assert_eq!(
+        icicle
+            .relation_layout(&tree_opts)
+            .unwrap()
+            .graph()
+            .nodes()
+            .len(),
+        5
+    );
+    let packing =
+        circle_packing_layout(&config, &data, None, &CirclePackingLayoutOptions::default())
+            .unwrap();
+    assert_eq!(
+        packing
+            .relation_layout(&tree_opts)
+            .unwrap()
+            .graph()
+            .nodes()
+            .len(),
+        5
+    );
+
+    let sunburst = sunburst_layout(&config, &data, &SunburstLayoutOptions::default()).unwrap();
+    let mut sb_rel = sunburst.relation_layout(&tree_opts).unwrap();
+    sb_rel
+        .set_focus(Some(RelationFocus::Node("core".into())))
+        .unwrap();
+    let sb_eng = sb_rel
+        .scene()
+        .marks
+        .iter()
+        .find(|m| m.id == "node:eng")
+        .unwrap();
+    let sb_sales = sb_rel
+        .scene()
+        .marks
+        .iter()
+        .find(|m| m.id == "node:sales")
+        .unwrap();
+    assert!(sb_eng.opacity > sb_sales.opacity);
+
+    // Explicitly source-hidden focus/root nodes stay hidden in RelationGraph
+    // even when descendants remain drawn and regardless of include_focus/include_root.
+    for include_focus in [true, false] {
+        let mut opts = TreemapLayoutOptions::default();
+        opts.style.include_focus = include_focus;
+        opts.style.hidden.insert("root".into());
+        let hidden_tm = treemap_layout(&config, &data, None, &opts)
+            .unwrap()
+            .relation_layout(&tree_opts)
+            .unwrap();
+        assert!(!hidden_tm.graph().node("root").unwrap().visible);
+        let rel = hidden_tm
+            .graph()
+            .related(
+                Some(&RelationFocus::Node("eng".into())),
+                &tree_opts.mode,
+                &BTreeSet::new(),
+                RelationTraversal::Visible,
+            )
+            .unwrap();
+        assert!(!rel.nodes.contains("root"));
+    }
+    for include_root in [true, false] {
+        let mut opts = SunburstLayoutOptions {
+            include_root,
+            ..Default::default()
+        };
+        opts.hidden.insert("root".into());
+        let hidden_sb = sunburst_layout(&config, &data, &opts)
+            .unwrap()
+            .relation_layout(&tree_opts)
+            .unwrap();
+        assert!(!hidden_sb.graph().node("root").unwrap().visible);
+    }
+}

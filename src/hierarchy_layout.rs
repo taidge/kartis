@@ -384,6 +384,10 @@ impl HierarchyLayout {
     pub fn plot(&self) -> ClipRect {
         self.plot
     }
+    pub(crate) fn is_omitted_focus(&self, node: &HierarchyLayoutNode) -> bool {
+        self.widget_source
+            .is_omitted_focus(self.focus_id.as_deref(), node)
+    }
     /// Visible hierarchy marks with their business values and layout anchors.
     pub fn interaction_binding(&self) -> Result<InteractionBinding> {
         let mut binding = InteractionBinding::default();

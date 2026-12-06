@@ -214,6 +214,7 @@ pub struct SunburstLayout {
     /// Breadth-first order, preserving authored order among siblings.
     pub nodes: Vec<SunburstLayoutNode>,
     pub color_scale: OrdinalColorScale,
+    pub(crate) omitted_root: bool,
     by_id: BTreeMap<String, usize>,
     plot: ClipRect,
     label_layout: labels::SunburstLabelState,
@@ -509,6 +510,7 @@ fn build_sunburst_layout(
         total: 0.,
         nodes: Vec::with_capacity(data.len()),
         color_scale,
+        omitted_root: false,
         by_id: BTreeMap::new(),
         plot: ClipRect::plot(c),
         label_layout: Default::default(),
@@ -518,6 +520,10 @@ fn build_sunburst_layout(
     };
     layout.root_id = Some(data[h.root].id.clone());
     layout.total = h.totals[h.root];
+    layout.omitted_root = !o.include_root
+        && o.opacity > 0.
+        && h.totals[h.root] > 0.
+        && !o.hidden.contains(&data[h.root].id);
     let angles = partition(data, &h, &layout.frame)?;
     let levels = (h.max_depth + 1) as f64;
     let start_radius_squared = layout.frame.inner_radius.powi(2);
