@@ -1286,29 +1286,22 @@ fn dashed_path_hit(geometry: &Geometry, stroke: GraphicStroke, x: f64, y: f64) -
     }
     dash_run_hit(&points, false, stroke, query)
 }
-fn geometry_envelope_contains(geometry: &Geometry, pad: f64, x: f64, y: f64) -> bool {
+pub(crate) fn geometry_envelope_bounds(geometry: &Geometry, pad: f64) -> Option<[f64; 4]> {
     match geometry {
         Geometry::Rect {
             x: rx,
             y: ry,
             width: w,
             height: h,
-        } => {
-            *w >= 0.
-                && *h >= 0.
-                && x >= rx - pad
-                && x <= rx + w + pad
-                && y >= ry - pad
-                && y <= ry + h + pad
-        }
+        } => (*w >= 0. && *h >= 0.).then_some([rx - pad, ry - pad, rx + w + pad, ry + h + pad]),
         Geometry::Circle {
             x: cx,
             y: cy,
             radius: r,
-        } => *r >= 0. && (x - cx).abs() <= r + pad && (y - cy).abs() <= r + pad,
+        } => (*r >= 0.).then_some([cx - r - pad, cy - r - pad, cx + r + pad, cy + r + pad]),
         Geometry::Path(commands) => {
             if commands.is_empty() {
-                return false;
+                return None;
             }
             let mut min_x = f64::INFINITY;
             let mut min_y = f64::INFINITY;
@@ -1331,18 +1324,35 @@ fn geometry_envelope_contains(geometry: &Geometry, pad: f64, x: f64, y: f64) -> 
                     PathCommand::Close => {}
                 }
             }
-            min_x <= max_x
-                && x >= min_x - pad
-                && x <= max_x + pad
-                && y >= min_y - pad
-                && y <= max_y + pad
+            (min_x <= max_x).then_some([min_x - pad, min_y - pad, max_x + pad, max_y + pad])
         }
     }
+}
+fn geometry_envelope_contains(geometry: &Geometry, pad: f64, x: f64, y: f64) -> bool {
+    geometry_envelope_bounds(geometry, pad)
+        .is_some_and(|[x0, y0, x1, y1]| x >= x0 && x <= x1 && y >= y0 && y <= y1)
+}
+pub(crate) fn contains_solid_fill(geometry: &Geometry, has_fill: bool, x: f64, y: f64) -> bool {
+    contains_geometry(geometry, has_fill, None, x, y)
 }
 pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
     if mark.clip_path.as_ref().is_some_and(|c| !c.contains(x, y)) {
         return false;
     }
+    contains_after_clip_path(mark, x, y)
+}
+pub(crate) fn contains_prepared_clip(
+    mark: &Mark,
+    clip_path: Option<&crate::clip_path::PreparedClipPath>,
+    x: f64,
+    y: f64,
+) -> bool {
+    if clip_path.is_some_and(|c| !c.contains(x, y)) {
+        return false;
+    }
+    contains_after_clip_path(mark, x, y)
+}
+fn contains_after_clip_path(mark: &Mark, x: f64, y: f64) -> bool {
     if mark.clip.is_some_and(|c| !c.contains(x, y)) {
         return false;
     }

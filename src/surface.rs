@@ -205,6 +205,94 @@ struct Index {
     mesh: PointMesh,
     slices: Option<SliceIndex>,
 }
+struct GeometryEntry {
+    mark_index: usize,
+    bounds: Option<[f64; 4]>,
+    clip_path: Option<Rc<crate::clip_path::PreparedClipPath>>,
+}
+struct GeometryIndex {
+    entries: Vec<GeometryEntry>,
+    grid: Option<painted_geometry::SpatialGrid>,
+}
+impl GeometryIndex {
+    fn build(model: &SurfaceModel) -> Self {
+        let mut entries = Vec::new();
+        let mut cached_clip: Option<(crate::ClipPath, Rc<crate::clip_path::PreparedClipPath>)> =
+            None;
+        let push_mark = |mark_index: usize,
+                         entries: &mut Vec<GeometryEntry>,
+                         cached_clip: &mut Option<(
+            crate::ClipPath,
+            Rc<crate::clip_path::PreparedClipPath>,
+        )>| {
+            let Some(m) = model.scene.marks.get(mark_index) else {
+                return;
+            };
+            if !model.pointer_data(m) {
+                return;
+            }
+            let pad = m.stroke.map_or(0., |s| {
+                if s.width.is_finite() && s.width >= 0. {
+                    s.width * 2. + 2.5
+                } else {
+                    0.
+                }
+            });
+            let mut bounds = crate::scene::geometry_envelope_bounds(&m.geometry, pad);
+            if let Some(c) = m.clip {
+                bounds = painted_geometry::intersect_bounds(
+                    bounds,
+                    (c.width > 0. && c.height > 0.).then_some([
+                        c.x,
+                        c.y,
+                        c.x + c.width,
+                        c.y + c.height,
+                    ]),
+                );
+            }
+            let clip_path = if let Some(clip) = &m.clip_path {
+                match cached_clip {
+                    Some((prev, prepared)) if prev == clip.as_ref() => {
+                        bounds = painted_geometry::intersect_bounds(bounds, prepared.bounds());
+                        Some(Rc::clone(prepared))
+                    }
+                    _ => match clip.prepare_picking() {
+                        Ok((prepared, _)) => {
+                            bounds = painted_geometry::intersect_bounds(bounds, prepared.bounds());
+                            let rc = Rc::new(prepared);
+                            *cached_clip = Some(((**clip).clone(), Rc::clone(&rc)));
+                            Some(rc)
+                        }
+                        Err(_) => {
+                            bounds = None;
+                            None
+                        }
+                    },
+                }
+            } else {
+                None
+            };
+            entries.push(GeometryEntry {
+                mark_index,
+                bounds,
+                clip_path,
+            });
+        };
+        if model.scene.draw_order.is_empty() {
+            for mark_index in 0..model.scene.marks.len() {
+                push_mark(mark_index, &mut entries, &mut cached_clip);
+            }
+        } else {
+            for item in &model.scene.draw_order {
+                if let crate::DrawItem::Mark(mark_index) = *item {
+                    push_mark(mark_index, &mut entries, &mut cached_clip);
+                }
+            }
+        }
+        let grid = painted_geometry::SpatialGrid::build(entries.len(), |idx| entries[idx].bounds);
+        Self { entries, grid }
+    }
+}
 struct BoundInteraction {
     data: crate::InteractionBinding,
     lookup: BTreeMap<String, usize>,
@@ -239,6 +327,7 @@ pub struct SurfaceModel {
     widget_replacements: BTreeSet<String>,
     options: SurfaceOptions,
     index: Option<Rc<Index>>,
+    geometry_index: Option<Rc<GeometryIndex>>,
     interaction: Option<Rc<BoundInteraction>>,
     painted: Option<Rc<painted_geometry::PreparedPainted>>,
     source_paint_order: Option<Rc<Vec<usize>>>,
@@ -287,6 +376,7 @@ impl SurfaceModel {
             options,
             widget_replacements: BTreeSet::new(),
             index: None,
+            geometry_index: None,
             interaction,
             painted: None,
             source_paint_order: None,
@@ -991,6 +1081,17 @@ impl SurfaceModel {
         self.painted = painted;
         self.frame_token = SurfaceFrameToken(std::sync::Arc::new(()));
         self.physical_hit = None;
+        let has_polar = self
+            .interaction
+            .as_ref()
+            .and_then(|b| b.data.polar.as_ref())
+            .is_some();
+        self.geometry_index =
+            if self.painted.is_none() && self.options.picking == Picking::Geometry && !has_polar {
+                Some(Rc::new(GeometryIndex::build(self)))
+            } else {
+                None
+            };
         self.index = if self.options.picking == Picking::Geometry {
             None
         } else {
@@ -1387,35 +1488,63 @@ impl SurfaceModel {
         Ok(match self.options.picking {
             Picking::Geometry => {
                 let mut picked = Vec::new();
-                for m in self
-                    .scene
-                    .paint_marks()
-                    .rev()
-                    .filter(|mark| self.pointer_data(mark))
-                {
-                    if self.interaction.is_some()
-                        && let Some(geometry) = crate::render::point_stroke_footprint(m)?
-                    {
-                        let mut ink = m.clone();
-                        ink.geometry = geometry;
-                        ink.fill = m.stroke.map(|stroke| stroke.color);
-                        ink.fill_paint = None;
-                        ink.stroke = None;
-                        ink.stroke_dash = None;
-                        if crate::scene::contains(&ink, world.0, world.1) {
-                            picked.push(m.id.clone());
-                            break;
+                if let Some(geo) = &self.geometry_index {
+                    let test_entry = |entry: &GeometryEntry| -> Result<Option<String>> {
+                        let Some([x0, y0, x1, y1]) = entry.bounds else {
+                            return Ok(None);
+                        };
+                        if world.0 < x0 || world.0 > x1 || world.1 < y0 || world.1 > y1 {
+                            return Ok(None);
                         }
-                        continue;
-                    }
-                    if !(self.interaction.is_some()
-                        && m.stroke
-                            .is_some_and(|stroke| stroke.cap == glory::render::StrokeCap::Butt)
-                        && zero_length_path(&m.geometry))
-                        && crate::scene::contains(m, world.0, world.1)
-                    {
-                        picked.push(m.id.clone());
-                        break;
+                        let m = &self.scene.marks[entry.mark_index];
+                        if self.interaction.is_some()
+                            && let Some(geometry) = crate::render::point_stroke_footprint(m)?
+                        {
+                            if entry
+                                .clip_path
+                                .as_ref()
+                                .is_none_or(|c| c.contains(world.0, world.1))
+                                && m.clip.is_none_or(|c| c.contains(world.0, world.1))
+                                && crate::scene::contains_solid_fill(
+                                    &geometry,
+                                    m.stroke.is_some(),
+                                    world.0,
+                                    world.1,
+                                )
+                            {
+                                return Ok(Some(m.id.clone()));
+                            }
+                            return Ok(None);
+                        }
+                        if !(self.interaction.is_some()
+                            && m.stroke
+                                .is_some_and(|stroke| stroke.cap == glory::render::StrokeCap::Butt)
+                            && zero_length_path(&m.geometry))
+                            && crate::scene::contains_prepared_clip(
+                                m,
+                                entry.clip_path.as_deref(),
+                                world.0,
+                                world.1,
+                            )
+                        {
+                            return Ok(Some(m.id.clone()));
+                        }
+                        Ok(None)
+                    };
+                    if let Some(grid) = &geo.grid {
+                        for idx in grid.candidates(world.0, world.1) {
+                            if let Some(id) = test_entry(&geo.entries[idx])? {
+                                picked.push(id);
+                                break;
+                            }
+                        }
+                    } else {
+                        for entry in geo.entries.iter().rev() {
+                            if let Some(id) = test_entry(entry)? {
+                                picked.push(id);
+                                break;
+                            }
+                        }
                     }
                 }
                 picked
