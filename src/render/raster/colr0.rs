@@ -35,10 +35,24 @@ fn array(data: &[u8], offset: usize, count: usize, stride: usize) -> Result<&[u8
         .ok_or_else(invalid)
 }
 
+struct ValidatedV0<'a> {
+    simple: bool,
+    layer_records: &'a [u8],
+    palette_colors: &'a [u8],
+}
+
 // Painter callbacks cannot short-circuit. Validate the selected v0 record and
 // palette row first so malformed data and oversized layer lists are rejected
-// before the parser starts invoking callbacks.
-fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) -> Result<usize> {
+// before the parser starts invoking callbacks. Hybrid COLR v1+v0 system fonts
+// (such as Segoe UI Emoji) keep a populated v0 BaseGlyphRecord/LayerRecord
+// fallback directory alongside v1 Paint graphs; admit those v0 fallback layers
+// while still rejecting pure COLR v1 glyphs without v0 records.
+fn preflight<'a>(
+    face: &Face<'a>,
+    glyph: GlyphId,
+    palette: u16,
+    remaining: usize,
+) -> Result<ValidatedV0<'a>> {
     let Some(table) = face.tables().colr else {
         ensure(
             face.glyph_raster_image(glyph, 256).is_none() && face.glyph_svg_image(glyph).is_none(),
@@ -46,15 +60,22 @@ fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) ->
         )?;
         return Err(invalid());
     };
-    ensure(
-        table.is_simple(),
-        "color glyph requires COLR v0; COLR v1 is unsupported",
-    )?;
+    let simple = table.is_simple();
     let data = face
         .raw_face()
         .table(Tag::from_bytes(b"COLR"))
         .ok_or_else(invalid)?;
+    let version = u16_at(data, 0)?;
+    ensure(
+        version <= 1,
+        "color glyph requires COLR v0; COLR v1 is unsupported",
+    )?;
     let count = usize::from(u16_at(data, 2)?);
+    if !simple && count == 0 {
+        return Err(ChartError(
+            "color glyph requires COLR v0; COLR v1 is unsupported".into(),
+        ));
+    }
     let records = array(data, u32_at(data, 4)?, count, 6)?;
     let mut low = 0;
     let mut high = count;
@@ -66,10 +87,16 @@ fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) ->
             high = middle;
         }
     }
-    ensure(
-        low < count && u16_at(records, low * 6)? == glyph.0,
-        "missing COLR v0 base glyph",
-    )?;
+    if low >= count || u16_at(records, low * 6)? != glyph.0 {
+        return Err(ChartError(
+            if simple {
+                "missing COLR v0 base glyph"
+            } else {
+                "color glyph requires COLR v0; COLR v1 is unsupported"
+            }
+            .into(),
+        ));
+    }
     let first = usize::from(u16_at(records, low * 6 + 2)?);
     let layers = usize::from(u16_at(records, low * 6 + 4)?);
     ensure(
@@ -79,7 +106,7 @@ fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) ->
     let total = usize::from(u16_at(data, 12)?);
     ensure(first + layers <= total, "invalid COLR v0 layer range")?;
     let records = array(data, u32_at(data, 8)?, total, 4)?;
-    let records = &records[first * 4..(first + layers) * 4];
+    let layer_records = &records[first * 4..(first + layers) * 4];
     let cpal = face
         .raw_face()
         .table(Tag::from_bytes(b"CPAL"))
@@ -88,12 +115,16 @@ fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) ->
     let palettes = face.color_palettes().ok_or_else(invalid)?.get();
     ensure(palette < palettes, "color glyph palette index out of range")?;
     ensure(entries > 0, "empty color glyph palette")?;
+    let total_colors = usize::from(u16_at(cpal, 6)?);
     let palette_start = usize::from(u16_at(cpal, 12 + usize::from(palette) * 2)?);
     ensure(
-        palette_start + usize::from(entries) <= usize::from(u16_at(cpal, 6)?),
+        palette_start + usize::from(entries) <= total_colors,
         "invalid CPAL palette row",
     )?;
-    for record in records.as_chunks::<4>().0 {
+    let color_array = array(cpal, u32_at(cpal, 8)?, total_colors, 4)?;
+    let palette_colors =
+        &color_array[palette_start * 4..(palette_start + usize::from(entries)) * 4];
+    for record in layer_records.as_chunks::<4>().0 {
         let id = u16_at(record, 0)?;
         let color = u16_at(record, 2)?;
         ensure(id < face.number_of_glyphs(), "invalid COLR v0 layer glyph")?;
@@ -105,7 +136,11 @@ fn preflight(face: &Face<'_>, glyph: GlyphId, palette: u16, remaining: usize) ->
             "COLR v0 palette entry out of range",
         )?;
     }
-    Ok(layers)
+    Ok(ValidatedV0 {
+        simple,
+        layer_records,
+        palette_colors,
+    })
 }
 
 pub(super) fn layers(
@@ -122,7 +157,52 @@ pub(super) fn layers(
                 "color glyph requires explicit COLR v0 mode and painted_label".into(),
             ));
         };
-        let count = preflight(face, glyph, palette, remaining_layers)?;
+        let validated = preflight(face, glyph, palette, remaining_layers)?;
+        let count = validated.layer_records.len() / 4;
+        if !validated.simple {
+            let mut layers = Vec::with_capacity(count);
+            let mut commands = 0usize;
+            for (index, record) in validated
+                .layer_records
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+            {
+                let id = GlyphId(u16_at(record, 0)?);
+                let color_index = u16_at(record, 2)?;
+                let color = if color_index == 0xFFFF {
+                    foreground
+                } else {
+                    let off = usize::from(color_index) * 4;
+                    let b = validated.palette_colors[off];
+                    let g = validated.palette_colors[off + 1];
+                    let r = validated.palette_colors[off + 2];
+                    let a = validated.palette_colors[off + 3];
+                    Color(r, g, b, a)
+                };
+                let mut outline = Outline::default();
+                let bounds = face.outline_glyph(id, &mut outline);
+                commands += outline.commands.len();
+                ensure(
+                    !outline.overflow && commands <= remaining_commands,
+                    "color glyph outline command budget exceeded",
+                )?;
+                ensure(
+                    bounds.is_some() || outline.commands.is_empty(),
+                    "incomplete color glyph layer outline",
+                )?;
+                if let Some(bounds) = bounds {
+                    layers.push(Layer {
+                        index,
+                        outline,
+                        bounds,
+                        color,
+                    });
+                }
+            }
+            return Ok((count, layers));
+        }
         let mut painter = Collector {
             face,
             current: None,
