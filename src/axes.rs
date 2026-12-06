@@ -802,6 +802,19 @@ pub fn axis(
                 format.format(value)?
             };
             let (x, y, anchor) = if horizontal {
+                let mut angle = o.tick_rotation % 360.;
+                if angle > 180. {
+                    angle -= 360.;
+                } else if angle < -180. {
+                    angle += 360.;
+                }
+                let anchor = if angle == 0. || angle.abs() == 180. {
+                    TextAnchor::Middle
+                } else if direction * angle < 0. {
+                    TextAnchor::End
+                } else {
+                    TextAnchor::Start
+                };
                 (
                     pixel,
                     position
@@ -811,7 +824,7 @@ pub fn axis(
                         } else {
                             0.
                         },
-                    TextAnchor::Middle,
+                    anchor,
                 )
             } else {
                 (
@@ -866,7 +879,7 @@ pub fn axis(
             } else {
                 (
                     position,
-                    scale.range[1] - c.theme.font_size,
+                    scale.range[0].min(scale.range[1]) - c.theme.font_size,
                     TextAnchor::Middle,
                 )
             };
