@@ -289,9 +289,8 @@ fn palette_metadata_and_colr_version_errors_preserve_the_last_frame() {
             svg_font[rec..rec + 4].copy_from_slice(b"ZZZZ");
         }
     }
-    let mut records: Vec<[u8; 16]> = svg_font[12..12 + num_tables * 16]
-        .as_chunks::<16>().0
-        .to_vec();
+    let (records, _) = svg_font[12..12 + num_tables * 16].as_chunks::<16>();
+    let mut records = records.to_vec();
     records.sort_by_key(|rec| [rec[0], rec[1], rec[2], rec[3]]);
     for (idx, rec) in records.into_iter().enumerate() {
         svg_font[12 + idx * 16..12 + (idx + 1) * 16].copy_from_slice(&rec);
