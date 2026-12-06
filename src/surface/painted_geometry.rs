@@ -84,6 +84,182 @@ fn contour_bounds(contours: &[(Vec<P>, bool)], pad: f64) -> Option<[f64; 4]> {
     }
     bounds.map(|[x0, y0, x1, y1]| [x0 - pad, y0 - pad, x1 + pad, y1 + pad])
 }
+pub(super) fn intersect_bounds(a: Option<[f64; 4]>, b: Option<[f64; 4]>) -> Option<[f64; 4]> {
+    let ([ax0, ay0, ax1, ay1], [bx0, by0, bx1, by1]) = (a?, b?);
+    let x0 = ax0.max(bx0);
+    let y0 = ay0.max(by0);
+    let x1 = ax1.min(bx1);
+    let y1 = ay1.min(by1);
+    (x0 <= x1 && y0 <= y1).then_some([x0, y0, x1, y1])
+}
+const GRID_DIM: usize = 32;
+const GRID_CELLS: usize = GRID_DIM * GRID_DIM;
+const GRID_MIN_ENTRIES: usize = 32;
+const GRID_LARGE_CELL_THRESHOLD: usize = 64;
+
+pub(super) struct SpatialGrid {
+    origin: [f64; 2],
+    max: [f64; 2],
+    span: [f64; 2],
+    offsets: Box<[u32; GRID_CELLS + 1]>,
+    items: Vec<u32>,
+    large: Vec<u32>,
+}
+
+pub(super) struct CandidateIter<'a> {
+    cell: &'a [u32],
+    large: &'a [u32],
+}
+
+impl Iterator for CandidateIter<'_> {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<usize> {
+        match (self.cell.first(), self.large.first()) {
+            (Some(&a), Some(&b)) => {
+                if a >= b {
+                    self.cell = &self.cell[1..];
+                    Some(a as usize)
+                } else {
+                    self.large = &self.large[1..];
+                    Some(b as usize)
+                }
+            }
+            (Some(&a), None) => {
+                self.cell = &self.cell[1..];
+                Some(a as usize)
+            }
+            (None, Some(&b)) => {
+                self.large = &self.large[1..];
+                Some(b as usize)
+            }
+            (None, None) => None,
+        }
+    }
+}
+
+impl SpatialGrid {
+    fn bin(v: f64, origin: f64, span: f64) -> usize {
+        if span <= 0. {
+            0
+        } else {
+            (((v - origin) / span) * GRID_DIM as f64)
+                .floor()
+                .clamp(0., (GRID_DIM - 1) as f64) as usize
+        }
+    }
+
+    pub(super) fn build(len: usize, bounds_at: impl Fn(usize) -> Option<[f64; 4]>) -> Option<Self> {
+        if len < GRID_MIN_ENTRIES {
+            return None;
+        }
+        let mut union: Option<[f64; 4]> = None;
+        for idx in 0..len {
+            if let Some([x0, y0, x1, y1]) = bounds_at(idx)
+                && x0 <= x1
+                && y0 <= y1
+            {
+                union = union_bounds(union, Some([x0, y0, x1, y1]));
+            }
+        }
+        let Some([ux0, uy0, ux1, uy1]) = union else {
+            return Some(Self {
+                origin: [1., 1.],
+                max: [0., 0.],
+                span: [0., 0.],
+                offsets: Box::new([0; GRID_CELLS + 1]),
+                items: Vec::new(),
+                large: Vec::new(),
+            });
+        };
+        let span = [ux1 - ux0, uy1 - uy0];
+        let mut counts = [0u32; GRID_CELLS];
+        let mut large = Vec::new();
+        for idx in (0..len).rev() {
+            let Some([x0, y0, x1, y1]) = bounds_at(idx) else {
+                continue;
+            };
+            if x0 > x1 || y0 > y1 {
+                continue;
+            }
+            let gx0 = Self::bin(x0, ux0, span[0]);
+            let gx1 = Self::bin(x1, ux0, span[0]);
+            let gy0 = Self::bin(y0, uy0, span[1]);
+            let gy1 = Self::bin(y1, uy0, span[1]);
+            if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) > GRID_LARGE_CELL_THRESHOLD {
+                large.push(idx as u32);
+            } else {
+                for gy in gy0..=gy1 {
+                    for gx in gx0..=gx1 {
+                        counts[gy * GRID_DIM + gx] += 1;
+                    }
+                }
+            }
+        }
+        let mut offsets = Box::new([0u32; GRID_CELLS + 1]);
+        for cell in 0..GRID_CELLS {
+            offsets[cell + 1] = offsets[cell] + counts[cell];
+        }
+        let mut write_pos = [0u32; GRID_CELLS];
+        write_pos.copy_from_slice(&offsets[..GRID_CELLS]);
+        let mut items = vec![0u32; offsets[GRID_CELLS] as usize];
+        for idx in (0..len).rev() {
+            let Some([x0, y0, x1, y1]) = bounds_at(idx) else {
+                continue;
+            };
+            if x0 > x1 || y0 > y1 {
+                continue;
+            }
+            let gx0 = Self::bin(x0, ux0, span[0]);
+            let gx1 = Self::bin(x1, ux0, span[0]);
+            let gy0 = Self::bin(y0, uy0, span[1]);
+            let gy1 = Self::bin(y1, uy0, span[1]);
+            if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) <= GRID_LARGE_CELL_THRESHOLD {
+                for gy in gy0..=gy1 {
+                    for gx in gx0..=gx1 {
+                        let cell = gy * GRID_DIM + gx;
+                        let slot = write_pos[cell] as usize;
+                        items[slot] = idx as u32;
+                        write_pos[cell] += 1;
+                    }
+                }
+            }
+        }
+        Some(Self {
+            origin: [ux0, uy0],
+            max: [ux1, uy1],
+            span,
+            offsets,
+            items,
+            large,
+        })
+    }
+
+    pub(super) fn candidates(&self, x: f64, y: f64) -> CandidateIter<'_> {
+        if !x.is_finite()
+            || !y.is_finite()
+            || x < self.origin[0]
+            || x > self.max[0]
+            || y < self.origin[1]
+            || y > self.max[1]
+        {
+            return CandidateIter {
+                cell: &[],
+                large: &[],
+            };
+        }
+        let gx = Self::bin(x, self.origin[0], self.span[0]);
+        let gy = Self::bin(y, self.origin[1], self.span[1]);
+        let cell = gy * GRID_DIM + gx;
+        let start = self.offsets[cell] as usize;
+        let end = self.offsets[cell + 1] as usize;
+        CandidateIter {
+            cell: &self.items[start..end],
+            large: &self.large,
+        }
+    }
+}
+
 struct PhysicalInk {
     physical: String,
     owner: Option<String>,
@@ -92,7 +268,7 @@ struct PhysicalInk {
     fill: Option<Shape>,
     stroke: Option<StrokeInk>,
     clip: Option<ClipRect>,
-    clip_path: Option<Box<crate::ClipPath>>,
+    clip_path: Option<Rc<crate::clip_path::PreparedClipPath>>,
 }
 enum Shape {
     Rect(ClipRect),
@@ -443,6 +619,7 @@ impl StrokeInk {
 pub(super) struct PreparedPainted {
     entries: Vec<PhysicalInk>,
     owners: BTreeSet<String>,
+    grid: Option<SpatialGrid>,
 }
 impl PreparedPainted {
     pub(super) fn prepare(
@@ -470,6 +647,11 @@ impl PreparedPainted {
         let mut budget = Budget::default();
         let mut entries = Vec::new();
         let mut owners = BTreeSet::new();
+        let mut cached_clip: Option<(
+            crate::ClipPath,
+            Rc<crate::clip_path::PreparedClipPath>,
+            crate::ClipPickingStats,
+        )> = None;
         let groups = scene.mark_group_opacities();
         let originals = if let Some(indices) = indices {
             ensure(
@@ -507,10 +689,23 @@ impl PreparedPainted {
             if original.clip.is_some() {
                 budget.charge(1, 0)?;
             }
-            if let Some(clip) = &original.clip_path {
-                let stats = clip.picking_stats()?;
+            let prepared_clip = if let Some(clip) = &original.clip_path {
+                let (prepared, stats) = match &cached_clip {
+                    Some((prev, prepared, stats)) if prev == clip.as_ref() => {
+                        (Rc::clone(prepared), *stats)
+                    }
+                    _ => {
+                        let (prepared, stats) = clip.prepare_picking()?;
+                        let rc = Rc::new(prepared);
+                        cached_clip = Some(((**clip).clone(), Rc::clone(&rc), stats));
+                        (rc, stats)
+                    }
+                };
                 budget.charge(stats.work, stats.flattened_segments)?;
-            }
+                Some(prepared)
+            } else {
+                None
+            };
             let normalized = crate::render::paint_mark(original)?;
             let mark = normalized.as_ref();
             let fill = if mark.fill.is_some_and(|Color(_, _, _, a)| a > 0) {
@@ -538,21 +733,25 @@ impl PreparedPainted {
             if excluded.contains(&original.id) {
                 continue;
             }
-            let bounds = union_bounds(
+            let mut bounds = union_bounds(
                 fill.as_ref().and_then(Shape::bounds),
                 stroke.as_ref().and_then(StrokeInk::bounds),
             )
             .and_then(|[x0, y0, x1, y1]| match mark.clip {
-                Some(c) => {
-                    let cx0 = x0.max(c.x);
-                    let cy0 = y0.max(c.y);
-                    let cx1 = x1.min(c.x + c.width);
-                    let cy1 = y1.min(c.y + c.height);
-                    (c.width > 0. && c.height > 0. && cx0 <= cx1 && cy0 <= cy1)
-                        .then_some([cx0, cy0, cx1, cy1])
-                }
+                Some(c) => intersect_bounds(
+                    Some([x0, y0, x1, y1]),
+                    (c.width > 0. && c.height > 0.).then_some([
+                        c.x,
+                        c.y,
+                        c.x + c.width,
+                        c.y + c.height,
+                    ]),
+                ),
                 None => Some([x0, y0, x1, y1]),
             });
+            if let Some(clip) = &prepared_clip {
+                bounds = intersect_bounds(bounds, clip.bounds());
+            }
             entries.push(PhysicalInk {
                 physical: mark.id.clone(),
                 owner: owner.cloned(),
@@ -561,10 +760,15 @@ impl PreparedPainted {
                 fill,
                 stroke,
                 clip: mark.clip,
-                clip_path: mark.clip_path.clone(),
+                clip_path: prepared_clip,
             });
         }
-        Ok(Self { entries, owners })
+        let grid = SpatialGrid::build(entries.len(), |idx| entries[idx].bounds);
+        Ok(Self {
+            entries,
+            owners,
+            grid,
+        })
     }
     pub(super) fn has_owner(&self, id: &str) -> bool {
         self.owners.contains(id)
@@ -591,7 +795,7 @@ impl PreparedPainted {
     }
     fn target(&self, point: (f64, f64), hidden: &BTreeSet<String>) -> Option<&PhysicalInk> {
         let p = P::new(point.0, point.1);
-        self.entries.iter().rev().find(|e| {
+        let matches = |e: &PhysicalInk| {
             !hidden.contains(&e.series)
                 && e.bounds.is_some_and(|[x0, y0, x1, y1]| {
                     p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1
@@ -601,6 +805,93 @@ impl PreparedPainted {
                 && e.clip_path.as_ref().is_none_or(|c| c.contains(p.x, p.y))
                 && (e.fill.as_ref().is_some_and(|s| s.contains(p))
                     || e.stroke.as_ref().is_some_and(|s| s.contains(p)))
-        })
+        };
+        if let Some(grid) = &self.grid {
+            grid.candidates(p.x, p.y)
+                .map(|idx| &self.entries[idx])
+                .find(|e| matches(e))
+        } else {
+            self.entries.iter().rev().find(|e| matches(e))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glory::render::PathCommand;
+
+    use super::*;
+    use crate::{ClipPath, ClipRule};
+
+    #[test]
+    fn spatial_grid_preserves_paint_order_across_small_and_large_entries() {
+        let mut bounds = Vec::new();
+        // Mix 48 small localized boxes and interleaved full-canvas backdrops.
+        for i in 0..48usize {
+            if i % 15 == 5 {
+                bounds.push(Some([0., 0., 640., 480.]));
+            } else {
+                let x = (i % 8) as f64 * 70. + 10.;
+                let y = (i / 8) as f64 * 70. + 10.;
+                bounds.push(Some([x, y, x + 45., y + 45.]));
+            }
+        }
+        let grid = SpatialGrid::build(bounds.len(), |idx| bounds[idx]).expect("grid enabled");
+        for gx in (0..=640).step_by(23) {
+            for gy in (0..=480).step_by(29) {
+                let (px, py) = (gx as f64, gy as f64);
+                let expected: Vec<usize> = (0..bounds.len())
+                    .rev()
+                    .filter(|&idx| {
+                        bounds[idx].is_some_and(|[x0, y0, x1, y1]| {
+                            px >= x0 && px <= x1 && py >= y0 && py <= y1
+                        })
+                    })
+                    .collect();
+                let actual: Vec<usize> = grid
+                    .candidates(px, py)
+                    .filter(|&idx| {
+                        bounds[idx].is_some_and(|[x0, y0, x1, y1]| {
+                            px >= x0 && px <= x1 && py >= y0 && py <= y1
+                        })
+                    })
+                    .collect();
+                assert_eq!(actual, expected, "mismatch at ({px}, {py})");
+            }
+        }
+    }
+
+    #[test]
+    fn prepared_clip_path_matches_cubic_mask_picking() {
+        for rule in [ClipRule::NonZero, ClipRule::EvenOdd] {
+            let clip = ClipPath {
+                geometry: Geometry::Path(vec![
+                    PathCommand::Move(P::new(20., 80.)),
+                    PathCommand::Cubic {
+                        first: P::new(20., 10.),
+                        second: P::new(140., 10.),
+                        end: P::new(140., 80.),
+                    },
+                    PathCommand::Cubic {
+                        first: P::new(140., 150.),
+                        second: P::new(20., 150.),
+                        end: P::new(20., 80.),
+                    },
+                    PathCommand::Close,
+                ]),
+                rule,
+            };
+            let (prepared, _) = clip.prepare_picking().expect("valid cubic clip");
+            for ix in (0..=160).step_by(7) {
+                for iy in (0..=160).step_by(7) {
+                    let (x, y) = (ix as f64 + 0.25, iy as f64 + 0.25);
+                    assert_eq!(
+                        prepared.contains(x, y),
+                        clip.contains(x, y),
+                        "clip parity mismatch at ({x}, {y}) for {rule:?}"
+                    );
+                }
+            }
+        }
     }
 }

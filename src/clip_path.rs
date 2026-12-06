@@ -26,6 +26,77 @@ pub struct ClipPickingStats {
     pub max_error_bound: f64,
 }
 
+pub(crate) struct PreparedClipPath {
+    bounds: Option<[f64; 4]>,
+    kind: PreparedClipKind,
+}
+
+enum PreparedClipKind {
+    Circle {
+        x: f64,
+        y: f64,
+        radius: f64,
+    },
+    Rect {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+    },
+    Path {
+        segments: Vec<(P, P, f64)>,
+        rule: ClipRule,
+    },
+}
+
+impl PreparedClipPath {
+    pub(crate) fn bounds(&self) -> Option<[f64; 4]> {
+        self.bounds
+    }
+
+    pub(crate) fn contains(&self, x: f64, y: f64) -> bool {
+        if !x.is_finite() || !y.is_finite() {
+            return false;
+        }
+        let Some([x0, y0, x1, y1]) = self.bounds else {
+            return false;
+        };
+        if x < x0 || x > x1 || y < y0 || y > y1 {
+            return false;
+        }
+        match &self.kind {
+            PreparedClipKind::Circle {
+                x: cx,
+                y: cy,
+                radius,
+            } => *radius > 0. && (x - cx).hypot(y - cy) <= *radius,
+            PreparedClipKind::Rect {
+                x: cx,
+                y: cy,
+                width,
+                height,
+            } => {
+                *width > 0.
+                    && *height > 0.
+                    && x >= *cx
+                    && x <= cx + width
+                    && y >= *cy
+                    && y <= cy + height
+            }
+            PreparedClipKind::Path { segments, rule } => {
+                let point = P::new(x, y);
+                let mut wind = 0i32;
+                let mut boundary = false;
+                for &(a, b, error) in segments {
+                    boundary |= distance_to_segment(point, a, b) <= error + 1e-9;
+                    wind += winding_at(point, a, b);
+                }
+                boundary || filled(*rule, wind)
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RectCoverage {
     Outside,
@@ -269,6 +340,90 @@ impl ClipPath {
                     work: 1,
                     ..Default::default()
                 })
+            }
+        }
+    }
+
+    /// Pre-flatten adaptive cubic masks once for repeated pointer queries while
+    /// returning the exact picking admission workload.
+    pub(crate) fn prepare_picking(&self) -> Result<(PreparedClipPath, ClipPickingStats)> {
+        match &self.geometry {
+            Geometry::Circle { x, y, radius } => {
+                let stats = self.picking_stats()?;
+                Ok((
+                    PreparedClipPath {
+                        bounds: (*radius > 0.).then_some([
+                            x - radius,
+                            y - radius,
+                            x + radius,
+                            y + radius,
+                        ]),
+                        kind: PreparedClipKind::Circle {
+                            x: *x,
+                            y: *y,
+                            radius: *radius,
+                        },
+                    },
+                    stats,
+                ))
+            }
+            Geometry::Rect {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                let stats = self.picking_stats()?;
+                Ok((
+                    PreparedClipPath {
+                        bounds: (*width > 0. && *height > 0.).then_some([
+                            *x,
+                            *y,
+                            x + width,
+                            y + height,
+                        ]),
+                        kind: PreparedClipKind::Rect {
+                            x: *x,
+                            y: *y,
+                            width: *width,
+                            height: *height,
+                        },
+                    },
+                    stats,
+                ))
+            }
+            Geometry::Path(path) => {
+                let mut segments = Vec::new();
+                let mut bounds: Option<[f64; 4]> = None;
+                let stats = visit_path(path, |a, b, error| {
+                    let band = error + 1e-9;
+                    let seg = [
+                        a.x.min(b.x) - band,
+                        a.y.min(b.y) - band,
+                        a.x.max(b.x) + band,
+                        a.y.max(b.y) + band,
+                    ];
+                    bounds = Some(match bounds {
+                        Some([x0, y0, x1, y1]) => [
+                            x0.min(seg[0]),
+                            y0.min(seg[1]),
+                            x1.max(seg[2]),
+                            y1.max(seg[3]),
+                        ],
+                        None => seg,
+                    });
+                    segments.push((a, b, error));
+                })?;
+                Ok((
+                    PreparedClipPath {
+                        bounds,
+                        kind: PreparedClipKind::Path {
+                            segments,
+                            rule: self.rule,
+                        },
+                    },
+                    stats,
+                ))
             }
         }
     }
