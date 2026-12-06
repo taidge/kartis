@@ -20,4 +20,4 @@ To try the examples locally, run this from the Kartis repository and open `targe
 cargo run --example gallery
 ```
 
-[Apache 2.0 license](LICENSE)
+[Apache 2.0 license](https://github.com/taidge/kartis/blob/main/LICENSE)
