@@ -485,6 +485,88 @@ fn stream_swarm_and_heatmap_layouts_expose_viewport_adapters() {
         .unwrap();
     assert_eq!(hd.left, Some([0., 2.]));
 
+    // Inset swarm value range: 100x100 plot with diameter-20 (radius-10) nodes
+    // places domain [0, 100] at plot-local [10, 90]; brushing 10..50 resolves [0, 50].
+    let inset_cfg = ChartConfig {
+        width: 100.,
+        height: 100.,
+        margin: Margin {
+            top: 0.,
+            right: 0.,
+            bottom: 0.,
+            left: 0.,
+        },
+        ..Default::default()
+    };
+    let inset_points = [
+        SwarmPoint::new("a", "g0", 0.),
+        SwarmPoint::new("b", "g1", 100.),
+    ];
+    let inset_horiz = swarm_layout(
+        &inset_cfg,
+        &inset_points,
+        &SwarmLayoutOptions {
+            orientation: SwarmOrientation::Horizontal,
+            value_domain: Some([0., 100.]),
+            value_scale: ContinuousScaleOptions {
+                nice: ScaleNice::Off,
+                ..Default::default()
+            },
+            node: SwarmNodeStyle {
+                shape: SwarmNodeShape::Circle { diameter: 20. },
+                ..Default::default()
+            },
+            value_axis: None,
+            group_axis: None,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut ih_vp = inset_horiz
+        .viewport_controller(ViewportLimits::default())
+        .unwrap();
+    let ih_dom = ih_vp
+        .apply(ViewportRequest::Brush {
+            bounds: Brush::from_points((10., 0.), (50., 100.)).unwrap(),
+            axes: ViewportSelection::X,
+        })
+        .unwrap();
+    assert!((ih_dom.x[0] - 0.).abs() < 1e-12);
+    assert!((ih_dom.x[1] - 50.).abs() < 1e-12);
+
+    let inset_vert = swarm_layout(
+        &inset_cfg,
+        &inset_points,
+        &SwarmLayoutOptions {
+            orientation: SwarmOrientation::Vertical,
+            value_domain: Some([0., 100.]),
+            value_scale: ContinuousScaleOptions {
+                nice: ScaleNice::Off,
+                ..Default::default()
+            },
+            node: SwarmNodeStyle {
+                shape: SwarmNodeShape::Circle { diameter: 20. },
+                ..Default::default()
+            },
+            value_axis: None,
+            group_axis: None,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut iv_cat = inset_vert
+        .category_viewport(ViewportLimits::default())
+        .unwrap();
+    iv_cat
+        .apply(ViewportRequest::Brush {
+            bounds: Brush::from_points((0., 50.), (100., 90.)).unwrap(),
+            axes: ViewportSelection::Y,
+        })
+        .unwrap();
+    let iv_left = iv_cat.controller().domains().left.unwrap();
+    assert!((iv_left[0] - 0.).abs() < 1e-12);
+    assert!((iv_left[1] - 50.).abs() < 1e-12);
+
     let heat_cells = [
         HeatCell::new("r0", "c0", 1.),
         HeatCell::new("r0", "c3", 4.),

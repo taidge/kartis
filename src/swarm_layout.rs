@@ -272,6 +272,7 @@ impl SwarmLayout {
             left: y_reversed,
             right: false,
         })?
+        .with_value_pixel_ranges(Some(vr), None)?
         .with_piecewise_value_scales(
             Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
             None,
@@ -314,6 +315,7 @@ impl SwarmLayout {
                 right: false,
             })?
             .with_y_max_zoom(group_count)?
+            .with_axis_pixel_ranges(Some(vr), None, None)?
             .with_piecewise_scales(
                 Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
                 None,
@@ -340,6 +342,7 @@ impl SwarmLayout {
                 right: false,
             })?
             .with_x_max_zoom(group_count)?
+            .with_axis_pixel_ranges(None, Some(vr), None)?
             .with_piecewise_scales(
                 None,
                 Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),

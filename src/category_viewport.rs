@@ -68,6 +68,15 @@ impl CategoryViewport {
         self.window()?;
         Ok(self)
     }
+    pub fn with_value_pixel_ranges(
+        mut self,
+        left: Option<[f64; 2]>,
+        right: Option<[f64; 2]>,
+    ) -> Result<Self> {
+        self.controller = self.controller.with_axis_pixel_ranges(None, left, right)?;
+        self.window()?;
+        Ok(self)
+    }
     pub fn into_controller(self) -> DomainViewport {
         self.controller
     }
