@@ -776,6 +776,15 @@ pub struct RenderedImage {
 }
 impl RenderedImage {
     pub fn png(&self) -> Result<Vec<u8>> {
+        self.encode_png(png::Compression::default())
+    }
+
+    /// Encode a lossless RGBA PNG tuned for low-latency interactive surfaces.
+    pub fn png_fast(&self) -> Result<Vec<u8>> {
+        self.encode_png(png::Compression::Fast)
+    }
+
+    fn encode_png(&self, compression: png::Compression) -> Result<Vec<u8>> {
         ensure(
             u64::from(self.width) * u64::from(self.height) <= MAX_RASTER_PIXELS
                 && self.width > 0
@@ -788,6 +797,7 @@ impl RenderedImage {
             let mut encoder = png::Encoder::new(&mut bytes, self.width, self.height);
             encoder.set_color(png::ColorType::Rgba);
             encoder.set_depth(png::BitDepth::Eight);
+            encoder.set_compression(compression);
             let mut writer = encoder
                 .write_header()
                 .map_err(|e| ChartError(format!("PNG header: {e}")))?;
@@ -797,12 +807,25 @@ impl RenderedImage {
         }
         Ok(bytes)
     }
+
     pub fn data_url(&self) -> Result<String> {
-        Ok(format!(
-            "data:image/png;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(self.png()?)
-        ))
+        encode_png_data_url(&self.png()?)
     }
+
+    /// Encode a lossless `data:image/png;base64,...` URL using fast DEFLATE
+    /// compression and single-allocation Base64 output.
+    pub fn data_url_fast(&self) -> Result<String> {
+        encode_png_data_url(&self.png_fast()?)
+    }
+}
+
+fn encode_png_data_url(png: &[u8]) -> Result<String> {
+    const PREFIX: &str = "data:image/png;base64,";
+    let b64_len = png.len().div_ceil(3) * 4;
+    let mut out = String::with_capacity(PREFIX.len() + b64_len);
+    out.push_str(PREFIX);
+    base64::engine::general_purpose::STANDARD.encode_string(png, &mut out);
+    Ok(out)
 }
 #[derive(Clone)]
 pub(crate) struct CachedRasterBase {
