@@ -47,12 +47,12 @@
   },
   "producer": {
     "file": "scripts/swarm-node-widget-reference.mjs",
-    "sha256": "488f11050886da1f7583b07b57edbac7d22dca78341b2c7b123c318c5299924b"
+    "sha256": "ff343890e678beab4b76bcb5d09efc278b8fc084b4cd1e8fa7d3f6e1d313aeef"
   },
   "compiler": {
     "package": "playwright",
-    "version": "1.56.1",
-    "bundleSha256": "6c574f5dc54b97f4754395921bdca3fcd22b106d6d73a5bb4f68ceb1e2ae6f35"
+    "version": "1.65.2",
+    "bundleSha256": "116fba88c95abd3c21cafbe67ef0e7b34e106d4a47eaa5ce7709bff82a125867"
   },
   "execution": {
     "compute.ts:simulatedNodes": "const simulatedNodes: PreSimulationDatum<RawDatum>[] = data.map(d => ({\n        id: getId(d),\n        group: getGroup(d),\n        value: parseValue(getValue(d)),\n        size: getSize(d),\n        data: { ...d },\n    }));",

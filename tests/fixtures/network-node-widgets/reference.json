@@ -47,12 +47,12 @@
   },
   "producer": {
     "file": "scripts/network-node-widget-reference.mjs",
-    "sha256": "866f344ccb656b9d37152fb3c51868177425e5556751cc1a9cb15532303f376e"
+    "sha256": "27ed6dbd43ece09c2929bc472e5d7b7c8d93a6aaf824af8b70002e9a89ecdaac"
   },
   "compiler": {
     "package": "playwright",
-    "version": "1.56.1",
-    "bundleSha256": "6c574f5dc54b97f4754395921bdca3fcd22b106d6d73a5bb4f68ceb1e2ae6f35"
+    "version": "1.65.2",
+    "bundleSha256": "116fba88c95abd3c21cafbe67ef0e7b34e106d4a47eaa5ce7709bff82a125867"
   },
   "execution": {
     "hooks.ts:_transientNodes": "const _transientNodes: TransientNode<Node>[] = nodes.map(node => ({\n            id: node.id,\n            data: { ...node },\n            // the properties below are populated by D3, via mutations\n            index: 0,\n            x: 0,\n            y: 0,\n            vx: 0,\n            vy: 0,\n        }));",

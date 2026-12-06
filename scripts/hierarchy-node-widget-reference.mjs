@@ -21,7 +21,7 @@ const original={};for(const[family,names]of Object.entries(specs))for(const name
 const licenses=[];for(const family of Object.keys(specs)){const key='original/'+family+'/LICENSE.md',bytes=await readFile(frozen?resolve(output,key):resolve(nivo,'packages',family,'LICENSE.md'));licenses.push({family,file:key,sha256:sha(bytes),bytes:bytes.length,data:bytes});}
 const sourceHashes=Object.fromEntries(Object.entries(original).map(([k,b])=>[k,{sha256:sha(b),bytes:b.length}]));
 const licenseHashes=licenses.map(({data,...r})=>r),producer={file:'scripts/hierarchy-node-widget-reference.mjs',sha256:sha(await readFile(fileURLToPath(import.meta.url)))};
-const compiler={package:'playwright',version:JSON.parse(await readFile(resolve(root,'node_modules/playwright/package.json'),'utf8')).version,bundleSha256:sha(await readFile(resolve(root,'node_modules/playwright/lib/transform/babelBundleImpl.js')))};
+const compiler={package:'playwright',version:JSON.parse(await readFile(resolve(root,'node_modules/playwright/package.json'),'utf8')).version,bundleSha256:sha(await readFile(resolve(root,'node_modules/playwright/lib/transform/babelBundle.js')))};
 if(frozen){assert.deepEqual(sourceHashes,expected.originalSources,'original complete source hashes');assert.deepEqual(licenseHashes,expected.licenses,'complete MIT licenses');assert.deepEqual(producer,expected.producer,'producer SHA');assert.deepEqual(compiler,expected.compiler,'pinned existing TSX compiler');assert.deepEqual(Object.keys(expected.versions),Object.keys(specs));assert(Object.values(expected.versions).every(v=>v==='0.99.0'),'original package versions');assert.match(expected.commit,/^[0-9a-f]{40}$/);}
 const extracts={};const source=k=>original[k].toString('utf8');
 function variable(file,name){let found;const s=source(file);traverse(babelParse(s,file,true),{VariableDeclarator(path){if(path.node.id.name===name){assert.equal(found,undefined,file+':'+name);found=path.node;}}});assert.ok(found,file+':'+name);return{node:found,source:s};}
@@ -37,7 +37,7 @@ function jsx(type,props,key){if(dispatch[type])return dispatch[type](props,props
 const runtime={jsx,jsxs:jsx,Fragment:'Fragment'};
 function tsx(file,name,bindings={}){
  const originalDecl=decl(file,name),code=babelTransform(originalDecl,'hierarchy-reference-'+name+'.tsx',false,[],[]).code;
- return new Function('require',...Object.keys(bindings),code+'\nreturn '+name+';')(name=>{assert(name.replaceAll('\\','/').endsWith('/playwright/jsx-runtime'),'only compiler JSX instrumentation is imported');return runtime;},...Object.values(bindings));
+ return new Function('require',...Object.keys(bindings),code+'\nreturn '+name+';')(name=>{assert(name==='react/jsx-runtime','only compiler JSX instrumentation is imported');return runtime;},...Object.values(bindings));
 }
 function callExpression(file,callee){const s=source(file);let found;traverse(babelParse(s,file,true),{CallExpression(path){if(path.node.callee.name===callee){assert.equal(found,undefined,file+':'+callee);found=path.node;}}});assert.ok(found);return{node:found,source:s};}
 function transitionRecipe(file){const c=callExpression(file,'useTransition'),s=c.source.slice(c.node.arguments[1].start,c.node.arguments[1].end);extracts[file+':transitionOptions']=s;return s;}

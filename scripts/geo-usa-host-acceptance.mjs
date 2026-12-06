@@ -25,7 +25,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url=`http://127.0.0.1:${server.address().port}/examples/browser-host/index.html`;
 const report={passed:false,originalD3Sha256:sha(bundle),contexts:[],scope:'Trusted pointer/wheel/pan/keyboard, actual browser host USA coordinates and editable native text clipping; no physical-device claim'};
-report.firefoxInputDriverSha256=sha(await readFile('node_modules/playwright-core/lib/server/firefox/ffInput.js'));
+report.playwrightCoreBundleSha256=sha(await readFile('node_modules/playwright-core/lib/coreBundle.js'));
 const engines=process.argv.includes('--chromium-only')?[['Chromium',chromium,{}]]:[['Chrome',chromium,{channel:'chrome'}],['Firefox',firefox,{}],['WebKit',webkit,{}],['Edge',chromium,{channel:'msedge'}]];
 const near=(a,b,t=1e-7)=>a?.length===b?.length&&a.every((v,i)=>Number.isFinite(v)&&Math.abs(v-b[i])<=t);
 const floatUlp=value=>{const f=new Float32Array([Math.abs(value)]),u=new Uint32Array(f.buffer);u[0]++;return f[0]-Math.fround(Math.abs(value));};

@@ -26,7 +26,7 @@ const { babelParse, traverse } = require(bundle);
 const compiler = {
     parser: 'existing Playwright Babel TSX parser',
     playwright: JSON.parse(await readFile(resolve(workspace, 'node_modules/playwright/package.json'))).version,
-    parserBundleSha256: sha(await readFile(resolve(workspace, 'node_modules/playwright/lib/transform/babelBundleImpl.js'))),
+    parserBundleSha256: sha(await readFile(resolve(workspace, 'node_modules/playwright/lib/transform/babelBundle.js'))),
     eraser: 'node:module.stripTypeScriptTypes (mode: strip); no formula rewriting',
     node: process.version,
 };

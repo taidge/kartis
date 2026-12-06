@@ -59,10 +59,10 @@
     "ordinalSHA256": "c54f836ff2ebef0c8e8b992a03e62c1dcce79311b22e016b998380cb3409e09b"
   },
   "producerSHA256": "1cecb73e23755e03fea363032e666414a77cd369c279b9485ab75a5ee5f92afa",
-  "valuesSHA256": "05e13811de1d0264c3871156484907f11cfce158104df865da721d723f518d38",
+  "valuesSHA256": "d9e1d53c9cad37ce87eb622a4d16cd0974c644f326b29e9d43639cade5303aa9",
   "runtime": {
     "nodeMajor": 24,
-    "playwrightVersion": "1.56.1",
+    "playwrightVersion": "1.65.2",
     "canvas": "Actual Chromium CanvasRenderingContext2D; Proxy forwards all operations without replacing math or Canvas behavior"
   },
   "counts": {
