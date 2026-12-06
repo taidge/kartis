@@ -298,56 +298,59 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
     );
     output.push(("Marimekko niced thickness scale", niced));
 
-    let data = [
-        (-2., -0.2),
-        (-1., 1.),
-        (0.1, 0.2),
-        (1.1, 1.2),
-        (2., -0.1),
-        (0.8, -1.2),
-        (-0.9, -1.),
-    ];
-    let points = data
-        .into_iter()
-        .enumerate()
-        .map(|(i, (x, y))| DelaunaySite::new(format!("P{}", i + 1), x, y))
-        .collect();
-    let style = DelaunayDiagramOptions {
-        labels: true,
-        triangle_fill: Some(Color(68, 126, 184, 28)),
-        ..Default::default()
-    };
-    let mut triangulated = Delaunay::new(points)?.diagram(&frame, &style)?.scene;
-    note(
-        &mut triangulated,
-        &frame,
-        "Robust triangles and adjacency · a uniform fit preserves the Euclidean metric",
-    );
-    output.push(("Delaunay triangles and neighbors", triangulated));
-    let circle = vec![
-        DelaunaySite::new("A", -1., -1.),
-        DelaunaySite::new("B", 1., -1.),
-        DelaunaySite::new("C", 1., 1.),
-        DelaunaySite::new("D", -1., 1.),
-        DelaunaySite::new("A duplicate", -1., -1.),
-    ];
-    let mut duplicates = Delaunay::new(circle)?.diagram(&frame, &style)?.scene;
-    note(
-        &mut duplicates,
-        &frame,
-        "Four co-circular sites · duplicate coordinates share owner A · deterministic diagonal",
-    );
-    output.push(("Delaunay duplicates and cocircular sites", duplicates));
-    let chain = (0..6)
-        .map(|i| DelaunaySite::new(format!("C{i}"), f64::from(i), f64::from(i) * 0.5))
-        .collect();
-    let mut collinear = Delaunay::new(chain)?.diagram(&frame, &style)?.scene;
-    note(
-        &mut collinear,
-        &frame,
-        "Exact collinear chain · adjacent links remain · no jitter or artificial triangles",
-    );
-    output.push(("Delaunay exact collinear chain", collinear));
+    #[cfg(feature = "delaunay")]
+    {
+        let data = [
+            (-2., -0.2),
+            (-1., 1.),
+            (0.1, 0.2),
+            (1.1, 1.2),
+            (2., -0.1),
+            (0.8, -1.2),
+            (-0.9, -1.),
+        ];
+        let points = data
+            .into_iter()
+            .enumerate()
+            .map(|(i, (x, y))| DelaunaySite::new(format!("P{}", i + 1), x, y))
+            .collect();
+        let style = DelaunayDiagramOptions {
+            labels: true,
+            triangle_fill: Some(Color(68, 126, 184, 28)),
+            ..Default::default()
+        };
+        let mut triangulated = Delaunay::new(points)?.diagram(&frame, &style)?.scene;
+        note(
+            &mut triangulated,
+            &frame,
+            "Robust triangles and adjacency · a uniform fit preserves the Euclidean metric",
+        );
+        output.push(("Delaunay triangles and neighbors", triangulated));
+        let circle = vec![
+            DelaunaySite::new("A", -1., -1.),
+            DelaunaySite::new("B", 1., -1.),
+            DelaunaySite::new("C", 1., 1.),
+            DelaunaySite::new("D", -1., 1.),
+            DelaunaySite::new("A duplicate", -1., -1.),
+        ];
+        let mut duplicates = Delaunay::new(circle)?.diagram(&frame, &style)?.scene;
+        note(
+            &mut duplicates,
+            &frame,
+            "Four co-circular sites · duplicate coordinates share owner A · deterministic diagonal",
+        );
+        output.push(("Delaunay duplicates and cocircular sites", duplicates));
+        let chain = (0..6)
+            .map(|i| DelaunaySite::new(format!("C{i}"), f64::from(i), f64::from(i) * 0.5))
+            .collect();
+        let mut collinear = Delaunay::new(chain)?.diagram(&frame, &style)?.scene;
+        note(
+            &mut collinear,
+            &frame,
+            "Exact collinear chain · adjacent links remain · no jitter or artificial triangles",
+        );
+        output.push(("Delaunay exact collinear chain", collinear));
+    }
     output.extend(geographic_scenes(&frame)?);
     for (_, scene) in &output {
         scene.validate()?;
