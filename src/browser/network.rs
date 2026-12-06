@@ -387,17 +387,13 @@ impl BrowserNetwork {
     pub fn snapshot(&self) -> Result<BrowserNetworkSnapshot> {
         self.driver.snapshot()
     }
-    pub fn flush(&self) -> Result<()> {
-        self.handle().flush()
-    }
     pub fn stop(&self) {
         self.driver.stop();
     }
-    pub fn on_event(&self, callback: impl FnMut(BrowserEvent) + 'static) {
-        self.handle().on_event(callback);
-    }
-    pub fn on_tick(&self, callback: impl FnMut(BrowserNetworkSnapshot) + 'static) {
-        self.handle().on_tick(callback);
+    forward_to_handle! {
+        pub fn flush(&self) -> Result<()>;
+        pub fn on_event(&self, callback: impl FnMut(BrowserEvent) + 'static);
+        pub fn on_tick(&self, callback: impl FnMut(BrowserNetworkSnapshot) + 'static);
     }
 }
 impl Drop for BrowserNetwork {

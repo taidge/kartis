@@ -779,27 +779,17 @@ impl BrowserTree {
     pub fn snapshot(&self) -> Result<BrowserTreeSnapshot> {
         self.driver.snapshot()
     }
-    /// The actual mounted chart highlighting policy.
-    pub fn highlight(&self) -> Result<BrowserHighlight> {
-        self.handle().highlight()
-    }
-    pub fn flush(&self) -> Result<()> {
-        self.handle().flush()
-    }
-    pub fn refresh(&self) -> Result<()> {
-        self.handle().refresh()
-    }
-    pub fn clear_current(&self) -> Result<()> {
-        self.handle().clear_current()
-    }
     pub fn stop(&self) {
         self.driver.stop();
     }
-    pub fn on_event(&self, callback: impl FnMut(BrowserEvent) + 'static) {
-        self.handle().on_event(callback);
-    }
-    pub fn on_update(&self, callback: impl FnMut(BrowserTreeSnapshot) + 'static) {
-        self.handle().on_update(callback);
+    forward_to_handle! {
+        /// The actual mounted chart highlighting policy.
+        pub fn highlight(&self) -> Result<BrowserHighlight>;
+        pub fn flush(&self) -> Result<()>;
+        pub fn refresh(&self) -> Result<()>;
+        pub fn clear_current(&self) -> Result<()>;
+        pub fn on_event(&self, callback: impl FnMut(BrowserEvent) + 'static);
+        pub fn on_update(&self, callback: impl FnMut(BrowserTreeSnapshot) + 'static);
     }
 }
 impl Drop for BrowserTree {

@@ -238,33 +238,25 @@ pub(super) struct MouseController {
 }
 
 impl BrowserTree {
-    /// The currently adopted source generation, including activity updates.
-    /// It is independent of chart revision and SVG publication. Compare this
-    /// with an event's generation to discard asynchronous work from old data.
-    /// Reading does not rebuild or replay factories; stopped owners return Err.
-    pub fn source_generation(&self) -> Result<u64> {
-        self.handle().source_generation()
-    }
-    pub fn set_mouse_handlers(&self, handlers: BrowserTreeMouseHandlers) -> Result<()> {
-        self.handle().set_mouse_handlers(handlers)
-    }
-    pub fn clear_mouse_handlers(&self) -> Result<()> {
-        self.handle().clear_mouse_handlers()
-    }
-    pub fn bind_node_mouse_element(
-        &self,
-        id: &str,
-        element: Element,
-    ) -> Result<BrowserTreeMouseBinding> {
-        self.handle().bind_node_mouse_element(id, element)
-    }
-    /// `target_id` identifies the child endpoint of the Tree's unique link.
-    pub fn bind_link_mouse_element(
-        &self,
-        target_id: &str,
-        element: Element,
-    ) -> Result<BrowserTreeMouseBinding> {
-        self.handle().bind_link_mouse_element(target_id, element)
+    forward_to_handle! {
+        /// The currently adopted source generation, including activity updates.
+        /// It is independent of chart revision and SVG publication. Compare this
+        /// with an event's generation to discard asynchronous work from old data.
+        /// Reading does not rebuild or replay factories; stopped owners return Err.
+        pub fn source_generation(&self) -> Result<u64>;
+        pub fn set_mouse_handlers(&self, handlers: BrowserTreeMouseHandlers) -> Result<()>;
+        pub fn clear_mouse_handlers(&self) -> Result<()>;
+        pub fn bind_node_mouse_element(
+            &self,
+            id: &str,
+            element: Element,
+        ) -> Result<BrowserTreeMouseBinding>;
+        /// `target_id` identifies the child endpoint of the Tree's unique link.
+        pub fn bind_link_mouse_element(
+            &self,
+            target_id: &str,
+            element: Element,
+        ) -> Result<BrowserTreeMouseBinding>;
     }
 }
 impl BrowserTreeHandle {

@@ -237,29 +237,15 @@ impl BrowserFunnelHandle {
     }
 }
 impl BrowserFunnel {
-    pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()> {
-        self.handle().enable_motion(o)
-    }
-    pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()> {
-        self.handle().set_motion_options(o)
-    }
-    pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()> {
-        self.handle().set_motion_clock(c)
-    }
-    pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock> {
-        self.handle().motion_clock()
-    }
-    pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()> {
-        self.handle().set_motion_preference(p)
-    }
-    pub fn step_motion(&self, s: f64) -> Result<()> {
-        self.handle().step_motion(s)
-    }
-    pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>> {
-        self.handle().motion_frame()
-    }
-    pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot> {
-        self.handle().motion_snapshot()
+    forward_to_handle! {
+        pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()>;
+        pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()>;
+        pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()>;
+        pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock>;
+        pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()>;
+        pub fn step_motion(&self, s: f64) -> Result<()>;
+        pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>>;
+        pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot>;
     }
 }
 
@@ -357,22 +343,17 @@ impl BrowserFunnelHandle {
     }
 }
 impl BrowserFunnel {
-    pub fn set_mouse_handlers_with_motion(
-        &self,
-        h: BrowserFunnelMotionMouseHandlers,
-    ) -> Result<()> {
-        self.handle().set_mouse_handlers_with_motion(h)
-    }
-    pub fn set_tooltip_component_with_motion<W: glory::Widget + 'static>(
-        &self,
-        r: u64,
-        f: impl FnMut(
-            tooltip::BrowserFunnelTooltipComponentContext,
-            Bond<Option<BrowserFunnelMotionFrame>>,
-        ) -> Result<W>
-        + 'static,
-    ) -> Result<()> {
-        self.handle().set_tooltip_component_with_motion(r, f)
+    forward_to_handle! {
+        pub fn set_mouse_handlers_with_motion(&self, h: BrowserFunnelMotionMouseHandlers) -> Result<()>;
+        pub fn set_tooltip_component_with_motion[W: glory::Widget + 'static](
+            &self,
+            r: u64,
+            f: impl FnMut(
+                tooltip::BrowserFunnelTooltipComponentContext,
+                Bond<Option<BrowserFunnelMotionFrame>>,
+            ) -> Result<W>
+            + 'static,
+        ) -> Result<()>;
     }
 }
 
@@ -419,29 +400,15 @@ impl<D: 'static> BrowserFunnelDataSvgProgram<D> {
     }
 }
 impl<D: 'static> BrowserFunnelDataHandle<D> {
-    pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()> {
-        self.inner.enable_motion(o)
-    }
-    pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()> {
-        self.inner.set_motion_options(o)
-    }
-    pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()> {
-        self.inner.set_motion_clock(c)
-    }
-    pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock> {
-        self.inner.motion_clock()
-    }
-    pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()> {
-        self.inner.set_motion_preference(p)
-    }
-    pub fn step_motion(&self, s: f64) -> Result<()> {
-        self.inner.step_motion(s)
-    }
-    pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>> {
-        self.inner.motion_frame()
-    }
-    pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot> {
-        self.inner.motion_snapshot()
+    forward_to_inner! {
+        pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()>;
+        pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()>;
+        pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()>;
+        pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock>;
+        pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()>;
+        pub fn step_motion(&self, s: f64) -> Result<()>;
+        pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>>;
+        pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot>;
     }
     pub fn set_mouse_handlers_with_motion(
         &self,
@@ -510,45 +477,24 @@ impl<D: 'static> BrowserFunnelDataHandle<D> {
     }
 }
 impl<D: 'static> BrowserFunnelData<D> {
-    pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()> {
-        self.handle().enable_motion(o)
-    }
-    pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()> {
-        self.handle().set_motion_options(o)
-    }
-    pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()> {
-        self.handle().set_motion_clock(c)
-    }
-    pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock> {
-        self.handle().motion_clock()
-    }
-    pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()> {
-        self.handle().set_motion_preference(p)
-    }
-    pub fn step_motion(&self, s: f64) -> Result<()> {
-        self.handle().step_motion(s)
-    }
-    pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>> {
-        self.handle().motion_frame()
-    }
-    pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot> {
-        self.handle().motion_snapshot()
-    }
-    pub fn set_mouse_handlers_with_motion(
-        &self,
-        h: BrowserFunnelDataMotionMouseHandlers<D>,
-    ) -> Result<()> {
-        self.handle().set_mouse_handlers_with_motion(h)
-    }
-    pub fn set_tooltip_component_with_motion<W: glory::Widget + 'static>(
-        &self,
-        r: u64,
-        f: impl FnMut(
-            BrowserFunnelDataTooltipComponentContext<D>,
-            Bond<Option<BrowserFunnelMotionFrame>>,
-        ) -> Result<W>
-        + 'static,
-    ) -> Result<()> {
-        self.handle().set_tooltip_component_with_motion(r, f)
+    forward_to_handle! {
+        pub fn enable_motion(&self, o: FunnelMotionOptions) -> Result<()>;
+        pub fn set_motion_options(&self, o: Option<FunnelMotionOptions>) -> Result<()>;
+        pub fn set_motion_clock(&self, c: BrowserFunnelMotionClock) -> Result<()>;
+        pub fn motion_clock(&self) -> Result<BrowserFunnelMotionClock>;
+        pub fn set_motion_preference(&self, p: MotionPreference) -> Result<()>;
+        pub fn step_motion(&self, s: f64) -> Result<()>;
+        pub fn motion_frame(&self) -> Result<Option<BrowserFunnelMotionFrame>>;
+        pub fn motion_snapshot(&self) -> Result<BrowserFunnelMotionSnapshot>;
+        pub fn set_mouse_handlers_with_motion(&self, h: BrowserFunnelDataMotionMouseHandlers<D>) -> Result<()>;
+        pub fn set_tooltip_component_with_motion[W: glory::Widget + 'static](
+            &self,
+            r: u64,
+            f: impl FnMut(
+                BrowserFunnelDataTooltipComponentContext<D>,
+                Bond<Option<BrowserFunnelMotionFrame>>,
+            ) -> Result<W>
+            + 'static,
+        ) -> Result<()>;
     }
 }

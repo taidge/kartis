@@ -133,8 +133,8 @@ impl BrowserTreeHandle {
 }
 
 impl BrowserTree {
-    pub fn node_tooltip(&self) -> Result<Option<TreeTooltipFrame>> {
-        self.handle().node_tooltip()
+    forward_to_handle! {
+        pub fn node_tooltip(&self) -> Result<Option<TreeTooltipFrame>>;
     }
 }
 
@@ -496,24 +496,16 @@ impl BrowserTreeHandle {
     }
 }
 impl BrowserTree {
-    pub fn set_link_tooltip_options(&self, options: BrowserTreeLinkTooltipOptions) -> Result<()> {
-        self.handle().set_link_tooltip_options(options)
-    }
-    pub fn set_link_tooltip_component<W: glory::Widget + 'static>(
-        &self,
-        revision: u64,
-        factory: impl FnMut(BrowserTreeLinkTooltipComponentContext) -> Result<W> + 'static,
-    ) -> Result<()> {
-        self.handle().set_link_tooltip_component(revision, factory)
-    }
-    pub fn clear_link_tooltip_component(&self) -> Result<()> {
-        self.handle().clear_link_tooltip_component()
-    }
-    pub fn reset_link_tooltip(&self) -> Result<()> {
-        self.handle().reset_link_tooltip()
-    }
-    pub fn link_tooltip(&self) -> Result<Option<TreeLinkTooltipFrame>> {
-        self.handle().link_tooltip()
+    forward_to_handle! {
+        pub fn set_link_tooltip_options(&self, options: BrowserTreeLinkTooltipOptions) -> Result<()>;
+        pub fn set_link_tooltip_component[W: glory::Widget + 'static](
+            &self,
+            revision: u64,
+            factory: impl FnMut(BrowserTreeLinkTooltipComponentContext) -> Result<W> + 'static,
+        ) -> Result<()>;
+        pub fn clear_link_tooltip_component(&self) -> Result<()>;
+        pub fn reset_link_tooltip(&self) -> Result<()>;
+        pub fn link_tooltip(&self) -> Result<Option<TreeLinkTooltipFrame>>;
     }
 }
 impl TooltipController {

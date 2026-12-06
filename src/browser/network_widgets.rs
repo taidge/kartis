@@ -345,8 +345,9 @@ impl BrowserNetwork {
             Some(NodeWidgetMount::components(widgets, placement, factory)),
         )
     }
-    pub fn set_widget_revision(&self, revision: u64) -> Result<()> {
-        self.handle().set_widget_revision(revision)
+    forward_to_handle! {
+        pub fn set_widget_revision(&self, revision: u64) -> Result<()>;
+        pub fn set_node_widget_revision(&self, revision: u64) -> Result<()>;
     }
     /// Mount actual Glory node Widgets. Placement is retained and borrowed on
     /// each complete force candidate, after glyph/link layout. Strict factory,
@@ -410,9 +411,6 @@ impl BrowserNetwork {
             Some(Box::new(link_factory)),
             Some(NodeWidgetMount::new(widgets, placement, factory)),
         )
-    }
-    pub fn set_node_widget_revision(&self, revision: u64) -> Result<()> {
-        self.handle().set_node_widget_revision(revision)
     }
 }
 impl BrowserNetworkHandle {

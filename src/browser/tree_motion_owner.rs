@@ -358,20 +358,12 @@ impl BrowserTree {
             }),
         )
     }
-    pub fn set_motion_options(&self, options: Option<TreeMotionOptions>) -> Result<()> {
-        self.handle().set_motion_options(options)
-    }
-    pub fn set_motion_clock(&self, clock: BrowserTreeMotionClock) -> Result<()> {
-        self.handle().set_motion_clock(clock)
-    }
-    pub fn motion_clock(&self) -> Result<BrowserTreeMotionClock> {
-        self.handle().motion_clock()
-    }
-    pub fn advance_motion(&self, seconds: f64) -> Result<()> {
-        self.handle().advance_motion(seconds)
-    }
-    pub fn motion_frame(&self) -> Result<Option<BrowserTreeMotionFrame>> {
-        self.handle().motion_frame()
+    forward_to_handle! {
+        pub fn set_motion_options(&self, options: Option<TreeMotionOptions>) -> Result<()>;
+        pub fn set_motion_clock(&self, clock: BrowserTreeMotionClock) -> Result<()>;
+        pub fn motion_clock(&self) -> Result<BrowserTreeMotionClock>;
+        pub fn advance_motion(&self, seconds: f64) -> Result<()>;
+        pub fn motion_frame(&self) -> Result<Option<BrowserTreeMotionFrame>>;
     }
 }
 impl BrowserTreeHandle {
