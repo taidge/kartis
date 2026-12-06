@@ -1,5 +1,4 @@
 //! Private marching-squares implementation, exposed through the checked parent API.
-use std::collections::HashMap;
 mod density;
 pub use density::*;
 
@@ -223,10 +222,96 @@ struct Fragment {
     first: usize,
     last: usize,
 }
-#[derive(Default)]
+struct VertexMap {
+    slots: Vec<Option<(Vertex, usize)>>,
+    len: usize,
+}
+impl VertexMap {
+    fn with_capacity(capacity: usize) -> Self {
+        let size = capacity
+            .saturating_mul(2)
+            .max(32)
+            .checked_next_power_of_two()
+            .unwrap_or(4096);
+        Self {
+            slots: vec![None; size],
+            len: 0,
+        }
+    }
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+    fn slot_hash(point: Vertex) -> usize {
+        let mut h = (point[0] as u64)
+            .wrapping_mul(0x9e3779b97f4a7c15)
+            .wrapping_add((point[1] as u64).wrapping_mul(0xbf58476d1ce4e5b9));
+        h ^= h >> 32;
+        h as usize
+    }
+    fn grow(&mut self) {
+        let next_size = self
+            .slots
+            .len()
+            .checked_mul(2)
+            .expect("contour vertex table capacity overflow");
+        let old = std::mem::replace(&mut self.slots, vec![None; next_size]);
+        self.len = 0;
+        for (key, value) in old.into_iter().flatten() {
+            let prev = self.insert(key, value);
+            debug_assert!(prev.is_none());
+        }
+    }
+    fn insert(&mut self, key: Vertex, value: usize) -> Option<usize> {
+        if (self.len + 1) * 10 >= self.slots.len() * 7 {
+            self.grow();
+        }
+        let mask = self.slots.len() - 1;
+        let mut idx = Self::slot_hash(key) & mask;
+        loop {
+            match &mut self.slots[idx] {
+                Some((existing, stored)) if *existing == key => {
+                    return Some(std::mem::replace(stored, value));
+                }
+                Some(_) => idx = (idx + 1) & mask,
+                slot @ None => {
+                    *slot = Some((key, value));
+                    self.len += 1;
+                    return None;
+                }
+            }
+        }
+    }
+    fn remove(&mut self, key: &Vertex) -> Option<usize> {
+        let mask = self.slots.len() - 1;
+        let mut idx = Self::slot_hash(*key) & mask;
+        loop {
+            match self.slots[idx] {
+                None => return None,
+                Some((existing, value)) if existing == *key => {
+                    self.slots[idx] = None;
+                    self.len -= 1;
+                    let mut hole = idx;
+                    let mut cur = (hole + 1) & mask;
+                    while let Some((k2, v2)) = self.slots[cur] {
+                        let ideal = Self::slot_hash(k2) & mask;
+                        if ((hole.wrapping_sub(ideal)) & mask) < ((cur.wrapping_sub(ideal)) & mask)
+                        {
+                            self.slots[hole] = Some((k2, v2));
+                            self.slots[cur] = None;
+                            hole = cur;
+                        }
+                        cur = (cur + 1) & mask;
+                    }
+                    return Some(value);
+                }
+                Some(_) => idx = (idx + 1) & mask,
+            }
+        }
+    }
+}
 struct Stitcher {
-    starts: HashMap<Vertex, usize>,
-    ends: HashMap<Vertex, usize>,
+    starts: VertexMap,
+    ends: VertexMap,
     fragments: Vec<Option<Fragment>>,
     vacant: Vec<usize>,
     links: Vec<Link>,
@@ -236,8 +321,8 @@ impl Stitcher {
     fn with_grid(width: usize, height: usize) -> Self {
         let cap = width.saturating_add(height).clamp(16, 4096);
         Self {
-            starts: HashMap::with_capacity(cap),
-            ends: HashMap::with_capacity(cap),
+            starts: VertexMap::with_capacity(cap),
+            ends: VertexMap::with_capacity(cap),
             fragments: Vec::with_capacity(cap),
             vacant: Vec::new(),
             links: Vec::with_capacity(cap.saturating_mul(2)),
