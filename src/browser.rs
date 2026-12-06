@@ -455,6 +455,9 @@ struct State {
     datum_outline: Option<datum_outline::DatumOutline>,
     tree_labels_passive: bool,
     tooltip: HtmlElement,
+    tooltip_visible: bool,
+    tooltip_font: Option<crate::ResolvedFont>,
+    tooltip_max_bounds: Option<[u64; 2]>,
     brush: HtmlElement,
     editable_host: Option<editable_brush::Host>,
     editable_transport: Option<(u64, i32)>,
@@ -1116,6 +1119,9 @@ impl BrowserChart {
             datum_outline: None,
             tree_labels_passive,
             tooltip,
+            tooltip_visible: false,
+            tooltip_font: None,
+            tooltip_max_bounds: None,
             brush,
             editable_host,
             editable_transport: None,
@@ -4003,28 +4009,40 @@ impl State {
         }
         Ok(())
     }
+    fn hide_tooltip(&mut self) -> Result<()> {
+        if self.tooltip_visible {
+            css(&self.tooltip, "display", "none")?;
+            self.tooltip_visible = false;
+        }
+        Ok(())
+    }
     fn paint_tooltip(
         &mut self,
         tooltip_ids: &[String],
         interaction: Option<&ActiveInteraction>,
     ) -> Result<()> {
         let scene = self.model.scene();
-        let r = self.surface.get_bounding_client_rect();
         let font = scene.typography.tooltip_font(
             &self.options.tooltip_options.text.font,
             self.options.tooltip_options.text.weight,
         );
-        css(&self.tooltip, "font-family", &font.css_family())?;
-        css(&self.tooltip, "font-weight", &font.weight.to_string())?;
-        if self.options.tooltip
-            && self.tree_tooltip.as_ref().is_none_or(|tip| !tip.managed())
-            && !tooltip_ids.is_empty()
+        if self.tooltip_font.as_ref() != Some(&font) {
+            css(&self.tooltip, "font-family", &font.css_family())?;
+            css(&self.tooltip, "font-weight", &font.weight.to_string())?;
+            self.tooltip_font = Some(font);
+        }
+        if !self.options.tooltip
+            || self.tree_tooltip.as_ref().is_some_and(|tip| tip.managed())
+            || tooltip_ids.is_empty()
         {
+            return self.hide_tooltip();
+        }
+        let text = {
             let marks: Vec<_> = tooltip_ids
                 .iter()
                 .filter_map(|id| self.model.datum(id))
                 .collect();
-            let text = match if let Some(active) = interaction {
+            match if let Some(active) = interaction {
                 interaction_tooltip_text(&self.options.tooltip_options, active)
             } else {
                 tooltip_text(&self.options.tooltip_options, &marks)
@@ -4034,106 +4052,103 @@ impl State {
                     self.presentation_error = Some(error);
                     String::new()
                 }
-            };
-            if self.tooltip.text_content().as_deref() != Some(text.as_str()) {
-                self.tooltip.set_text_content(Some(&text));
             }
-            if text.is_empty() {
-                css(&self.tooltip, "display", "none")?;
-                return Ok(());
-            }
-            let pointer = self
-                .pointer
-                .or_else(|| {
-                    interaction.as_ref().and_then(|active| {
-                        self.model
-                            .paint_transform()
-                            .project((active.anchor[0], active.anchor[1]))
-                            .ok()
-                    })
+        };
+        if self.tooltip.text_content().as_deref() != Some(text.as_str()) {
+            self.tooltip.set_text_content(Some(&text));
+        }
+        if text.is_empty() {
+            return self.hide_tooltip();
+        }
+        let pointer = self
+            .pointer
+            .or_else(|| {
+                interaction.as_ref().and_then(|active| {
+                    self.model
+                        .paint_transform()
+                        .project((active.anchor[0], active.anchor[1]))
+                        .ok()
                 })
-                .unwrap_or((scene.width / 2., scene.height / 2.));
-            let surface = LayoutRect {
-                x: 0.,
-                y: 0.,
-                width: r.width(),
-                height: r.height(),
-            };
-            let mut layout =
-                self.options
-                    .tooltip_layout
-                    .clone()
-                    .unwrap_or_else(|| TooltipLayoutOptions {
-                        viewport: surface,
-                        preferred: vec![
-                            TooltipAnchor::BottomRight,
-                            TooltipAnchor::TopRight,
-                            TooltipAnchor::BottomLeft,
-                            TooltipAnchor::TopLeft,
-                            TooltipAnchor::Right,
-                            TooltipAnchor::Left,
-                            TooltipAnchor::Bottom,
-                            TooltipAnchor::Top,
-                        ],
-                        ..Default::default()
-                    });
-            let left = layout.viewport.x.max(0.);
-            let top = layout.viewport.y.max(0.);
-            let right = (layout.viewport.x + layout.viewport.width).min(surface.width);
-            let bottom = (layout.viewport.y + layout.viewport.height).min(surface.height);
-            if right - left <= layout.viewport_padding * 2.
-                || bottom - top <= layout.viewport_padding * 2.
-            {
-                css(&self.tooltip, "display", "none")?;
-            } else {
-                css(&self.tooltip, "display", "block")?;
-                layout.viewport = LayoutRect {
-                    x: left,
-                    y: top,
-                    width: right - left,
-                    height: bottom - top,
-                };
-                css(
-                    &self.tooltip,
-                    "max-width",
-                    &format!(
-                        "{}px",
-                        (layout.viewport.width - layout.viewport_padding * 2.).min(340.)
-                    ),
-                )?;
-                css(
-                    &self.tooltip,
-                    "max-height",
-                    &format!(
-                        "{}px",
-                        layout.viewport.height - layout.viewport_padding * 2.
-                    ),
-                )?;
-                let measured = self.tooltip.get_bounding_client_rect();
-                let placement = place_tooltip(
-                    (
-                        pointer.0 / scene.width * r.width(),
-                        pointer.1 / scene.height * r.height(),
-                    ),
-                    TextSize {
-                        width: measured.width(),
-                        height: measured.height(),
-                    },
-                    &layout,
-                )?;
-                css(
-                    &self.tooltip,
-                    "left",
-                    &format!("{}px", placement.rect.x + self.surface.offset_left() as f64),
-                )?;
-                css(
-                    &self.tooltip,
-                    "top",
-                    &format!("{}px", placement.rect.y + self.surface.offset_top() as f64),
-                )?;
-            }
+            })
+            .unwrap_or((scene.width / 2., scene.height / 2.));
+        let scene_width = scene.width;
+        let scene_height = scene.height;
+        let r = self.surface.get_bounding_client_rect();
+        let offset_left = self.surface.offset_left() as f64;
+        let offset_top = self.surface.offset_top() as f64;
+        let surface = LayoutRect {
+            x: 0.,
+            y: 0.,
+            width: r.width(),
+            height: r.height(),
+        };
+        let mut layout =
+            self.options
+                .tooltip_layout
+                .clone()
+                .unwrap_or_else(|| TooltipLayoutOptions {
+                    viewport: surface,
+                    preferred: vec![
+                        TooltipAnchor::BottomRight,
+                        TooltipAnchor::TopRight,
+                        TooltipAnchor::BottomLeft,
+                        TooltipAnchor::TopLeft,
+                        TooltipAnchor::Right,
+                        TooltipAnchor::Left,
+                        TooltipAnchor::Bottom,
+                        TooltipAnchor::Top,
+                    ],
+                    ..Default::default()
+                });
+        let left = layout.viewport.x.max(0.);
+        let top = layout.viewport.y.max(0.);
+        let right = (layout.viewport.x + layout.viewport.width).min(surface.width);
+        let bottom = (layout.viewport.y + layout.viewport.height).min(surface.height);
+        if right - left <= layout.viewport_padding * 2.
+            || bottom - top <= layout.viewport_padding * 2.
+        {
+            self.hide_tooltip()?;
         } else {
-            css(&self.tooltip, "display", "none")?;
+            if !self.tooltip_visible {
+                css(&self.tooltip, "display", "block")?;
+                self.tooltip_visible = true;
+            }
+            layout.viewport = LayoutRect {
+                x: left,
+                y: top,
+                width: right - left,
+                height: bottom - top,
+            };
+            let max_w = (layout.viewport.width - layout.viewport_padding * 2.).min(340.);
+            let max_h = layout.viewport.height - layout.viewport_padding * 2.;
+            let bounds_key = [max_w.to_bits(), max_h.to_bits()];
+            if self.tooltip_max_bounds != Some(bounds_key) {
+                css(&self.tooltip, "max-width", &format!("{max_w}px"))?;
+                css(&self.tooltip, "max-height", &format!("{max_h}px"))?;
+                self.tooltip_max_bounds = Some(bounds_key);
+            }
+            let measured = self.tooltip.get_bounding_client_rect();
+            let placement = place_tooltip(
+                (
+                    pointer.0 / scene_width * r.width(),
+                    pointer.1 / scene_height * r.height(),
+                ),
+                TextSize {
+                    width: measured.width(),
+                    height: measured.height(),
+                },
+                &layout,
+            )?;
+            css(
+                &self.tooltip,
+                "left",
+                &format!("{}px", placement.rect.x + offset_left),
+            )?;
+            css(
+                &self.tooltip,
+                "top",
+                &format!("{}px", placement.rect.y + offset_top),
+            )?;
         }
         Ok(())
     }
