@@ -9,7 +9,10 @@ use std::rc::{Rc, Weak};
 use glory::style::{Length, Position, Style};
 use glory::{Cage, Scope, Widget};
 
-use crate::render::raster::{FontRegistry, RasterOptions, RenderedImage, render_raster};
+use crate::render::raster::{
+    CachedRasterBase, FontRegistry, RasterOptions, RenderedImage, render_raster_capturing_base,
+    render_raster_over_base,
+};
 use crate::surface::{SurfaceEvent, SurfaceInput, SurfaceModel, SurfaceOptions};
 use crate::*;
 mod editable_brush;
@@ -121,6 +124,8 @@ struct Data {
     options: RasterSurfaceOptions,
     fonts: FontRegistry,
     image: Rc<RenderedImage>,
+    base_visual: Scene,
+    base_pixmap: Rc<CachedRasterBase>,
     visual: Scene,
     revision: u64,
 }
@@ -242,8 +247,23 @@ impl RasterSurface {
         )?;
         plot_pointer::admit(&scope, &model, &options)?;
         model.configure_editable_brush(options.editable_brush, BrushReconfigure::Preserve)?;
-        let visual = visual(&model, options.highlight)?;
-        let image = Rc::new(render_raster(&visual, &fonts, &options.raster)?);
+        let (base_visual, visual, has_overlay) = split_visual(&model, options.highlight)?;
+        let mut initial_raster = options.raster.clone();
+        initial_raster.view = model.paint_transform();
+        let (base_img, raw_base) =
+            render_raster_capturing_base(&base_visual, &fonts, &initial_raster)?;
+        let base_pixmap = Rc::new(raw_base);
+        let image = Rc::new(if has_overlay {
+            render_raster_over_base(
+                &visual,
+                base_visual.marks.len(),
+                &base_pixmap,
+                &fonts,
+                &initial_raster,
+            )?
+        } else {
+            base_img
+        });
         let mut callback = publisher
             .borrow_mut()
             .take()
@@ -275,6 +295,8 @@ impl RasterSurface {
                 options,
                 fonts,
                 image,
+                base_visual,
+                base_pixmap,
                 visual,
                 revision: 0,
             })),
@@ -351,8 +373,8 @@ fn validate_source(source: &str) -> Result<()> {
         "raster surface image source budget exceeded",
     )
 }
-fn visual(model: &SurfaceModel, highlight: bool) -> Result<Scene> {
-    let mut scene = model.visible_scene().into_owned();
+fn split_visual(model: &SurfaceModel, highlight: bool) -> Result<(Scene, Scene, bool)> {
+    let mut base = model.visible_scene().into_owned();
     if highlight {
         let active = model
             .hovered()
@@ -360,15 +382,23 @@ fn visual(model: &SurfaceModel, highlight: bool) -> Result<Scene> {
             .map(String::as_str)
             .or(model.selected());
         if let Some(id) = active {
-            for mark in &mut scene.marks {
+            for mark in &mut base.marks {
                 if !mark.label.is_empty() && mark.id != id {
                     mark.opacity *= 0.35;
                 }
             }
         }
     }
-    editable_brush::append_visual(&mut scene, model)?;
-    Ok(scene)
+    let has_brush = model
+        .editable_brush()
+        .is_some_and(|brush| brush.selection().is_some());
+    if !has_brush {
+        let visual = base.clone();
+        return Ok((base, visual, false));
+    }
+    let mut visual = base.clone();
+    editable_brush::append_visual(&mut visual, model)?;
+    Ok((base, visual, true))
 }
 impl Engine {
     fn check(&self) -> Result<()> {
@@ -460,7 +490,17 @@ impl Engine {
         mutate: impl FnOnce(&mut SurfaceModel, &mut RasterSurfaceOptions) -> Result<Vec<SurfaceEvent>>,
     ) -> Result<Vec<SurfaceEvent>> {
         self.check()?;
-        let (mut model, mut options, fonts, old_image, old_visual, revision, old_raster) = {
+        let (
+            mut model,
+            mut options,
+            fonts,
+            old_image,
+            old_base_visual,
+            old_base_pixmap,
+            old_visual,
+            revision,
+            old_raster,
+        ) = {
             let data = self.data.borrow();
             let data = data
                 .as_ref()
@@ -470,6 +510,8 @@ impl Engine {
                 data.options.clone(),
                 data.fonts.clone(),
                 data.image.clone(),
+                data.base_visual.clone(),
+                data.base_pixmap.clone(),
                 data.visual.clone(),
                 data.revision,
                 {
@@ -486,12 +528,39 @@ impl Engine {
         for item in &model.scene().legend {
             legend_label(item, &options.legend)?;
         }
-        let visual = visual(&model, options.highlight)?;
+        let (base_visual, visual, has_overlay) = split_visual(&model, options.highlight)?;
         let mut raster = options.raster.clone();
         raster.view = model.paint_transform();
         let needs_render = visual != old_visual || raster != old_raster;
-        let (image, source) = if needs_render {
-            let image = Rc::new(render_raster(&visual, &fonts, &raster)?);
+        let (image, base_visual, base_pixmap, source) = if needs_render {
+            let (rendered, next_base_visual, next_base_pixmap) =
+                if base_visual == old_base_visual && raster == old_raster {
+                    let img = render_raster_over_base(
+                        &visual,
+                        base_visual.marks.len(),
+                        &old_base_pixmap,
+                        &fonts,
+                        &raster,
+                    )?;
+                    (img, old_base_visual, old_base_pixmap)
+                } else {
+                    let (base_img, raw_base) =
+                        render_raster_capturing_base(&base_visual, &fonts, &raster)?;
+                    let base_pixmap = Rc::new(raw_base);
+                    let img = if has_overlay {
+                        render_raster_over_base(
+                            &visual,
+                            base_visual.marks.len(),
+                            &base_pixmap,
+                            &fonts,
+                            &raster,
+                        )?
+                    } else {
+                        base_img
+                    };
+                    (img, base_visual, base_pixmap)
+                };
+            let image = Rc::new(rendered);
             let mut callback = self
                 .publisher
                 .borrow_mut()
@@ -503,9 +572,9 @@ impl Engine {
             }
             let source = result?;
             validate_source(&source)?;
-            (image, Some(source))
+            (image, next_base_visual, next_base_pixmap, Some(source))
         } else {
-            (old_image, None)
+            (old_image, old_base_visual, old_base_pixmap, None)
         };
         self.check()?;
         scene::ensure(
@@ -582,6 +651,8 @@ impl Engine {
                     options,
                     fonts,
                     image,
+                    base_visual,
+                    base_pixmap,
                     visual,
                     revision,
                 });

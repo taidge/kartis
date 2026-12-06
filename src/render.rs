@@ -550,7 +550,8 @@ pub fn draw_with_blends(
     draw_filtered(scene, target, blends, |_| true)
 }
 
-fn draw_filtered(
+#[cfg_attr(not(feature = "raster"), allow(dead_code))]
+pub(super) fn draw_filtered(
     scene: &Scene,
     target: &mut impl Canvas,
     blends: &crate::blend::MarkBlends,
