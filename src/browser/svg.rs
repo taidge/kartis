@@ -586,16 +586,24 @@ impl RetainedSvg {
         scene: &Scene,
         view: ZoomTransform,
     ) -> Result<()> {
-        self.paint_with_blends(surface, scene, view, &MarkBlends::default())
+        self.paint_validated(surface, render::ValidatedScene::new(scene)?, view)
     }
-    pub fn paint_with_blends(
+    pub(super) fn paint_validated(
         &mut self,
         surface: &HtmlElement,
-        scene: &Scene,
+        validated: render::ValidatedScene<'_>,
+        view: ZoomTransform,
+    ) -> Result<()> {
+        self.paint_validated_with_blends(surface, validated, view, &MarkBlends::default())
+    }
+    pub(super) fn paint_validated_with_blends(
+        &mut self,
+        surface: &HtmlElement,
+        validated: render::ValidatedScene<'_>,
         view: ZoomTransform,
         blends: &MarkBlends,
     ) -> Result<()> {
-        let result = self.patch_scene(surface, scene, view, blends);
+        let result = self.patch_scene(surface, validated, view, blends);
         if result.is_err() {
             // A wrapper may have been detached before a later DOM write failed.
             // The retry must reconcile the actual children of the accepted frame.
@@ -607,11 +615,11 @@ impl RetainedSvg {
     fn patch_scene(
         &mut self,
         surface: &HtmlElement,
-        scene: &Scene,
+        validated: render::ValidatedScene<'_>,
         view: ZoomTransform,
         blends: &MarkBlends,
     ) -> Result<()> {
-        scene.validate()?;
+        let scene = validated.scene();
         blends.validate(scene)?;
         let paint_marks = scene
             .marks

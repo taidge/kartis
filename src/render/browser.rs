@@ -423,14 +423,20 @@ pub fn draw_canvas_with_transform_and_blends(
     view: crate::annotations::ZoomTransform,
     blends: &MarkBlends,
 ) -> Result<()> {
-    prepare_canvas(scene, canvas, pixel_ratio, view, blends)?.paint(scene, blends)
+    let validated = ValidatedScene::new(scene)?;
+    prepare_canvas_validated(validated, canvas, pixel_ratio, view, blends)?
+        .paint_validated(validated, blends)
 }
 
 pub(crate) struct PreparedCanvas(BrowserCanvas);
 
 impl PreparedCanvas {
-    pub(crate) fn paint(mut self, scene: &Scene, blends: &MarkBlends) -> Result<()> {
-        draw_with_blends(scene, &mut self.0, blends)
+    pub(crate) fn paint_validated(
+        mut self,
+        validated: ValidatedScene<'_>,
+        blends: &MarkBlends,
+    ) -> Result<()> {
+        super::draw_filtered_validated(validated, &mut self.0, blends, |_| true)
     }
 }
 
@@ -443,14 +449,14 @@ fn context_2d(canvas: &HtmlCanvasElement) -> Result<CanvasRenderingContext2d> {
         .map_err(|value| host_error(value.into()))
 }
 
-pub(crate) fn prepare_canvas(
-    scene: &Scene,
+pub(crate) fn prepare_canvas_validated(
+    validated: ValidatedScene<'_>,
     canvas: &HtmlCanvasElement,
     pixel_ratio: f64,
     view: crate::annotations::ZoomTransform,
     blends: &MarkBlends,
 ) -> Result<PreparedCanvas> {
-    scene.validate()?;
+    let scene = validated.scene();
     blends.validate(scene)?;
     let isolated = crate::blend::has_isolated_marks(scene, blends);
     for mark in &scene.marks {
