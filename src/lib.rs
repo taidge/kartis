@@ -14,10 +14,12 @@ pub mod contour;
 pub use contour::*;
 pub mod boxplot_interaction;
 pub mod clipping;
+#[cfg(feature = "delaunay")]
 pub mod delaunay;
 pub mod interaction;
 pub use boxplot_interaction::*;
 pub mod mesh;
+#[cfg(feature = "delaunay")]
 pub use delaunay::*;
 pub mod network;
 pub use network::*;

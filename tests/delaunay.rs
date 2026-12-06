@@ -1,3 +1,5 @@
+#![cfg(feature = "delaunay")]
+
 use std::collections::BTreeSet;
 
 use kartis::*;
