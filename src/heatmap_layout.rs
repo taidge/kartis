@@ -8,9 +8,10 @@ use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCa
 use crate::axes::{CategoryAxisOptions, ValueFormat};
 use crate::scene::ensure;
 use crate::{
-    ChartConfig, ChartError, ClipRect, Color, ColorInterpolation, ColorScale, ColorScaleOptions,
-    ColorScaleProfile, Geometry, HeatCell, Label, LegendItem, Mark, Result, Scene, TextAnchor,
-    TooltipDatum,
+    CategoryViewport, CategoryWindow, ChartConfig, ChartError, ClipRect, Color, ColorInterpolation,
+    ColorScale, ColorScaleOptions, ColorScaleProfile, DomainViewport, Geometry, HeatCell, Label,
+    LegendItem, Mark, ResolvedDomains, Result, ScaleKind, Scene, TextAnchor, TooltipDatum,
+    ViewportAxes, ViewportAxis, ViewportDirections, ViewportLimits,
 };
 
 mod custom;
@@ -295,6 +296,47 @@ pub struct HeatmapLayout {
     input_cells: Vec<HeatCell>,
 }
 impl HeatmapLayout {
+    pub fn category_viewport(&self, limits: ViewportLimits) -> Result<CategoryViewport> {
+        CategoryViewport::new(self.columns.clone(), self.plot, limits)
+    }
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        ensure(
+            !self.columns.is_empty() && !self.rows.is_empty(),
+            "HeatMap viewport requires visible rows and columns",
+        )?;
+        crate::scales::BandScale::new(self.columns.clone(), [0., 1.], 0.)?;
+        crate::scales::BandScale::new(self.rows.clone(), [0., 1.], 0.)?;
+        let cols = self.columns.len() as f64;
+        let rows = self.rows.len() as f64;
+        DomainViewport::new(
+            ViewportAxes {
+                x: ViewportAxis::new([0., cols], ScaleKind::Linear),
+                left: Some(ViewportAxis::new([0., rows], ScaleKind::Linear)),
+                right: None,
+            },
+            self.plot,
+            limits,
+        )?
+        .with_directions(ViewportDirections {
+            x: false,
+            left: true,
+            right: false,
+        })?
+        .with_x_max_zoom(cols)?
+        .with_y_max_zoom(rows)
+    }
+    pub fn resolve_viewport_windows(
+        &self,
+        domains: ResolvedDomains,
+    ) -> Result<(CategoryWindow, CategoryWindow)> {
+        let y = domains
+            .left
+            .ok_or_else(|| ChartError("HeatMap viewport requires a row axis domain".into()))?;
+        Ok((
+            CategoryViewport::resolve(&self.columns, domains.x)?,
+            CategoryViewport::resolve(&self.rows, y)?,
+        ))
+    }
     pub fn cell(&self, key: &HeatmapCellKey) -> Option<&ComputedHeatmapCell> {
         self.by_key
             .get(key)

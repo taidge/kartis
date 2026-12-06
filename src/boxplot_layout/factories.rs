@@ -108,7 +108,7 @@ pub fn boxplot_layout_with_scale_options_and_factories(
     c: &ChartConfig,
     data: &[BoxObservation],
     o: &BoxPlotLayoutOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
     factories: BoxPlotFactories<'_>,
 ) -> Result<ScaledBoxPlotLayout> {
     let Some(color) = factories.color else {
@@ -117,31 +117,36 @@ pub fn boxplot_layout_with_scale_options_and_factories(
                 c,
                 data,
                 o,
-                value_scale,
+                value_scale_options,
                 label,
             ),
-            None => boxplot_layout_with_scale_options(c, data, o, value_scale),
+            None => boxplot_layout_with_scale_options(c, data, o, value_scale_options),
         };
     };
     validate_factories(o, factories.legend_label.is_some())?;
-    let preflight = boxplot_layout_with_scale_options(c, data, &preflight_options(o), value_scale)?;
+    let preflight =
+        boxplot_layout_with_scale_options(c, data, &preflight_options(o), value_scale_options)?;
     let colors = resolve_colors(c, data, o, &preflight.layout, color)?;
     let (layout, value_scale) = build_boxplot_layout(
         c,
         data,
         o,
-        value_scale.kind,
+        value_scale_options.kind,
         true,
         factories.legend_label,
         Some(&colors),
         |domain, range| {
-            let resolved = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let resolved = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((resolved.chart_scale().clone(), resolved))
         },
     )?;
     Ok(ScaledBoxPlotLayout {
         layout,
         value_scale,
+        plot: ClipRect::plot(c),
+        horizontal: o.orientation == StatisticsOrientation::Horizontal,
+        category_reverse: o.category_reverse,
+        value_options: *value_scale_options,
     })
 }
 
