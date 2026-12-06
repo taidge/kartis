@@ -37,26 +37,7 @@ pub enum ParallelMissing {
     SkipRecord,
     Error,
 }
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ParallelTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-}
-impl ParallelTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|v| v.is_finite() && (1. ..=256.).contains(&v)),
-            "invalid parallel text size",
-        )
-    }
-    fn color(&self, c: &ChartConfig) -> Color {
-        self.color.unwrap_or(c.theme.text)
-    }
-    fn size(&self, c: &ChartConfig) -> f64 {
-        self.size.unwrap_or(c.theme.font_size)
-    }
-}
+pub type ParallelTextStyle = crate::UnrotatedTextStyle;
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParallelAxisStyle {
     pub line_color: Option<Color>,

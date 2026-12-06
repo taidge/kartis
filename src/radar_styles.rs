@@ -74,35 +74,7 @@ impl RadarLineStyle {
         }
     }
 }
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RadarTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-    /// Degrees about each label's own anchor.
-    pub rotation: f64,
-}
-impl RadarTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|s| s.is_finite() && (1. ..=256.).contains(&s))
-                && self.rotation.is_finite()
-                && (-360. ..=360.).contains(&self.rotation),
-            "invalid radar text style",
-        )
-    }
-    fn label(&self, c: &ChartConfig, p: P, text: String, anchor: TextAnchor) -> Label {
-        Label {
-            x: p.x,
-            y: p.y,
-            text,
-            color: self.color.unwrap_or(c.theme.text),
-            size: self.size.unwrap_or(c.theme.font_size),
-            anchor,
-            rotation: self.rotation,
-        }
-    }
-}
+pub type RadarTextStyle = crate::ChartTextStyle;
 #[derive(Clone, Debug, PartialEq)]
 pub struct RadarGridOptions {
     pub shape: RadarGridShape,

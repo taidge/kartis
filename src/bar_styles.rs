@@ -47,40 +47,7 @@ pub enum BarZeroExtentLabels {
     /// cropping alone cannot qualify a label. Existing skip thresholds still apply.
     ValueAxis,
 }
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct BarTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-    pub rotation: f64,
-}
-impl BarTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|v| v.is_finite() && (1. ..=256.).contains(&v))
-                && self.rotation.is_finite()
-                && (-360. ..=360.).contains(&self.rotation),
-            "invalid bar text style",
-        )
-    }
-    fn label(
-        &self,
-        c: &ChartConfig,
-        position: [f64; 2],
-        text: String,
-        anchor: TextAnchor,
-    ) -> Label {
-        Label {
-            x: position[0],
-            y: position[1],
-            text,
-            color: self.color.unwrap_or(c.theme.text),
-            size: self.size.unwrap_or(c.theme.font_size),
-            rotation: self.rotation,
-            anchor,
-        }
-    }
-}
+pub type BarTextStyle = crate::ChartTextStyle;
 #[derive(Clone, Debug, PartialEq)]
 pub struct BarLabels {
     pub enabled: bool,
