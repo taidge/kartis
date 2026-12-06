@@ -24,8 +24,33 @@ fn axis_rotation_reaches_real_tick_labels_and_rejects_invalid_proposals() {
     options.axes.x.tick_rotation = -45.;
     options.axes.y.tick_rotation = 30.;
     let s = line(&c, &data, &options).unwrap();
-    assert!(s.labels.iter().any(|label| label.rotation == -45.));
+    assert!(
+        s.labels
+            .iter()
+            .any(|label| { label.rotation == -45. && label.anchor == TextAnchor::End })
+    );
     assert!(s.labels.iter().any(|label| label.rotation == 30.));
+    let mut top_rot = LineOptions::default();
+    top_rot.axes.x_side = AxisSide::Top;
+    top_rot.axes.x.tick_rotation = -45.;
+    top_rot.axes.y.legend = Some("Rank".into());
+    let rank_data = [Series::new(
+        "s",
+        vec![Point::new(0., 1.), Point::new(1., 2.)],
+    )];
+    let top_scene = bump(&c, &rank_data, &top_rot).unwrap();
+    assert!(
+        top_scene
+            .labels
+            .iter()
+            .any(|label| { label.rotation == -45. && label.anchor == TextAnchor::Start })
+    );
+    let rank_legend = top_scene
+        .labels
+        .iter()
+        .find(|label| label.text == "Rank")
+        .unwrap();
+    assert!((rank_legend.y - (c.margin.top - c.theme.font_size)).abs() < 1e-9);
     options.axes.x.tick_rotation = f64::NAN;
     assert!(line(&c, &data, &options).is_err());
     let mut bars = BarOptions::default();
