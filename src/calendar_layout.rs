@@ -101,29 +101,7 @@ pub enum CalendarDayLabel {
     DayOfMonth,
     IsoDate,
 }
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct CalendarTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-    pub rotation: f64,
-}
-impl CalendarTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|v| v.is_finite() && (1. ..=256.).contains(&v))
-                && self.rotation.is_finite()
-                && (-360. ..=360.).contains(&self.rotation),
-            "invalid calendar text style",
-        )
-    }
-    fn size(&self, c: &ChartConfig) -> f64 {
-        self.size.unwrap_or(c.theme.font_size)
-    }
-    fn color(&self, c: &ChartConfig) -> Color {
-        self.color.unwrap_or(c.theme.text)
-    }
-}
+pub type CalendarTextStyle = crate::ChartTextStyle;
 #[derive(Clone, PartialEq)]
 pub struct CalendarLayoutOptions {
     pub mode: CalendarLayoutMode,

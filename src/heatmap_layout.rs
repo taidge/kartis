@@ -92,26 +92,7 @@ pub enum HeatmapHoverTarget {
     RowColumn,
     All,
 }
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct HeatmapTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-}
-impl HeatmapTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|s| s.is_finite() && (1. ..=256.).contains(&s)),
-            "invalid HeatMap text size",
-        )
-    }
-    fn size(&self, c: &ChartConfig) -> f64 {
-        self.size.unwrap_or(c.theme.font_size)
-    }
-    fn color(&self, c: &ChartConfig) -> Color {
-        self.color.unwrap_or(c.theme.text)
-    }
-}
+pub type HeatmapTextStyle = crate::UnrotatedTextStyle;
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeatmapAxis {
     pub options: CategoryAxisOptions,

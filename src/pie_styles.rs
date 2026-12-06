@@ -38,32 +38,7 @@ impl PieLabelText {
         }
     }
 }
-#[derive(Clone, Debug, PartialEq)]
-pub struct PieTextStyle {
-    pub color: Option<Color>,
-    pub size: Option<f64>,
-    pub rotation: f64,
-}
-impl Default for PieTextStyle {
-    fn default() -> Self {
-        Self {
-            color: None,
-            size: None,
-            rotation: 0.,
-        }
-    }
-}
-impl PieTextStyle {
-    fn validate(&self) -> Result<()> {
-        ensure(
-            self.size
-                .is_none_or(|v| v.is_finite() && (1. ..=256.).contains(&v))
-                && self.rotation.is_finite()
-                && (-360. ..=360.).contains(&self.rotation),
-            "invalid pie text style",
-        )
-    }
-}
+pub type PieTextStyle = crate::ChartTextStyle;
 /// Radius quantity compared with an arc label's `skip_radius` threshold.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ArcLabelRadiusMeasure {

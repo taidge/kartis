@@ -57,6 +57,8 @@ pub mod stroke_dash;
 pub use stroke_dash::*;
 pub mod presentation;
 pub mod semantic_text;
+pub mod text_style;
+pub use text_style::*;
 pub mod typography;
 pub use paint::*;
 pub use semantic_text::*;
