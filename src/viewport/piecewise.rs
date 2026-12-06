@@ -115,6 +115,7 @@ pub(super) fn resolve_axis(
     axis: ViewportAxis,
     mapping: Option<&PiecewiseMapping>,
     window: Window,
+    range: [f64; 2],
     reverse: bool,
     bounded: bool,
 ) -> Result<[f64; 2]> {
@@ -123,7 +124,7 @@ pub(super) fn resolve_axis(
         let last = stops[stops.len() - 1];
         Ok([stops[0].min(last), stops[0].max(last)])
     } else {
-        axis.resolve(window, reverse, bounded)
+        axis.resolve(window, range, reverse, bounded)
     }
 }
 

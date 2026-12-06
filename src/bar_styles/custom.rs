@@ -339,6 +339,18 @@ impl CustomBarLayout {
 pub struct ScaledCustomBarLayout {
     pub layout: CustomBarLayout,
     pub value_scale: ResolvedContinuousScale,
+    viewport: BarViewportSource,
+}
+impl ScaledCustomBarLayout {
+    pub fn viewport_value_scale_options(&self) -> ContinuousScaleOptions {
+        self.viewport.value_scale_options(&self.value_scale)
+    }
+    pub fn category_viewport(&self, limits: ViewportLimits) -> Result<CategoryViewport> {
+        self.viewport.category_viewport(&self.value_scale, limits)
+    }
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        self.viewport.viewport_controller(&self.value_scale, limits)
+    }
 }
 /// Run a typed factory inside numeric layout, once per emitted source bar.
 /// Actual ink is independently plot-clipped. Errors reject the entire frame.
@@ -379,11 +391,11 @@ pub fn bar_layout_with_scale_options_and_bar_factory(
     data: &[BarSeries],
     o: &BarOptions,
     style: &BarStyleOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
     mut factory: impl FnMut(&BarDatumContext<'_>) -> Result<BarDatumGeometry>,
 ) -> Result<ScaledCustomBarLayout> {
-    validate_value_scale(value_scale.kind)?;
-    value_scale.validate()?;
+    validate_value_scale(value_scale_options.kind)?;
+    value_scale_options.validate()?;
     let mut state = FactoryState::new(&mut factory);
     let (layout, value_scale) = build_bar_layout_impl(
         c,
@@ -393,7 +405,7 @@ pub fn bar_layout_with_scale_options_and_bar_factory(
         style,
         (true, Some(&mut state), BarValidation::Full),
         |domain, range| {
-            let resolved = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let resolved = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((resolved.chart_scale().clone(), resolved))
         },
     )?;
@@ -410,6 +422,7 @@ pub fn bar_layout_with_scale_options_and_bar_factory(
             ClipRect::plot(c),
         )?,
         value_scale,
+        viewport: BarViewportSource::from_inputs(c, categories, o, style, value_scale_options),
     })
 }
 
@@ -568,7 +581,7 @@ pub fn bar_layout_with_scale_options_and_factories(
     data: &[BarSeries],
     o: &BarOptions,
     style: &BarStyleOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
     factories: BarFactories<'_>,
 ) -> Result<ScaledCustomBarLayout> {
     if factories.label.is_none() {
@@ -579,7 +592,7 @@ pub fn bar_layout_with_scale_options_and_factories(
                 data,
                 o,
                 style,
-                value_scale,
+                value_scale_options,
                 factory,
             )
         } else {
@@ -589,13 +602,13 @@ pub fn bar_layout_with_scale_options_and_factories(
                 data,
                 o,
                 style,
-                value_scale,
+                value_scale_options,
                 |ctx| Ok(ctx.inherit(ctx.geometry.clone())),
             )
         };
     }
-    validate_value_scale(value_scale.kind)?;
-    value_scale.validate()?;
+    validate_value_scale(value_scale_options.kind)?;
+    value_scale_options.validate()?;
     let (layout, value_scale) = build_bar_layout_impl(
         c,
         categories,
@@ -604,7 +617,7 @@ pub fn bar_layout_with_scale_options_and_factories(
         style,
         (true, None, BarValidation::LabelsBeforeFactories),
         |domain, range| {
-            let scale = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let scale = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((scale.chart_scale().clone(), scale))
         },
     )?;
@@ -620,5 +633,6 @@ pub fn bar_layout_with_scale_options_and_factories(
     Ok(ScaledCustomBarLayout {
         layout,
         value_scale,
+        viewport: BarViewportSource::from_inputs(c, categories, o, style, value_scale_options),
     })
 }

@@ -319,9 +319,130 @@ pub struct BoxPlotLayout {
 pub struct ScaledBoxPlotLayout {
     pub layout: BoxPlotLayout,
     pub value_scale: ResolvedContinuousScale,
+    pub(super) plot: ClipRect,
+    pub(super) horizontal: bool,
+    pub(super) category_reverse: bool,
+    pub(super) value_options: ContinuousScaleOptions,
 }
 
 impl ScaledBoxPlotLayout {
+    pub fn viewport_value_scale_options(&self) -> ContinuousScaleOptions {
+        let mut options = self.value_options;
+        let d = self.value_scale.display_domain();
+        let r = self.value_scale.range();
+        options.reverse = if r[0] == r[1] {
+            self.value_options.reverse
+        } else if self.horizontal {
+            (d[1] < d[0]) ^ (r[1] < r[0])
+        } else {
+            (d[1] < d[0]) ^ (r[1] > r[0])
+        };
+        options.nice = ScaleNice::Off;
+        options
+    }
+
+    pub fn category_viewport(&self, limits: ViewportLimits) -> Result<CategoryViewport> {
+        ensure(
+            !self.horizontal,
+            "horizontal boxplot groups use the Y axis; use viewport_controller",
+        )?;
+        let v = self.value_scale.display_domain();
+        let vr = self.value_scale.range();
+        let y_reversed = if vr[0] == vr[1] {
+            self.value_options.reverse ^ (v[1] < v[0])
+        } else {
+            (v[1] < v[0]) ^ (vr[1] > vr[0])
+        };
+        CategoryViewport::with_value_axes(
+            self.layout.groups.clone(),
+            self.plot,
+            limits,
+            Some(ViewportAxis::new(
+                [v[0].min(v[1]), v[0].max(v[1])],
+                self.value_scale.chart_scale().kind(),
+            )),
+            None,
+        )?
+        .with_directions(ViewportDirections {
+            x: self.category_reverse,
+            left: y_reversed,
+            right: false,
+        })?
+        .with_piecewise_value_scales(
+            Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+            None,
+        )
+    }
+
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        ensure(
+            !self.layout.groups.is_empty(),
+            "boxplot viewport requires at least one group",
+        )?;
+        crate::scales::BandScale::new(self.layout.groups.clone(), [0., 1.], 0.)?;
+        let group_count = self.layout.groups.len() as f64;
+        let group_axis = ViewportAxis::new([0., group_count], ScaleKind::Linear);
+        let v = self.value_scale.display_domain();
+        let vr = self.value_scale.range();
+        let value_axis = ViewportAxis::new(
+            [v[0].min(v[1]), v[0].max(v[1])],
+            self.value_scale.chart_scale().kind(),
+        );
+        if self.horizontal {
+            let x_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] < vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: value_axis,
+                    left: Some(group_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: x_reversed,
+                left: !self.category_reverse,
+                right: false,
+            })?
+            .with_y_max_zoom(group_count)?
+            .with_piecewise_scales(
+                Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+                None,
+            )
+        } else {
+            let y_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] > vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: group_axis,
+                    left: Some(value_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: self.category_reverse,
+                left: y_reversed,
+                right: false,
+            })?
+            .with_x_max_zoom(group_count)?
+            .with_piecewise_scales(
+                None,
+                Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+            )
+        }
+    }
+
     /// Project a summary value with the configured query clamp and rounding.
     /// For UTC, interpolated statistics can be fractional epoch milliseconds.
     /// Domain endpoints, axis ticks, and original UTC samples are integral.
@@ -571,25 +692,29 @@ pub fn boxplot_layout_with_scale_options(
     c: &ChartConfig,
     data: &[BoxObservation],
     o: &BoxPlotLayoutOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
 ) -> Result<ScaledBoxPlotLayout> {
-    value_scale.validate()?;
+    value_scale_options.validate()?;
     let (layout, value_scale) = build_boxplot_layout(
         c,
         data,
         o,
-        value_scale.kind,
+        value_scale_options.kind,
         true,
         None,
         None,
         |domain, range| {
-            let resolved = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let resolved = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((resolved.chart_scale().clone(), resolved))
         },
     )?;
     Ok(ScaledBoxPlotLayout {
         layout,
         value_scale,
+        plot: ClipRect::plot(c),
+        horizontal: o.orientation == StatisticsOrientation::Horizontal,
+        category_reverse: o.category_reverse,
+        value_options: *value_scale_options,
     })
 }
 
@@ -624,26 +749,30 @@ pub fn boxplot_layout_with_scale_options_and_legend_label_factory(
     c: &ChartConfig,
     data: &[BoxObservation],
     o: &BoxPlotLayoutOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
     factory: &mut BoxPlotLegendLabelFactory<'_>,
 ) -> Result<ScaledBoxPlotLayout> {
-    value_scale.validate()?;
+    value_scale_options.validate()?;
     let (layout, value_scale) = build_boxplot_layout(
         c,
         data,
         o,
-        value_scale.kind,
+        value_scale_options.kind,
         true,
         Some(factory),
         None,
         |domain, range| {
-            let resolved = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let resolved = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((resolved.chart_scale().clone(), resolved))
         },
     )?;
     Ok(ScaledBoxPlotLayout {
         layout,
         value_scale,
+        plot: ClipRect::plot(c),
+        horizontal: o.orientation == StatisticsOrientation::Horizontal,
+        category_reverse: o.category_reverse,
+        value_options: *value_scale_options,
     })
 }
 

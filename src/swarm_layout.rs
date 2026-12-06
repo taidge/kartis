@@ -224,9 +224,133 @@ pub struct SwarmLayout {
     pub anchors: BTreeMap<String, InteractionAnchor>,
     /// Original source order, including hidden and culled points.
     pub metadata: Vec<SwarmPointMetadata>,
+    horizontal: bool,
+    value_options: ContinuousScaleOptions,
 }
 
 impl SwarmLayout {
+    pub fn viewport_value_scale_options(&self) -> ContinuousScaleOptions {
+        let mut options = self.value_options;
+        let d = self.value_scale.display_domain();
+        let r = self.value_scale.range();
+        options.reverse = if r[0] == r[1] {
+            self.value_options.reverse
+        } else if self.horizontal {
+            (d[1] < d[0]) ^ (r[1] < r[0])
+        } else {
+            (d[1] < d[0]) ^ (r[1] > r[0])
+        };
+        options.nice = ScaleNice::Off;
+        options
+    }
+
+    pub fn category_viewport(&self, limits: ViewportLimits) -> Result<CategoryViewport> {
+        ensure(
+            !self.horizontal,
+            "horizontal swarm groups use the Y axis; use viewport_controller",
+        )?;
+        let v = self.value_scale.display_domain();
+        let vr = self.value_scale.range();
+        let y_reversed = if vr[0] == vr[1] {
+            self.value_options.reverse ^ (v[1] < v[0])
+        } else {
+            (v[1] < v[0]) ^ (vr[1] > vr[0])
+        };
+        let categories = self.groups.iter().map(|g| g.id.clone()).collect();
+        CategoryViewport::with_value_axes(
+            categories,
+            self.plot,
+            limits,
+            Some(ViewportAxis::new(
+                [v[0].min(v[1]), v[0].max(v[1])],
+                self.value_scale.chart_scale().kind(),
+            )),
+            None,
+        )?
+        .with_directions(ViewportDirections {
+            x: false,
+            left: y_reversed,
+            right: false,
+        })?
+        .with_value_pixel_ranges(Some(vr), None)?
+        .with_piecewise_value_scales(
+            Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+            None,
+        )
+    }
+
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        ensure(
+            !self.groups.is_empty(),
+            "swarm viewport requires at least one group",
+        )?;
+        let group_ids: Vec<_> = self.groups.iter().map(|g| g.id.clone()).collect();
+        crate::scales::BandScale::new(group_ids, [0., 1.], 0.)?;
+        let group_count = self.groups.len() as f64;
+        let v = self.value_scale.display_domain();
+        let vr = self.value_scale.range();
+        let value_axis = ViewportAxis::new(
+            [v[0].min(v[1]), v[0].max(v[1])],
+            self.value_scale.chart_scale().kind(),
+        );
+        let group_axis = ViewportAxis::new([0., group_count], ScaleKind::Linear);
+        if self.horizontal {
+            let x_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] < vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: value_axis,
+                    left: Some(group_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: x_reversed,
+                left: true,
+                right: false,
+            })?
+            .with_y_max_zoom(group_count)?
+            .with_axis_pixel_ranges(Some(vr), None, None)?
+            .with_piecewise_scales(
+                Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+                None,
+            )
+        } else {
+            let y_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] > vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: group_axis,
+                    left: Some(value_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: false,
+                left: y_reversed,
+                right: false,
+            })?
+            .with_x_max_zoom(group_count)?
+            .with_axis_pixel_ranges(None, Some(vr), None)?
+            .with_piecewise_scales(
+                None,
+                Some(self.value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+            )
+        }
+    }
+
     pub fn interaction_binding(&self) -> InteractionBinding {
         InteractionBinding {
             sites: self
@@ -765,6 +889,8 @@ pub fn swarm_layout(
         sites: Vec::with_capacity(data.len()),
         anchors: BTreeMap::new(),
         metadata,
+        horizontal: coordinates.horizontal,
+        value_options: o.value_scale,
     };
     let mut intervals = Vec::new();
     let mut placed = Vec::<packing::Placed>::new();

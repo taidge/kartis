@@ -54,6 +54,29 @@ impl CategoryViewport {
     pub fn controller(&self) -> &DomainViewport {
         &self.controller
     }
+    pub fn with_directions(mut self, directions: ViewportDirections) -> Result<Self> {
+        self.controller = self.controller.with_directions(directions)?;
+        self.window()?;
+        Ok(self)
+    }
+    pub fn with_piecewise_value_scales(
+        mut self,
+        left: Option<&ChartScale>,
+        right: Option<&ChartScale>,
+    ) -> Result<Self> {
+        self.controller = self.controller.with_piecewise_scales(None, left, right)?;
+        self.window()?;
+        Ok(self)
+    }
+    pub fn with_value_pixel_ranges(
+        mut self,
+        left: Option<[f64; 2]>,
+        right: Option<[f64; 2]>,
+    ) -> Result<Self> {
+        self.controller = self.controller.with_axis_pixel_ranges(None, left, right)?;
+        self.window()?;
+        Ok(self)
+    }
     pub fn into_controller(self) -> DomainViewport {
         self.controller
     }

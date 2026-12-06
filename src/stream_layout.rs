@@ -13,12 +13,13 @@ use crate::scene::{MAX_LABEL_BYTES, MAX_MARKS, ensure};
 use crate::stack::{StackOffset, StackOptions, StackResult, stack};
 use crate::{
     BarSeries, CartesianAxes, CategoryKey, ChartConfig, ChartError, ClipRect, Color, ColorModifier,
-    ContinuousScaleOptions, Curve, FillPaint, Geometry, GlyphOptions, GlyphPaintMode, GlyphShape,
-    InheritedColor, InheritedColorContext, InteractionAnchor, InteractionBinding, InteractionSite,
-    LegendItem, LineOptions, LineStyleOptions, Mark, OrdinalColorOptions, OrdinalColorScale,
-    PointLineOptions, PointScaleOptions, ResolvedContinuousScale, ResolvedLinePointScale, Result,
-    ScaleKind, ScaleNice, Scene, SceneInteraction, ValueFormat, glyph_geometry, glyph_mark,
-    point_line_layout,
+    ContinuousScaleOptions, Curve, DomainViewport, FillPaint, Geometry, GlyphOptions,
+    GlyphPaintMode, GlyphShape, InheritedColor, InheritedColorContext, InteractionAnchor,
+    InteractionBinding, InteractionSite, LegendItem, LineOptions, LineStyleOptions, Mark,
+    OrdinalColorOptions, OrdinalColorScale, PointLineOptions, PointScaleOptions,
+    ResolvedContinuousScale, ResolvedLinePointScale, Result, ScaleKind, ScaleNice, Scene,
+    SceneInteraction, ValueFormat, ViewportAxes, ViewportAxis, ViewportDirections, ViewportLimits,
+    glyph_geometry, glyph_mark, point_line_layout,
 };
 
 pub const MAX_STREAM_CELLS: usize = 16_384;
@@ -294,9 +295,48 @@ pub struct StreamLayout {
     interaction: InteractionBinding,
     slice_interaction: InteractionBinding,
     widget_source: Option<Arc<widgets::StreamWidgetSource>>,
+    y_options: ContinuousScaleOptions,
 }
 
 impl StreamLayout {
+    pub fn viewport_y_scale_options(&self) -> ContinuousScaleOptions {
+        let mut options = self.y_options;
+        let d = self.y_scale.display_domain();
+        let r = self.y_scale.range();
+        options.reverse = (d[1] < d[0]) ^ (r[1] > r[0]);
+        options.nice = ScaleNice::Off;
+        options
+    }
+
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        let x = self.x_scale.window();
+        let y = self.y_scale.display_domain();
+        let yr = self.y_scale.range();
+        DomainViewport::new(
+            ViewportAxes {
+                x: ViewportAxis::new(x, ScaleKind::Linear),
+                left: Some(ViewportAxis::new(
+                    [y[0].min(y[1]), y[0].max(y[1])],
+                    self.y_scale.chart_scale().kind(),
+                )),
+                right: None,
+            },
+            self.plot,
+            limits,
+        )?
+        .with_directions(ViewportDirections {
+            x: self.x_scale.range()[1] < self.x_scale.range()[0],
+            left: (y[1] < y[0]) ^ (yr[1] > yr[0]),
+            right: false,
+        })?
+        .with_x_max_zoom((x[1] - x[0]).clamp(1., 1e6))?
+        .with_piecewise_scales(
+            None,
+            Some(self.y_scale.chart_scale()).filter(|s| s.is_piecewise()),
+            None,
+        )
+    }
+
     /// Filled layers and enabled dot ink participate in exact picking.
     /// Whole-layer values use the final source column; samples retain all data.
     pub fn interaction_binding(&self) -> InteractionBinding {
@@ -515,6 +555,7 @@ fn layout(
         interaction: Default::default(),
         slice_interaction: Default::default(),
         widget_source: None,
+        y_options: o.y_scale,
     };
     result.scene.draw_order.clear();
     let mut path_commands = result

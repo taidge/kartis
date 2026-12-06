@@ -230,12 +230,182 @@ pub struct StyledBarLayout {
     pub category_step: f64,
     pub category_bandwidth: f64,
 }
+#[derive(Clone, Debug)]
+pub(super) struct BarViewportSource {
+    pub(super) plot: ClipRect,
+    pub(super) categories: Vec<String>,
+    pub(super) category_window: [f64; 2],
+    pub(super) horizontal: bool,
+    pub(super) category_reverse: bool,
+    pub(super) value_options: ContinuousScaleOptions,
+}
+impl BarViewportSource {
+    pub(super) fn from_inputs(
+        c: &ChartConfig,
+        categories: &[String],
+        o: &BarOptions,
+        style: &BarStyleOptions,
+        value_options: &ContinuousScaleOptions,
+    ) -> Self {
+        Self {
+            plot: ClipRect::plot(c),
+            categories: categories.to_vec(),
+            category_window: o.category_window.unwrap_or([0., 1.]),
+            horizontal: o.horizontal,
+            category_reverse: style.category_reverse,
+            value_options: *value_options,
+        }
+    }
+    pub(super) fn value_scale_options(
+        &self,
+        value_scale: &ResolvedContinuousScale,
+    ) -> ContinuousScaleOptions {
+        let mut options = self.value_options;
+        let d = value_scale.display_domain();
+        let r = value_scale.range();
+        options.reverse = if r[0] == r[1] {
+            self.value_options.reverse
+        } else if self.horizontal {
+            (d[1] < d[0]) ^ (r[1] < r[0])
+        } else {
+            (d[1] < d[0]) ^ (r[1] > r[0])
+        };
+        options.nice = ScaleNice::Off;
+        options
+    }
+    pub(super) fn category_viewport(
+        &self,
+        value_scale: &ResolvedContinuousScale,
+        limits: ViewportLimits,
+    ) -> Result<CategoryViewport> {
+        ensure(
+            !self.horizontal,
+            "horizontal bar categories use the Y axis; use viewport_controller",
+        )?;
+        ensure(
+            self.category_window == [0., 1.],
+            "category_viewport requires an unwindowed baseline bar layout; use viewport_controller",
+        )?;
+        let v = value_scale.display_domain();
+        let vr = value_scale.range();
+        let y_reversed = if vr[0] == vr[1] {
+            self.value_options.reverse ^ (v[1] < v[0])
+        } else {
+            (v[1] < v[0]) ^ (vr[1] > vr[0])
+        };
+        CategoryViewport::with_value_axes(
+            self.categories.clone(),
+            self.plot,
+            limits,
+            Some(ViewportAxis::new(
+                [v[0].min(v[1]), v[0].max(v[1])],
+                value_scale.chart_scale().kind(),
+            )),
+            None,
+        )?
+        .with_directions(ViewportDirections {
+            x: self.category_reverse,
+            left: y_reversed,
+            right: false,
+        })?
+        .with_piecewise_value_scales(
+            Some(value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+            None,
+        )
+    }
+    pub(super) fn viewport_controller(
+        &self,
+        value_scale: &ResolvedContinuousScale,
+        limits: ViewportLimits,
+    ) -> Result<DomainViewport> {
+        ensure(
+            !self.categories.is_empty(),
+            "bar viewport requires at least one category",
+        )?;
+        BandScale::new(self.categories.clone(), [0., 1.], 0.)?;
+        let n = self.categories.len() as f64;
+        let cat_domain = [self.category_window[0] * n, self.category_window[1] * n];
+        let cat_zoom_cap = (cat_domain[1] - cat_domain[0]).clamp(1., 1e6);
+        let category_axis = ViewportAxis::new(cat_domain, ScaleKind::Linear);
+        let v = value_scale.display_domain();
+        let vr = value_scale.range();
+        let value_axis = ViewportAxis::new(
+            [v[0].min(v[1]), v[0].max(v[1])],
+            value_scale.chart_scale().kind(),
+        );
+        if self.horizontal {
+            let x_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] < vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: value_axis,
+                    left: Some(category_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: x_reversed,
+                left: !self.category_reverse,
+                right: false,
+            })?
+            .with_y_max_zoom(cat_zoom_cap)?
+            .with_piecewise_scales(
+                Some(value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+                None,
+            )
+        } else {
+            let y_reversed = if vr[0] == vr[1] {
+                self.value_options.reverse ^ (v[1] < v[0])
+            } else {
+                (v[1] < v[0]) ^ (vr[1] > vr[0])
+            };
+            DomainViewport::new(
+                ViewportAxes {
+                    x: category_axis,
+                    left: Some(value_axis),
+                    right: None,
+                },
+                self.plot,
+                limits,
+            )?
+            .with_directions(ViewportDirections {
+                x: self.category_reverse,
+                left: y_reversed,
+                right: false,
+            })?
+            .with_x_max_zoom(cat_zoom_cap)?
+            .with_piecewise_scales(
+                None,
+                Some(value_scale.chart_scale()).filter(|s| s.is_piecewise()),
+                None,
+            )
+        }
+    }
+}
 /// A styled bar layout and the scale used to place its value axis and bars.
 /// The source domain can differ from the visible domain when nice is enabled.
 #[derive(Clone, Debug)]
 pub struct ScaledBarLayout {
     pub layout: StyledBarLayout,
     pub value_scale: ResolvedContinuousScale,
+    viewport: BarViewportSource,
+}
+impl ScaledBarLayout {
+    pub fn viewport_value_scale_options(&self) -> ContinuousScaleOptions {
+        self.viewport.value_scale_options(&self.value_scale)
+    }
+    pub fn category_viewport(&self, limits: ViewportLimits) -> Result<CategoryViewport> {
+        self.viewport.category_viewport(&self.value_scale, limits)
+    }
+    pub fn viewport_controller(&self, limits: ViewportLimits) -> Result<DomainViewport> {
+        self.viewport.viewport_controller(&self.value_scale, limits)
+    }
 }
 fn bounded(v: f64) -> bool {
     v.is_finite() && (0. ..=16384.).contains(&v)
@@ -514,18 +684,19 @@ pub fn bar_layout_with_scale_options(
     data: &[BarSeries],
     o: &BarOptions,
     style: &BarStyleOptions,
-    value_scale: &ContinuousScaleOptions,
+    value_scale_options: &ContinuousScaleOptions,
 ) -> Result<ScaledBarLayout> {
-    validate_value_scale(value_scale.kind)?;
-    value_scale.validate()?;
+    validate_value_scale(value_scale_options.kind)?;
+    value_scale_options.validate()?;
     let (layout, value_scale) =
         build_bar_layout(c, categories, data, o, style, true, |domain, range| {
-            let resolved = ResolvedContinuousScale::new(domain, range, value_scale)?;
+            let resolved = ResolvedContinuousScale::new(domain, range, value_scale_options)?;
             Ok((resolved.chart_scale().clone(), resolved))
         })?;
     Ok(ScaledBarLayout {
         layout,
         value_scale,
+        viewport: BarViewportSource::from_inputs(c, categories, o, style, value_scale_options),
     })
 }
 

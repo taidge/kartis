@@ -68,11 +68,41 @@ impl ViewportAxis {
             ScaleKind::Sqrt => crate::scales::power_inverse(v, 0.5),
         }
     }
-    fn resolve(self, window: Window, vertical: bool, bounded: bool) -> Result<[f64; 2]> {
-        let [a, b] = if vertical {
-            [1. - window.start - window.span, 1. - window.start]
+    fn resolve(
+        self,
+        window: Window,
+        range: [f64; 2],
+        vertical: bool,
+        bounded: bool,
+    ) -> Result<[f64; 2]> {
+        if window.start == 0. && window.span == 1. {
+            return Ok(self.domain);
+        }
+        let [a, b] = if range == [0., 1.] {
+            if vertical {
+                [1. - window.start - window.span, 1. - window.start]
+            } else {
+                [window.start, window.start + window.span]
+            }
         } else {
-            [window.start, window.start + window.span]
+            let [u0, u1] = range;
+            let span = u1 - u0;
+            let f0 = (window.start - u0) / span;
+            let f1 = (window.start + window.span - u0) / span;
+            let [mut a, mut b] = if vertical {
+                [1. - f1, 1. - f0]
+            } else {
+                [f0, f1]
+            };
+            if bounded {
+                a = a.clamp(0., 1.);
+                b = b.clamp(0., 1.);
+                ensure(
+                    a < b,
+                    "viewport selection is outside the inset axis pixel range",
+                )?;
+            }
+            [a, b]
         };
         let mut domain = [self.value(a), self.value(b)];
         if matches!(self.scale, ScaleKind::Pow { exponent } if exponent < 0.) {
@@ -246,6 +276,40 @@ impl Default for Window {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct AxisRanges {
+    x: [f64; 2],
+    left: [f64; 2],
+    right: [f64; 2],
+}
+impl Default for AxisRanges {
+    fn default() -> Self {
+        Self {
+            x: [0., 1.],
+            left: [0., 1.],
+            right: [0., 1.],
+        }
+    }
+}
+fn normalize_pixel_range(range: [f64; 2], origin: f64, extent: f64) -> Result<[f64; 2]> {
+    ensure(
+        range.iter().all(|v| v.is_finite()),
+        "viewport axis pixel range must be finite",
+    )?;
+    let lo = range[0].min(range[1]);
+    let hi = range[0].max(range[1]);
+    ensure(
+        lo >= origin - 1e-9 && hi <= origin + extent + 1e-9 && lo < hi,
+        "viewport axis pixel range must have a positive span inside the plot",
+    )?;
+    let u0 = ((lo - origin) / extent).clamp(0., 1.);
+    let u1 = ((hi - origin) / extent).clamp(0., 1.);
+    ensure(
+        u0 < u1,
+        "viewport axis pixel range has zero normalized span",
+    )?;
+    Ok([u0, u1])
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct DomainViewport {
     axes: ViewportAxes,
@@ -257,6 +321,7 @@ pub struct DomainViewport {
     x_zoom_cap: Option<f64>,
     y_zoom_cap: Option<f64>,
     directions: ViewportDirections,
+    ranges: AxisRanges,
     piecewise: PiecewiseMappings,
 }
 /// Axis range reversals, independent for the two value axes. Windows and
@@ -313,8 +378,43 @@ impl DomainViewport {
             x_zoom_cap: None,
             y_zoom_cap: None,
             directions: ViewportDirections::default(),
+            ranges: AxisRanges::default(),
             piecewise: PiecewiseMappings::default(),
         })
+    }
+    /// Install inset pixel ranges inside `plot` for ordinary two-endpoint axes
+    /// (for example `SwarmValueFit::Inset`). Construction and `Reset` preserve
+    /// exact original domains, while gestures invert against the rendered span.
+    pub fn with_axis_pixel_ranges(
+        mut self,
+        x: Option<[f64; 2]>,
+        left: Option<[f64; 2]>,
+        right: Option<[f64; 2]>,
+    ) -> Result<Self> {
+        ensure(
+            left.is_none() || self.axes.left.is_some(),
+            "viewport has no left value axis",
+        )?;
+        ensure(
+            right.is_none() || self.axes.right.is_some(),
+            "viewport has no right value axis",
+        )?;
+        self.ranges = AxisRanges {
+            x: match x {
+                Some(r) => normalize_pixel_range(r, self.plot.x, self.plot.width)?,
+                None => [0., 1.],
+            },
+            left: match left {
+                Some(r) => normalize_pixel_range(r, self.plot.y, self.plot.height)?,
+                None => [0., 1.],
+            },
+            right: match right {
+                Some(r) => normalize_pixel_range(r, self.plot.y, self.plot.height)?,
+                None => [0., 1.],
+            },
+        };
+        self.domains = self.resolved(self.x, self.y)?;
+        Ok(self)
     }
     pub fn with_directions(mut self, directions: ViewportDirections) -> Result<Self> {
         self.directions = directions;
@@ -557,6 +657,7 @@ impl DomainViewport {
                 self.axes.x,
                 self.piecewise.x.as_ref(),
                 x,
+                self.ranges.x,
                 self.directions.x,
                 self.limits.bounded,
             )?,
@@ -568,6 +669,7 @@ impl DomainViewport {
                         axis,
                         self.piecewise.left.as_ref(),
                         y,
+                        self.ranges.left,
                         !self.directions.left,
                         self.limits.bounded,
                     )
@@ -581,6 +683,7 @@ impl DomainViewport {
                         axis,
                         self.piecewise.right.as_ref(),
                         y,
+                        self.ranges.right,
                         !self.directions.right,
                         self.limits.bounded,
                     )
