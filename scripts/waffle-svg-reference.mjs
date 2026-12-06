@@ -41,7 +41,7 @@ function evaluate(file,name,deps={},declaration=false){const js=stripTypeScriptT
 const Fragment=Symbol('Fragment');
 const jsx=(type,props,key)=>({type,props:props??{},key:key??null});
 const runtime={jsx,jsxs:jsx,Fragment};
-function tsx(file,name,deps={}){const js=babelTransform('const '+name+' = '+expression(file,name)+';','original-'+name+'.tsx',false,[],[]).code;extracts[file+':'+name].javascript=js;return new Function('require',...Object.keys(deps),js+'\nreturn '+name+';')(p=>{assert(p.replaceAll('\\','/').endsWith('/playwright/jsx-runtime'));return runtime;},...Object.values(deps));}
+function tsx(file,name,deps={}){const js=babelTransform('const '+name+' = '+expression(file,name)+';','original-'+name+'.tsx',false,[],[]).code;extracts[file+':'+name].javascript=js;return new Function('require',...Object.keys(deps),js+'\nreturn '+name+';')(p=>{assert(p==='react/jsx-runtime');return runtime;},...Object.values(deps));}
 const hooks='packages/waffle/src/hooks.ts';
 const useMemo=f=>f(),useCallback=f=>f,useRef=current=>({current}),useEffect=f=>f();
 const theme={background:'#ffffff',legends:{text:{fill:'#333333',fontSize:12},hidden:{text:{opacity:.4},symbol:{opacity:.4}}}};

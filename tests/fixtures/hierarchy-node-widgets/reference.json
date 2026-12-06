@@ -160,12 +160,12 @@
   ],
   "producer": {
     "file": "scripts/hierarchy-node-widget-reference.mjs",
-    "sha256": "80f7dec1f83090b39298ff94a4d628ef705561093720c8c6a19cb212dc253a06"
+    "sha256": "f7973aea8fa5b1f97d78facda76139fab89661fafb6aec00d452b16411f1d3a9"
   },
   "compiler": {
     "package": "playwright",
-    "version": "1.56.1",
-    "bundleSha256": "6c574f5dc54b97f4754395921bdca3fcd22b106d6d73a5bb4f68ceb1e2ae6f35"
+    "version": "1.65.2",
+    "bundleSha256": "116fba88c95abd3c21cafbe67ef0e7b34e106d4a47eaa5ce7709bff82a125867"
   },
   "execution": {
     "treemapSelector": "leavesOnly ? root.leaves() : root.descendants()",

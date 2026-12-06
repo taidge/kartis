@@ -11,7 +11,7 @@ import {png} from './acceptance-png.mjs';
 
 const self=fileURLToPath(import.meta.url),root=resolve(dirname(self),'..'),original=resolve(root,'tests/fixtures/funnel-annotations/original');
 const sha=b=>createHash('sha256').update(b).digest('hex'),require=createRequire(import.meta.url);
-const compilerFiles=['package.json','lib/transform/babelBundle.js','lib/transform/babelBundleImpl.js'].map(p=>resolve(root,'node_modules/playwright',p));
+const compilerFiles=['package.json','lib/transform/babelBundle.js'].map(p=>resolve(root,'node_modules/playwright',p));
 export const referenceFiles=[self,...['DotAnnotationOutline.tsx','props.ts','NIVO-LICENSE.md','source-index.json'].map(p=>join(original,p)),...compilerFiles];
 const engines={Chrome:[chromium,{channel:'chrome',args:['--disable-gpu']}],Edge:[chromium,{channel:'msedge',args:['--disable-gpu']}],Chromium:[chromium,{args:['--disable-gpu']}],Firefox:[firefox,{}],WebKit:[webkit,{}]};
 const cache=new Map(),workers=new Set();let initialProof;
@@ -22,7 +22,7 @@ export async function originalDotStack(center){
  const props={};new Function('exports','require',compiled[0])(props,()=>{throw Error('unexpected props import');});
  const theme={annotations:{outline:{fill:'none',stroke:'rgb(20,60,180)',strokeWidth:2,outlineWidth:1,outlineColor:'rgb(255,255,255)',outlineOpacity:1,opacity:1},symbol:{fill:'rgb(240,30,80)',stroke:'none',strokeWidth:0,opacity:1}}};
  const jsx=(type,props)=>({type,props}),module={};
- const imports=name=>{if(name==='@react-spring/web')return{animated:{circle:'circle'},useSpring:p=>({x:p.x,y:p.y,radius:p.radius})};if(name==='@nivo/core')return{useMotionConfig:()=>({animate:false,config:{}})};if(name==='@nivo/theming')return{useTheme:()=>theme};if(name==='./props')return props;if(name.replaceAll('\\','/').endsWith('/playwright/jsx-runtime'))return{jsx,jsxs:jsx,Fragment:'fragment'};throw Error('unexpected original import '+name);};
+ const imports=name=>{if(name==='@react-spring/web')return{animated:{circle:'circle'},useSpring:p=>({x:p.x,y:p.y,radius:p.radius})};if(name==='@nivo/core')return{useMotionConfig:()=>({animate:false,config:{}})};if(name==='@nivo/theming')return{useTheme:()=>theme};if(name==='./props')return props;if(name==='react/jsx-runtime')return{jsx,jsxs:jsx,Fragment:'fragment'};throw Error('unexpected original import '+name);};
  new Function('exports','require',compiled[1])(module,imports);
  const flat=n=>n===false||n==null?[]:n.type==='fragment'?n.props.children.flatMap(flat):[n];
  const circles=[12,6].flatMap(size=>flat(module.DotAnnotationOutline({x:center[0],y:center[1],size})));
