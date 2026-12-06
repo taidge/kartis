@@ -366,3 +366,220 @@ fn partial_alpha_stroke_colors_reject_multi_graphic_ink_but_mark_opacity_is_grou
         "all dots in one filled Graphic form one alpha union"
     );
 }
+
+#[test]
+fn multi_subpath_undashed_strokes_chunk_across_contours_while_single_long_contours_reject() {
+    let mut multi = scene();
+    let mark = &mut multi.marks[0];
+    mark.fill = None;
+    mark.stroke_dash = None;
+    let expected: Vec<C> = (0..160)
+        .flat_map(|i| {
+            let y = 10. + i as f64 * 2.;
+            [C::Move(P::new(20., y)), C::Line(P::new(120., y))]
+        })
+        .collect();
+    assert_eq!(expected.len(), 320);
+    mark.geometry = Geometry::Path(expected.clone());
+    multi.height = 400.;
+    multi.validate().unwrap();
+
+    let app = App::memory();
+    app.mount(chart(multi.clone())).unwrap();
+    let chunks = parts(&app);
+    assert_eq!(chunks.len(), 2);
+    assert!(
+        chunks
+            .iter()
+            .all(|p| p.commands.len() <= 256 && matches!(p.commands.first(), Some(C::Move(_))))
+    );
+    assert_eq!(
+        chunks
+            .into_iter()
+            .flat_map(|p| p.commands)
+            .collect::<Vec<_>>(),
+        expected
+    );
+    assert!(glory::ssr::render(chart(multi.clone())).is_ok());
+
+    let mut translucent = multi.clone();
+    translucent.marks[0].stroke.as_mut().unwrap().color = Color(20, 40, 150, 128);
+    assert!(glory::ssr::render(chart(translucent.clone())).is_err());
+    assert!(glory::ssr::render(chart(translucent).plot(false)).is_ok());
+
+    let mut single_contour = multi;
+    let mut long_run = vec![C::Move(P::new(10., 10.))];
+    long_run.extend((1..300).map(|i| C::Line(P::new(10. + i as f64, 10. + (i % 5) as f64))));
+    single_contour.marks[0].geometry = Geometry::Path(long_run);
+    single_contour.validate().unwrap();
+    assert!(glory::ssr::render(chart(single_contour)).is_err());
+}
+
+#[test]
+fn series_decorative_lines_stay_crisp_for_active_series_and_dim_for_other_series() {
+    let config = ChartConfig {
+        width: 320.,
+        height: 200.,
+        ..Default::default()
+    };
+    let series = [
+        Series::new("Alpha", vec![Point::new(0., 10.), Point::new(1., 10.)]),
+        Series::new("Beta", vec![Point::new(0., 90.), Point::new(1., 90.)]),
+    ];
+    let built = line(&config, &series, &LineOptions::default()).unwrap();
+    let alpha_line_idx = built
+        .marks
+        .iter()
+        .position(|m| m.label.is_empty() && m.series == "Alpha")
+        .unwrap();
+    let beta_line_idx = built
+        .marks
+        .iter()
+        .position(|m| m.label.is_empty() && m.series == "Beta")
+        .unwrap();
+    let alpha_point_id = built
+        .marks
+        .iter()
+        .find(|m| !m.label.is_empty() && m.series == "Alpha")
+        .unwrap()
+        .id
+        .clone();
+
+    let app = App::memory();
+    let hovered = app.scope().cage(Some(alpha_point_id.clone()));
+    app.mount(chart(built.clone()).hovered(hovered)).unwrap();
+    let clips = nodes(&app, "kartis-mark-clip");
+    let mark_opacity = |clip_node: NodeId| {
+        let tree = app.tree();
+        let first_child = tree.node(clip_node).unwrap().children[0];
+        tree.node(first_child)
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .opacity
+            .unwrap()
+    };
+    assert!((mark_opacity(clips[alpha_line_idx]) - 1.0).abs() < 1e-9);
+    assert!((mark_opacity(clips[beta_line_idx]) - 0.35).abs() < 1e-9);
+
+    #[cfg(feature = "raster")]
+    {
+        use std::cell::RefCell;
+
+        use glory::Widget;
+        use kartis::render::raster::{FontRegistry, RenderedImage};
+
+        let mut clean = ChartConfig {
+            width: 200.,
+            height: 120.,
+            ..Default::default()
+        }
+        .scene()
+        .unwrap();
+        let mut line_a = Mark::new(
+            "line-a",
+            Geometry::Rect {
+                x: 60.,
+                y: 36.,
+                width: 100.,
+                height: 8.,
+            },
+            Color(220, 40, 40, 255),
+        );
+        line_a.label.clear();
+        line_a.series = "Alpha".into();
+        let mut line_b = Mark::new(
+            "line-b",
+            Geometry::Rect {
+                x: 60.,
+                y: 66.,
+                width: 100.,
+                height: 8.,
+            },
+            Color(30, 90, 220, 255),
+        );
+        line_b.label.clear();
+        line_b.series = "Beta".into();
+        let mut pt_a = Mark::new(
+            "pt-a",
+            Geometry::Circle {
+                x: 70.,
+                y: 40.,
+                radius: 4.,
+            },
+            Color(220, 40, 40, 255),
+        );
+        pt_a.series = "Alpha".into();
+        pt_a.label = "A0".into();
+        pt_a.value = 1.;
+        let mut pt_b = Mark::new(
+            "pt-b",
+            Geometry::Circle {
+                x: 70.,
+                y: 70.,
+                radius: 4.,
+            },
+            Color(30, 90, 220, 255),
+        );
+        pt_b.series = "Beta".into();
+        pt_b.label = "B0".into();
+        pt_b.value = 2.;
+        clean.marks.extend([line_a, line_b, pt_a, pt_b]);
+
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        let sink = frames.clone();
+        let surface_slot = Rc::new(RefCell::new(None));
+        let slot = surface_slot.clone();
+        let raster_app = App::memory();
+        raster_app
+            .mount(glory::ui::widget(move |scope| {
+                let sink = sink.clone();
+                let surface = RasterSurface::mount_published(
+                    scope,
+                    clean.clone(),
+                    FontRegistry::new(),
+                    RasterSurfaceOptions::default(),
+                    move |img| {
+                        sink.borrow_mut().push(img.clone());
+                        Ok(format!("frame-{}", sink.borrow().len()))
+                    },
+                )
+                .unwrap();
+                let widget = surface.widget();
+                *slot.borrow_mut() = Some(surface);
+                widget.show_in(scope)
+            }))
+            .unwrap();
+        let baseline = frames.borrow().last().unwrap().clone();
+        let surface = surface_slot.borrow();
+        let handle = surface.as_ref().unwrap().handle();
+        handle
+            .dispatch_host(
+                kartis::surface::SurfaceInput::Move {
+                    id: 1,
+                    point: (70., 40.),
+                },
+                RasterSurfaceBounds {
+                    x: 0.,
+                    y: 0.,
+                    width: 200.,
+                    height: 120.,
+                },
+            )
+            .unwrap();
+        assert_eq!(handle.snapshot().unwrap().hovered, ["pt-a"]);
+        let active = frames.borrow().last().unwrap().clone();
+        let px = |img: &RenderedImage, x: u32, y: u32| {
+            let idx = ((y * img.width + x) * 4) as usize;
+            [
+                img.rgba[idx],
+                img.rgba[idx + 1],
+                img.rgba[idx + 2],
+                img.rgba[idx + 3],
+            ]
+        };
+        assert_eq!(px(&active, 120, 40), px(&baseline, 120, 40));
+        assert_ne!(px(&active, 120, 70), px(&baseline, 120, 70));
+    }
+}

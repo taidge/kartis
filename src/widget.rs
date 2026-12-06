@@ -675,12 +675,15 @@ fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
     )?;
     ensure(
         !plot
-            || scene
-                .marks
-                .iter()
-                .all(|m| geometry_command_count(&m.geometry) <= MAX_GRAPHIC_COMMANDS),
+            || scene.marks.iter().all(|m| {
+                geometry_command_count(&m.geometry) <= MAX_GRAPHIC_COMMANDS
+                    || can_chunk_stroke_mark(m)
+            }),
         "Glory Graphic allows 256 commands per mark; use SVG/Canvas export for longer paths",
     )
+}
+fn can_chunk_stroke_mark(mark: &Mark) -> bool {
+    mark.fill.is_none() && mark.fill_paint.is_none() && mark.stroke.is_some()
 }
 fn validate_hidden(value: &BTreeSet<String>) -> Result<()> {
     ensure(
@@ -889,7 +892,7 @@ struct State {
     // publishing the reactive Scene. Hidden-only updates reuse the same index.
     group_opacities: Rc<RefCell<BTreeMap<String, f64>>>,
     mark_indices: Rc<RefCell<BTreeMap<String, usize>>>,
-    active_id: Option<Bond<Option<String>>>,
+    active_id: Option<Bond<Option<(String, String)>>>,
     plot_widgets: Option<PlotWidgetsState>,
     hidden: Cage<BTreeSet<String>>,
     selected: Cage<Option<String>>,
@@ -1146,12 +1149,13 @@ impl State {
                 .emit(next.as_deref().and_then(|id| self.lookup(id)));
         }
     }
-    fn compute_active(&self) -> Option<String> {
+    fn compute_active(&self) -> Option<(String, String)> {
         self.hovered
             .get()
             .or_else(|| self.focused.get())
             .or_else(|| self.selected.get())
             .filter(|id| self.has_datum(id))
+            .and_then(|id| self.lookup(&id).map(|mark| (id, mark.series)))
     }
     fn tooltip(&self) -> String {
         self.tooltip_value.get()
@@ -1604,6 +1608,11 @@ impl Widget for Chart {
             self.accepts_rotated_labels(),
         )
         .map_err(ui_error)?;
+        let initial_drawings = if self.semantic_plot() {
+            prepare_drawings(&initial_paint).map_err(ui_error)?
+        } else {
+            Default::default()
+        };
         let plot_widgets_source = self.plot_widgets.as_ref().map(|input| input.source.clone());
         let plot_widgets = if let Some(input) = self.plot_widgets.take() {
             let has_plot = self.semantic_plot();
@@ -1638,11 +1647,6 @@ impl Widget for Chart {
             Some(PlotWidgetsState::new(scope, rows, profile, input.factory))
         } else {
             None
-        };
-        let initial_drawings = if self.semantic_plot() {
-            prepare_drawings(&initial_paint).map_err(ui_error)?
-        } else {
-            Default::default()
         };
         #[cfg(feature = "raster")]
         let initial_outlines = if let Some((fonts, options)) = &self.outlined {
@@ -2574,7 +2578,7 @@ fn graphic_chunks(
     for contour in contours {
         ensure(
             contour.len() <= MAX_GRAPHIC_COMMANDS,
-            "one dashed stroke run exceeds Glory's 256 command budget; use SVG/Canvas/raster",
+            "one stroke contour exceeds Glory's 256 command budget; use SVG/Canvas/raster",
         )?;
         if chunk.len() + contour.len() > MAX_GRAPHIC_COMMANDS {
             chunks.push(std::mem::take(&mut chunk));
@@ -2591,12 +2595,44 @@ fn prepare_drawings(scene: &Scene) -> Result<PreparedDrawings> {
     let mut output = BTreeMap::new();
     let mut prepared_commands = 0usize;
     for mark in &scene.marks {
-        let (Some(dash), Some(stroke)) = (&mark.stroke_dash, mark.stroke) else {
+        let Some(stroke) = mark.stroke else {
             continue;
         };
-        if dash.normalized()?.segments.is_empty() {
+        let has_dash = match &mark.stroke_dash {
+            Some(dash) => !dash.normalized()?.segments.is_empty(),
+            None => false,
+        };
+        if !has_dash {
+            if !can_chunk_stroke_mark(mark)
+                || geometry_command_count(&mark.geometry) <= MAX_GRAPHIC_COMMANDS
+            {
+                continue;
+            }
+            let chunks = graphic_chunks(mark.geometry.commands())?;
+            ensure(
+                stroke.color.3 == 0 || stroke.color.3 == 255 || chunks.len() <= 1,
+                "semantic semi-transparent multi-subpath stroke requires one ink Graphic; use SVG/Canvas/raster",
+            )?;
+            let parts = chunks
+                .into_iter()
+                .map(|commands| GraphicProps {
+                    width: scene.width,
+                    height: scene.height,
+                    commands,
+                    fill: None,
+                    stroke: Some(stroke),
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>();
+            prepared_commands += parts.iter().map(|p| p.commands.len()).sum::<usize>();
+            ensure(
+                prepared_commands <= crate::stroke_dash::MAX_DASH_COMMANDS,
+                "semantic stroke drawings exceed the command budget; use SVG/Canvas/raster",
+            )?;
+            output.insert(mark.id.clone(), parts);
             continue;
         }
+        let dash = mark.stroke_dash.as_ref().expect("checked non-empty dash");
         let detailed = dash_geometry_detailed(&mark.geometry, dash, &StrokeDashLimits::default())?;
         let mut parts = vec![];
         if mark.fill.is_some() {
@@ -2647,9 +2683,18 @@ fn prepare_drawings(scene: &Scene) -> Result<PreparedDrawings> {
     }
     Ok(output)
 }
-fn mark_style(mark: &Mark, scene: &Scene, active: Option<&str>) -> Style {
+fn should_dim_mark(mark: &Mark, active_id: &str, active_series: &str) -> bool {
+    if !mark.label.is_empty() {
+        mark.id != active_id && !mark.series.is_empty()
+    } else if !mark.series.is_empty() {
+        !active_series.is_empty() && mark.series != active_series
+    } else {
+        false
+    }
+}
+fn mark_style(mark: &Mark, scene: &Scene, active: Option<(&str, &str)>) -> Style {
     let clip = mark.clip;
-    let dim = active.is_some_and(|id| id != mark.id) && !mark.series.is_empty();
+    let dim = active.is_some_and(|(id, series)| should_dim_mark(mark, id, series));
     Style::new()
         .position(Position::Absolute)
         .left(Length::Px(-clip.map_or(0., |c| c.x)))
@@ -2902,12 +2947,34 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
         .fill(
             glory::ui::graphic()
                 .class("kartis-mark")
-                .drawing(scope.bond(move || mark.with(|m| scene.with(|s| drawing(m, s)))))
+                .drawing(scope.bond(move || {
+                    mark.with(|m| {
+                        scene.with(|s| {
+                            if drawings.with(|parts| parts.contains_key(&m.id)) {
+                                GraphicProps {
+                                    width: s.width,
+                                    height: s.height,
+                                    ..Default::default()
+                                }
+                            } else {
+                                drawing(m, s)
+                            }
+                        })
+                    })
+                }))
                 .style(scope.bond(move || {
                     mark.with(|m| {
                         scene.with(|s| {
                             let mut style = match active_id {
-                                Some(active) => active.with(|id| mark_style(m, s, id.as_deref())),
+                                Some(active) => active.with(|active| {
+                                    mark_style(
+                                        m,
+                                        s,
+                                        active
+                                            .as_ref()
+                                            .map(|(id, series)| (id.as_str(), series.as_str())),
+                                    )
+                                }),
                                 None => mark_style(m, s, None),
                             };
                             if drawings.with(|parts| parts.contains_key(&m.id)) {
@@ -2925,7 +2992,15 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
                     mark.with(|m| {
                         scene.with(|s| {
                             let mut style = match active_id {
-                                Some(active) => active.with(|id| mark_style(m, s, id.as_deref())),
+                                Some(active) => active.with(|active| {
+                                    mark_style(
+                                        m,
+                                        s,
+                                        active
+                                            .as_ref()
+                                            .map(|(id, series)| (id.as_str(), series.as_str())),
+                                    )
+                                }),
                                 None => mark_style(m, s, None),
                             };
                             style.display =
