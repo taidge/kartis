@@ -303,7 +303,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p examples/browser-host/pkg
-          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+          cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify custom Swarm nodes and live network links
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -395,7 +395,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p examples/browser-host/pkg
-          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+          cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify spatial, repeated-domain, and composition Widget suites
         if: matrix.suite == 'spatial-composition'
         env:
@@ -506,7 +506,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p examples/browser-host/pkg
-          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+          cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify native pointer lifecycle
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -627,7 +627,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p examples/browser-host/pkg
-          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+          cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify typed Tree events in Chromium at both DPRs
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -678,7 +678,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p examples/browser-host/pkg
-          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+          cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify native SVG link tooltips at both DPRs
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
