@@ -804,6 +804,13 @@ impl RenderedImage {
         ))
     }
 }
+#[derive(Clone)]
+pub(crate) struct CachedRasterBase {
+    pixels: Pixmap,
+    logical_width: f64,
+    logical_height: f64,
+    used: usize,
+}
 struct Pending {
     pixels: Pixmap,
     logical_width: f64,
@@ -827,6 +834,9 @@ pub struct RasterCanvas {
     pending: Option<Pending>,
     failed: bool,
     prepared_blend: Option<blend_layer::Layers>,
+    resume_base: Option<CachedRasterBase>,
+    capture_base: bool,
+    captured_base: Option<CachedRasterBase>,
 }
 impl RasterCanvas {
     pub fn new(fonts: FontRegistry, options: RasterOptions) -> Result<Self> {
@@ -838,6 +848,9 @@ impl RasterCanvas {
             pending: None,
             failed: false,
             prepared_blend: None,
+            resume_base: None,
+            capture_base: false,
+            captured_base: None,
         })
     }
     pub fn frame(&self) -> Option<&RenderedImage> {
@@ -1697,6 +1710,7 @@ impl Canvas for RasterCanvas {
         self.pending = None;
         self.failed = false;
         let blend = self.prepared_blend.take();
+        let resume = self.resume_base.take();
         let result = (|| {
             self.options.validate()?;
             ensure(
@@ -1713,6 +1727,35 @@ impl Canvas for RasterCanvas {
                     && w * h <= self.options.max_pixels as f64,
                 "raster backing store exceeds pixel budget",
             )?;
+            if let Some(base) = resume {
+                ensure(
+                    blend.is_none()
+                        && base.pixels.width() == w as u32
+                        && base.pixels.height() == h as u32
+                        && base.logical_width == width
+                        && base.logical_height == height,
+                    "raster cached base dimensions mismatch",
+                )?;
+                ensure(
+                    base.used <= self.options.max_operations,
+                    "raster operation budget exceeded",
+                )?;
+                self.pending = Some(Pending {
+                    pixels: base.pixels,
+                    logical_width: width,
+                    logical_height: height,
+                    path: PathBuilder::new(),
+                    clips: Vec::new(),
+                    masks: BTreeMap::new(),
+                    mask_pixels: 0,
+                    mask_key_bytes: 0,
+                    patterns: BTreeMap::new(),
+                    pattern_pixels: 0,
+                    used: base.used,
+                    blend: None,
+                });
+                return Ok(());
+            }
             let used = (w * h) as usize
                 + blend
                     .as_ref()
@@ -1956,6 +1999,15 @@ impl Canvas for RasterCanvas {
                 && pending.blend.as_ref().is_none_or(|b| b.active().is_none()),
             "raster frame discarded after rejected paint or unbalanced clipping",
         )?;
+        if self.capture_base {
+            self.captured_base = Some(CachedRasterBase {
+                pixels: pending.pixels.clone(),
+                logical_width: pending.logical_width,
+                logical_height: pending.logical_height,
+                used: pending.used,
+            });
+            self.capture_base = false;
+        }
         let width = pending.pixels.width();
         let height = pending.pixels.height();
         let mut rgba = pending.pixels.take();
@@ -2005,5 +2057,37 @@ pub fn render_raster_with_blends(
 ) -> Result<RenderedImage> {
     let mut canvas = RasterCanvas::new(fonts.clone(), options.clone())?;
     canvas.render_with_blends(scene, blends)?;
+    Ok(canvas.frame.take().unwrap())
+}
+
+pub(crate) fn render_raster_capturing_base(
+    scene: &Scene,
+    fonts: &FontRegistry,
+    options: &RasterOptions,
+) -> Result<(RenderedImage, CachedRasterBase)> {
+    let mut canvas = RasterCanvas::new(fonts.clone(), options.clone())?;
+    canvas.capture_base = true;
+    canvas.render(scene)?;
+    Ok((
+        canvas.frame.take().unwrap(),
+        canvas.captured_base.take().unwrap(),
+    ))
+}
+
+pub(crate) fn render_raster_over_base(
+    full_scene: &Scene,
+    base_mark_count: usize,
+    base: &CachedRasterBase,
+    fonts: &FontRegistry,
+    options: &RasterOptions,
+) -> Result<RenderedImage> {
+    let mut canvas = RasterCanvas::new(fonts.clone(), options.clone())?;
+    canvas.resume_base = Some(base.clone());
+    super::draw_filtered(
+        full_scene,
+        &mut canvas,
+        &MarkBlends::default(),
+        |item| matches!(item, crate::DrawItem::Mark(i) if i >= base_mark_count),
+    )?;
     Ok(canvas.frame.take().unwrap())
 }
