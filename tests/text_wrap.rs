@@ -241,6 +241,21 @@ fn svg_exports_scene_text_direction_and_default_wrap_handles_long_cjk_paragraphs
     ));
     assert!(auto_svg.contains("direction=\"ltr\" unicode-bidi=\"isolate\">123%</text>"));
 
+    // Non-spacing alphabetic marks (BidiClass::NSM) must be skipped, while
+    // non-alphabetic L-class characters (e.g. Devanagari digits) count as L.
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{064B}مرحبا"),
+        "rtl"
+    );
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{05B0}abc"),
+        "ltr"
+    );
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{0967} שלום"),
+        "ltr"
+    );
+
     let uax9 = include_str!("fixtures/bidi-unicode-16.txt");
     let mut auto_cases = 0usize;
     for row in uax9
