@@ -194,10 +194,50 @@ jobs:
             cargo check --locked --manifest-path "examples/$example/Cargo.toml" --target wasm32-unknown-unknown
           done
 
+  browser-host-package:
+    name: Build shared browser-host WASM package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: '1.95.0'
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
+      - name: Install matching WebAssembly bindings generator
+        shell: bash
+        run: |
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo +1.95.0 install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
+      - name: Build a source-bound browser package
+        shell: bash
+        run: |
+          mkdir -p "${{ runner.temp }}/browser-host-build"
+          python scripts/build-browser-acceptance.py --out="${{ runner.temp }}/browser-host-build/producer" 2>&1 | tee "${{ runner.temp }}/browser-host-build/producer.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-host-producer
+          path: ${{ runner.temp }}/browser-host-build/producer
+          if-no-files-found: error
+          retention-days: 1
+
   gallery:
     name: Chromium gallery rendering
+    needs: browser-host-package
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -253,31 +293,17 @@ jobs:
           node scripts/geo-usa-maps-acceptance.mjs "$TARGET_DIR/geo-usa-maps-ci" "$TARGET_DIR/geo-usa-maps-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-maps-ci/browser.log"
           cargo run --locked --all-features --example geo_usa_streams -- "$TARGET_DIR/geo-usa-streams-ci"
           node scripts/geo-usa-streams-acceptance.mjs "$TARGET_DIR/geo-usa-streams-ci" "$TARGET_DIR/geo-usa-streams-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-streams-ci/browser.log"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
-      - name: Verify USA browser input and editable labels
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Stage shared browser-host package
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
-          cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
-          host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
-          wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
-          mkdir -p "$TARGET_DIR/geo-usa-host-ci"
-          node scripts/geo-usa-host-acceptance.mjs "$TARGET_DIR/geo-usa-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-host-ci/browser.log"
-      - name: Verify repeated-domain WASM and SVG/Canvas consumers
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          mkdir -p "$TARGET_DIR/piecewise-repeated-host-ci"
-          node scripts/piecewise-repeated-wasm-acceptance.mjs "$TARGET_DIR/piecewise-repeated-wasm-ci" 2>&1 | tee "$TARGET_DIR/piecewise-repeated-wasm-ci.log"
-          node scripts/piecewise-repeated-host-acceptance.mjs "$TARGET_DIR/piecewise-repeated-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/piecewise-repeated-host-ci/browser.log"
+          mkdir -p examples/browser-host/pkg
+          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
       - name: Verify custom Swarm nodes and live network links
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -287,145 +313,18 @@ jobs:
           cargo run --locked --all-features --example swarm_custom -- "$TARGET_DIR/swarm-custom-export"
           node scripts/swarm-custom-acceptance.mjs "$TARGET_DIR/swarm-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-custom-ci.log"
           node scripts/network-link-custom-acceptance.mjs "$TARGET_DIR/network-link-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-custom-ci.log"
-      - name: Verify typed Bullet Widget overlays
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/bullet-widgets-acceptance.mjs "$TARGET_DIR/bullet-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-widgets-ci.log"
-      - name: Verify transactional Widget ink composition
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/widget-composition-acceptance.mjs "$TARGET_DIR/widget-composition-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-composition-ci.log"
-      - name: Verify Scene-order live Widget composition
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/ordered-widgets-acceptance.mjs "$TARGET_DIR/ordered-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/ordered-widgets-ci.log"
-      - name: Verify typed HeatMap and Waffle cell Widgets
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/heatmap-widgets-acceptance.mjs "$TARGET_DIR/heatmap-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/heatmap-widgets-ci.log"
-          node scripts/waffle-widgets-acceptance.mjs "$TARGET_DIR/waffle-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-widgets-ci.log"
-      - name: Verify original Stream dot contract and live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/stream-dot-widget-reference.mjs --frozen
-          node scripts/stream-widgets-acceptance.mjs "$TARGET_DIR/stream-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-widgets-ci.log"
-      - name: Verify Waffle group regions and physical ink separation
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/waffle-regions-acceptance.mjs "$TARGET_DIR/waffle-regions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-regions-ci.log"
-      - name: Verify original Scatter node contract and live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/scatter-node-widget-reference.mjs --frozen
-          node scripts/scatter-widgets-acceptance.mjs "$TARGET_DIR/scatter-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/scatter-widgets-ci.log"
-      - name: Verify original Bar component contract and live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/bar-widget-reference.mjs --frozen
-          node scripts/bar-widgets-acceptance.mjs "$TARGET_DIR/bar-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bar-widgets-ci.log"
-      - name: Verify original Bump point contract and live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/bump-point-widget-reference.mjs --frozen
-          node scripts/bump-widgets-acceptance.mjs "$TARGET_DIR/bump-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-widgets-ci.log"
-      - name: Verify original hierarchy component contracts and live nodes
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/hierarchy-node-widget-reference.mjs --frozen
-          node scripts/hierarchy-widgets-acceptance.mjs "$TARGET_DIR/hierarchy-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/hierarchy-widgets-ci.log"
-      - name: Verify original Network node contract and live force components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/network-node-widget-reference.mjs --frozen
-          node scripts/network-widgets-acceptance.mjs "$TARGET_DIR/network-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-widgets-ci.log"
-      - name: Verify original Network link contract and mixed live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/network-link-widget-reference.mjs --frozen
-          node scripts/network-link-widgets-acceptance.mjs "$TARGET_DIR/network-link-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-widgets-ci.log"
-      - name: Verify original Stream function configuration
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/stream-function-reference.mjs --frozen
-          node scripts/stream-functions-acceptance.mjs "$TARGET_DIR/stream-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-functions-ci.log"
-      - name: Verify original Tree function configuration
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/tree-function-reference.mjs --frozen
-          node scripts/tree-functions-acceptance.mjs "$TARGET_DIR/tree-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-functions-ci.log"
-      - name: Verify original Tree activity and live ownership
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/tree-activity-reference.mjs --frozen
-          node scripts/tree-activity-acceptance.mjs "$TARGET_DIR/tree-activity-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-activity-ci.log"
-      - name: Verify original Tree node and link components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/tree-widget-reference.mjs --frozen
-          node scripts/tree-widgets-acceptance.mjs "$TARGET_DIR/tree-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-widgets-ci.log"
-      - name: Verify original Funnel layers and live stage roles
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/funnel-layer-widget-reference.mjs --frozen
-          node scripts/funnel-widgets-acceptance.mjs "$TARGET_DIR/funnel-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/funnel-widgets-ci.log"
-      - name: Verify original Swarm node contract and live components
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/swarm-node-widget-reference.mjs --frozen
-          node scripts/swarm-widgets-acceptance.mjs "$TARGET_DIR/swarm-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-widgets-ci.log"
-      - name: Verify typed Widget raw-value-only updates
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/widget-source-values-acceptance.mjs "$TARGET_DIR/widget-raw-bits-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-raw-bits-ci.log"
-      - name: Verify exact viewport screenshot sampling
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: |
-          node scripts/viewport-capture-acceptance.mjs "$TARGET_DIR/viewport-capture-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/viewport-capture-ci.log"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
       - name: Verify typed CPU image Chart input and Widget rollback
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
           cargo build --locked --manifest-path examples/browser-widget/Cargo.toml --target wasm32-unknown-unknown --release
           widget_target="$(cargo metadata --locked --manifest-path examples/browser-widget/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$widget_target/wasm32-unknown-unknown/release/kartis_widget_fixture.wasm" --target web --out-dir examples/browser-widget/pkg --out-name widget
@@ -446,84 +345,31 @@ jobs:
             ${{ steps.output.outputs.target_dir }}/geo-usa-primitives-ci/**
             ${{ steps.output.outputs.target_dir }}/geo-usa-maps-ci/**
             ${{ steps.output.outputs.target_dir }}/geo-usa-streams-ci/**
-            ${{ steps.output.outputs.target_dir }}/geo-usa-host-ci/**
-            ${{ steps.output.outputs.target_dir }}/piecewise-repeated-host-ci/**
-            ${{ steps.output.outputs.target_dir }}/piecewise-repeated-wasm-ci/**
-            ${{ steps.output.outputs.target_dir }}/piecewise-repeated-wasm-ci.log
             ${{ steps.output.outputs.target_dir }}/node-link-reference-ci.log
             ${{ steps.output.outputs.target_dir }}/swarm-custom-export/**
             ${{ steps.output.outputs.target_dir }}/swarm-custom-ci/**
             ${{ steps.output.outputs.target_dir }}/swarm-custom-ci.log
             ${{ steps.output.outputs.target_dir }}/network-link-custom-ci/**
             ${{ steps.output.outputs.target_dir }}/network-link-custom-ci.log
-            ${{ steps.output.outputs.target_dir }}/bullet-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/bullet-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/widget-composition-ci/**
-            ${{ steps.output.outputs.target_dir }}/widget-composition-ci.log
-            ${{ steps.output.outputs.target_dir }}/ordered-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/ordered-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/heatmap-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/heatmap-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/waffle-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/waffle-widgets-ci.log
             ${{ steps.output.outputs.target_dir }}/raster-chart-bindings-ci/**
             ${{ steps.output.outputs.target_dir }}/raster-chart-bindings-ci.log
-            ${{ steps.output.outputs.target_dir }}/stream-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/stream-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/waffle-regions-ci/**
-            ${{ steps.output.outputs.target_dir }}/waffle-regions-ci.log
-            ${{ steps.output.outputs.target_dir }}/scatter-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/scatter-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/bar-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/bar-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/bump-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/bump-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/hierarchy-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/hierarchy-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/network-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/network-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/network-link-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/network-link-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/stream-functions-ci/**
-            ${{ steps.output.outputs.target_dir }}/stream-functions-ci.log
-            ${{ steps.output.outputs.target_dir }}/tree-functions-ci/**
-            ${{ steps.output.outputs.target_dir }}/tree-functions-ci.log
-            ${{ steps.output.outputs.target_dir }}/tree-activity-ci/**
-            ${{ steps.output.outputs.target_dir }}/tree-activity-ci.log
-            ${{ steps.output.outputs.target_dir }}/tree-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/tree-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/funnel-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/funnel-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/swarm-widgets-ci/**
-            ${{ steps.output.outputs.target_dir }}/swarm-widgets-ci.log
-            ${{ steps.output.outputs.target_dir }}/widget-raw-bits-ci/**
-            ${{ steps.output.outputs.target_dir }}/widget-raw-bits-ci.log
-            ${{ steps.output.outputs.target_dir }}/viewport-capture-ci/**
-            ${{ steps.output.outputs.target_dir }}/viewport-capture-ci.log
           if-no-files-found: warn
           retention-days: 14
 
-  site:
-    name: Showcase build and browser smoke
-    needs: quality
-    if: needs.quality.outputs.site_changed == 'true'
-    uses: ./.github/workflows/site.yml
-    with:
-      ref: ${{ inputs.ref || github.sha }}
-
-  pointer-input:
-    name: Chromium Tree pointer and retained components
+  browser-widgets:
+    name: Chromium browser widgets (${{ matrix.suite }})
+    needs: browser-host-package
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [spatial-composition, chart-widgets, tree-funnel-swarm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: '1.95.0'
-          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -539,19 +385,128 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
-      - name: Build browser fixture from this commit
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Stage shared browser-host package
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
-          cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
-          host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
-          wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
+          mkdir -p examples/browser-host/pkg
+          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
+      - name: Verify spatial, repeated-domain, and composition Widget suites
+        if: matrix.suite == 'spatial-composition'
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
+          mkdir -p "$TARGET_DIR/geo-usa-host-ci" "$TARGET_DIR/piecewise-repeated-host-ci"
+          node scripts/geo-usa-host-acceptance.mjs "$TARGET_DIR/geo-usa-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-host-ci/browser.log"
+          node scripts/piecewise-repeated-wasm-acceptance.mjs "$TARGET_DIR/piecewise-repeated-wasm-ci" 2>&1 | tee "$TARGET_DIR/piecewise-repeated-wasm-ci.log"
+          node scripts/piecewise-repeated-host-acceptance.mjs "$TARGET_DIR/piecewise-repeated-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/piecewise-repeated-host-ci/browser.log"
+          node scripts/bullet-widgets-acceptance.mjs "$TARGET_DIR/bullet-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-widgets-ci.log"
+          node scripts/widget-composition-acceptance.mjs "$TARGET_DIR/widget-composition-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-composition-ci.log"
+          node scripts/ordered-widgets-acceptance.mjs "$TARGET_DIR/ordered-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/ordered-widgets-ci.log"
+          node scripts/widget-source-values-acceptance.mjs "$TARGET_DIR/widget-raw-bits-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-raw-bits-ci.log"
+          node scripts/viewport-capture-acceptance.mjs "$TARGET_DIR/viewport-capture-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/viewport-capture-ci.log"
+      - name: Verify Cartesian and grid live Widget suites
+        if: matrix.suite == 'chart-widgets'
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
+          node scripts/heatmap-widgets-acceptance.mjs "$TARGET_DIR/heatmap-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/heatmap-widgets-ci.log"
+          node scripts/waffle-widgets-acceptance.mjs "$TARGET_DIR/waffle-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-widgets-ci.log"
+          node scripts/stream-dot-widget-reference.mjs --frozen
+          node scripts/stream-widgets-acceptance.mjs "$TARGET_DIR/stream-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-widgets-ci.log"
+          node scripts/waffle-regions-acceptance.mjs "$TARGET_DIR/waffle-regions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-regions-ci.log"
+          node scripts/scatter-node-widget-reference.mjs --frozen
+          node scripts/scatter-widgets-acceptance.mjs "$TARGET_DIR/scatter-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/scatter-widgets-ci.log"
+          node scripts/bar-widget-reference.mjs --frozen
+          node scripts/bar-widgets-acceptance.mjs "$TARGET_DIR/bar-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bar-widgets-ci.log"
+          node scripts/bump-point-widget-reference.mjs --frozen
+          node scripts/bump-widgets-acceptance.mjs "$TARGET_DIR/bump-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-widgets-ci.log"
+          node scripts/stream-function-reference.mjs --frozen
+          node scripts/stream-functions-acceptance.mjs "$TARGET_DIR/stream-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-functions-ci.log"
+      - name: Verify hierarchy, network, Tree, Funnel, and Swarm Widget suites
+        if: matrix.suite == 'tree-funnel-swarm'
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
+          node scripts/hierarchy-node-widget-reference.mjs --frozen
+          node scripts/hierarchy-widgets-acceptance.mjs "$TARGET_DIR/hierarchy-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/hierarchy-widgets-ci.log"
+          node scripts/network-node-widget-reference.mjs --frozen
+          node scripts/network-widgets-acceptance.mjs "$TARGET_DIR/network-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-widgets-ci.log"
+          node scripts/network-link-widget-reference.mjs --frozen
+          node scripts/network-link-widgets-acceptance.mjs "$TARGET_DIR/network-link-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-widgets-ci.log"
+          node scripts/tree-function-reference.mjs --frozen
+          node scripts/tree-functions-acceptance.mjs "$TARGET_DIR/tree-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-functions-ci.log"
+          node scripts/tree-activity-reference.mjs --frozen
+          node scripts/tree-activity-acceptance.mjs "$TARGET_DIR/tree-activity-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-activity-ci.log"
+          node scripts/tree-widget-reference.mjs --frozen
+          node scripts/tree-widgets-acceptance.mjs "$TARGET_DIR/tree-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-widgets-ci.log"
+          node scripts/funnel-layer-widget-reference.mjs --frozen
+          node scripts/funnel-widgets-acceptance.mjs "$TARGET_DIR/funnel-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/funnel-widgets-ci.log"
+          node scripts/swarm-node-widget-reference.mjs --frozen
+          node scripts/swarm-widgets-acceptance.mjs "$TARGET_DIR/swarm-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-widgets-ci.log"
+      - name: Preserve browser widget reports
+        if: ${{ !cancelled() && steps.output.outputs.target_dir != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-widget-reports-${{ matrix.suite }}
+          path: |
+            ${{ steps.output.outputs.target_dir }}/*-ci/**
+            ${{ steps.output.outputs.target_dir }}/*-ci.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  site:
+    name: Showcase build and browser smoke
+    needs: quality
+    if: needs.quality.outputs.site_changed == 'true'
+    uses: ./.github/workflows/site.yml
+    with:
+      ref: ${{ inputs.ref || github.sha }}
+
+  pointer-input:
+    name: Chromium Tree pointer and retained components
+    needs: browser-host-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Locate workspace build output
+        id: output
+        shell: bash
+        run: |
+          cargo metadata --locked --no-deps --format-version 1 |
+            python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Stage shared browser-host package
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
+          mkdir -p examples/browser-host/pkg
+          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
       - name: Verify native pointer lifecycle
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -639,6 +594,7 @@ jobs:
 
   tree-mouse-events:
     name: Chromium Tree typed native events
+    needs: browser-host-package
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -646,10 +602,6 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: '1.95.0'
-          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -665,19 +617,17 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
-      - name: Build the browser fixture
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Stage shared browser-host package
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
-          cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
-          host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
-          wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
+          mkdir -p examples/browser-host/pkg
+          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
       - name: Verify typed Tree events in Chromium at both DPRs
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -695,6 +645,7 @@ jobs:
 
   tree-link-tooltip:
     name: Chromium SVG Tree link tooltips
+    needs: browser-host-package
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -702,10 +653,6 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: '1.95.0'
-          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -721,19 +668,17 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
-      - name: Build the browser fixture
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Stage shared browser-host package
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
-          cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
-          host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
-          wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
+          mkdir -p examples/browser-host/pkg
+          cp "$TARGET_DIR/browser-extensions-ci/producer/pkg/"* examples/browser-host/pkg/
       - name: Verify native SVG link tooltips at both DPRs
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
@@ -775,6 +720,7 @@ jobs:
 
   tree-spring-waffle-functions:
     name: Chromium chart extensions (${{ matrix.suite }})
+    needs: browser-host-package
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -786,11 +732,6 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
-        with:
-          toolchain: '1.95.0'
-          components: clippy
-          targets: wasm32-unknown-unknown
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
@@ -804,25 +745,15 @@ jobs:
         id: output
         shell: bash
         run: |
-          target_dir="$(cargo +1.95.0 metadata --locked --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+          target_dir="$(cargo metadata --locked --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           mkdir -p "$target_dir"
           echo "target_dir=$target_dir" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cargo/bin/wasm-bindgen
-          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
-      - name: Install matching WebAssembly bindings generator
-        shell: bash
-        run: |
-          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo +1.95.0 install wasm-bindgen-cli --version 0.2.130 --locked
-          fi
-      - name: Build a source-bound browser package
+      - name: Stage source-bound browser package
         id: producer
-        env:
-          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
-        shell: bash
-        run: python scripts/build-browser-acceptance.py --out="$TARGET_DIR/browser-extensions-ci/producer" 2>&1 | tee "$TARGET_DIR/browser-extensions-producer.log"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser-host-producer
+          path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
       - name: Verify Tree spring at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:
