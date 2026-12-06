@@ -729,31 +729,36 @@ fn render_plane(
     // Tree source SVG paths themselves own native input. A raster-shaped
     // companion rect would hide their actual node/link DOM provenance.
     let rects = if occludes && !native_tree {
-        let mut temporary = Lease::new(lease.budget.clone());
-        temporary.pixels(pixels)?;
         let context = canvas
             .get_context("2d")
             .map_err(host)?
             .ok_or_else(|| ChartError("ordered hit canvas unavailable".into()))?
             .dyn_into::<web_sys::CanvasRenderingContext2d>()
             .map_err(host)?;
-        let data = context
-            .get_image_data(
-                0.,
-                0.,
-                f64::from(canvas.width()),
-                f64::from(canvas.height()),
-            )
-            .map_err(host)?
-            .data();
-        let rects = alpha_rectangles(
-            &data.0,
-            canvas.width(),
-            canvas.height(),
-            MAX_HIT_RECTS - lease.budget.rects.get(),
-        )?;
-        lease.rects(rects.len())?;
-        rects
+        let probe = hit_scene.as_ref().unwrap_or(scene);
+        if let Some([rx, ry, rw, rh]) = crate::blend::scene_readback_region(
+            probe,
+            [canvas.width(), canvas.height()],
+            request.ratio,
+            request.view,
+        ) {
+            let mut temporary = Lease::new(lease.budget.clone());
+            temporary.pixels(u64::from(rw) * u64::from(rh))?;
+            let data = context
+                .get_image_data(f64::from(rx), f64::from(ry), f64::from(rw), f64::from(rh))
+                .map_err(host)?
+                .data();
+            let mut rects =
+                alpha_rectangles(&data.0, rw, rh, MAX_HIT_RECTS - lease.budget.rects.get())?;
+            for rect in &mut rects {
+                rect.x += rx;
+                rect.y += ry;
+            }
+            lease.rects(rects.len())?;
+            rects
+        } else {
+            vec![]
+        }
     } else {
         vec![]
     };
@@ -862,7 +867,7 @@ fn hit_mask(
     clip.set_attribute("id", &id).map_err(host)?;
     clip.set_attribute("clipPathUnits", "userSpaceOnUse")
         .map_err(host)?;
-    let mut path = String::new();
+    let mut path = String::with_capacity(rects.len().saturating_mul(32));
     use std::fmt::Write;
     let scales = if request.renderer == BrowserRenderer::Canvas {
         [
