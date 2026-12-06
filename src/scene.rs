@@ -800,6 +800,12 @@ impl Scene {
         {
             return None;
         }
+        if self.opacity_groups.is_empty() {
+            return self
+                .paint_marks()
+                .rev()
+                .find(|m| m.opacity > 0. && contains(m, x, y));
+        }
         let groups = self.mark_group_opacities();
         self.paint_marks().rev().find(|m| {
             m.opacity > 0. && groups.get(&m.id).is_none_or(|o| *o > 0.) && contains(m, x, y)
@@ -1280,6 +1286,59 @@ fn dashed_path_hit(geometry: &Geometry, stroke: GraphicStroke, x: f64, y: f64) -
     }
     dash_run_hit(&points, false, stroke, query)
 }
+fn geometry_envelope_contains(geometry: &Geometry, pad: f64, x: f64, y: f64) -> bool {
+    match geometry {
+        Geometry::Rect {
+            x: rx,
+            y: ry,
+            width: w,
+            height: h,
+        } => {
+            *w >= 0.
+                && *h >= 0.
+                && x >= rx - pad
+                && x <= rx + w + pad
+                && y >= ry - pad
+                && y <= ry + h + pad
+        }
+        Geometry::Circle {
+            x: cx,
+            y: cy,
+            radius: r,
+        } => *r >= 0. && (x - cx).abs() <= r + pad && (y - cy).abs() <= r + pad,
+        Geometry::Path(commands) => {
+            if commands.is_empty() {
+                return false;
+            }
+            let mut min_x = f64::INFINITY;
+            let mut min_y = f64::INFINITY;
+            let mut max_x = f64::NEG_INFINITY;
+            let mut max_y = f64::NEG_INFINITY;
+            let mut extend = |p: GraphicPoint| {
+                min_x = min_x.min(p.x);
+                min_y = min_y.min(p.y);
+                max_x = max_x.max(p.x);
+                max_y = max_y.max(p.y);
+            };
+            for cmd in commands {
+                match *cmd {
+                    PathCommand::Move(p) | PathCommand::Line(p) => extend(p),
+                    PathCommand::Cubic { first, second, end } => {
+                        extend(first);
+                        extend(second);
+                        extend(end);
+                    }
+                    PathCommand::Close => {}
+                }
+            }
+            min_x <= max_x
+                && x >= min_x - pad
+                && x <= max_x + pad
+                && y >= min_y - pad
+                && y <= max_y + pad
+        }
+    }
+}
 pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
     if mark.clip_path.as_ref().is_some_and(|c| !c.contains(x, y)) {
         return false;
@@ -1288,44 +1347,49 @@ pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
         return false;
     }
     if let Some(dash) = &mark.stroke_dash {
-        let mut filled = mark.clone();
-        filled.stroke_dash = None;
         // Empty/all-zero arrays are the existing solid geometry, including its
         // legacy picking policy. Ordinary undashed picking remains untouched.
         if dash.normalized().is_ok_and(|dash| dash.segments.is_empty()) {
-            return contains(&filled, x, y);
+            return contains_geometry(&mark.geometry, mark.has_fill(), mark.stroke, x, y);
         }
-        filled.clip_path = None;
-        filled.clip = None; // The original point has already passed both clips.
-        filled.stroke = None;
-        if filled.has_fill() && contains(&filled, x, y) {
+        if mark.has_fill() && contains_geometry(&mark.geometry, true, None, x, y) {
             return true;
         }
         let Some(stroke) = mark.stroke else {
             return false;
         };
+        // Pre-cull against the un-dashed geometry envelope expanded for
+        // miterlimit=4 tips (2 * width) plus the 2px picking tolerance before
+        // expanding adaptive cubic dashes.
+        if !stroke.width.is_finite()
+            || !geometry_envelope_contains(&mark.geometry, stroke.width * 2. + 2.5, x, y)
+        {
+            return false;
+        }
         let Ok(detailed) = crate::dash_geometry_detailed(&mark.geometry, dash, &Default::default())
         else {
             return false;
         };
-        filled.fill = None;
-        filled.fill_paint = None;
-        filled.stroke = Some(stroke);
-        filled.geometry = detailed.stroke_geometry();
-        if dashed_path_hit(&filled.geometry, stroke, x, y) {
+        let stroke_geometry = detailed.stroke_geometry();
+        if dashed_path_hit(&stroke_geometry, stroke, x, y) {
             return true;
         }
-        filled.stroke = None;
-        filled.fill = Some(stroke.color);
         return detailed.dots.iter().any(|dot| {
-            crate::dash_dot_geometry(dot, stroke.width, stroke.cap).is_ok_and(|g| {
-                filled.geometry = g;
-                contains(&filled, x, y)
-            })
+            crate::dash_dot_geometry(dot, stroke.width, stroke.cap)
+                .is_ok_and(|g| contains_geometry(&g, true, None, x, y))
         });
     }
-    let stroke = mark.stroke.map_or(0., |s| s.width / 2. + 2.);
-    match &mark.geometry {
+    contains_geometry(&mark.geometry, mark.has_fill(), mark.stroke, x, y)
+}
+fn contains_geometry(
+    geometry: &Geometry,
+    has_fill: bool,
+    stroke: Option<GraphicStroke>,
+    x: f64,
+    y: f64,
+) -> bool {
+    let stroke = stroke.map_or(0., |s| s.width / 2. + 2.);
+    match geometry {
         Geometry::Rect {
             x: rx,
             y: ry,
@@ -1333,7 +1397,7 @@ pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
             height: h,
         } => {
             let inside = x >= *rx && x <= rx + w && y >= *ry && y <= ry + h;
-            (mark.has_fill() && *w > 0. && *h > 0. && inside)
+            (has_fill && *w > 0. && *h > 0. && inside)
                 || (stroke > 0.
                     && x >= rx - stroke
                     && x <= rx + w + stroke
@@ -1351,7 +1415,7 @@ pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
             radius: r,
         } => {
             let distance = (x - cx).hypot(y - cy);
-            (mark.has_fill() && *r > 0. && distance <= *r)
+            (has_fill && *r > 0. && distance <= *r)
                 || (stroke > 0. && (distance - r).abs() <= stroke)
         }
         Geometry::Path(commands) => {
@@ -1456,7 +1520,7 @@ pub(crate) fn contains(mark: &Mark, x: f64, y: f64) -> bool {
             if active {
                 segment(current, start, false);
             }
-            hit || (mark.has_fill() && winding != 0)
+            hit || (has_fill && winding != 0)
         }
     }
 }
