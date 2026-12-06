@@ -48,7 +48,7 @@ wrapper 先查找标准 `$HOME/.cargo/env`；没有 rustup 时通过官方 HTTPS
 仅通过 PATH 定位工具，不重定向 HOME、CARGO_HOME、target 或临时目录。
 已配好工具的 CI runner 可直接使用 `python3 site/build.py`。
 
-站点不需要 token、binding、API 服务或环境密钥。Pages Git 部署与自定义域名登记独立处理。
+站点不需要 token、binding、API 服务或环境密钥。Pages Git 部署与自定义域名登记独立处理。可在 Cloudflare Pages 控制台 **Settings → Build → Build watch paths** 中将 Include paths 设为 `site/*`（若希望库源码改动同步触发站点更新，可设为 `site/*`、`src/*`、`Cargo.toml`、`Cargo.lock`），使仅涉及测试、文档、示例或 CI 的提交跳过 Pages 构建。
 `.wasm` 应以 `application/wasm` 提供。`_headers` 的 `no-transform` 阻止边缘注入统计脚本，
 JavaScript、CSS、WASM 与绑定 snippets 共同发布到 `assets/<asset_revision>/`，HTML 入口使用同一版本目录。
 revision 核对全部实际运行文件的路径与字节，即使托管方延长缓存时间，也不会将新 JavaScript 与旧 WASM 混用。

@@ -29,11 +29,30 @@ jobs:
     name: Spelling, formatting and workflow syntax
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      site_changed: ${{ steps.changes.outputs.site }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Detect showcase-relevant changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          if [[ "$EVENT_NAME" != "pull_request" && "$EVENT_NAME" != "push" ]] || [[ -z "$BASE_SHA" ]] || [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" HEAD | awk '/^(site\/|src\/|Cargo\.(toml|lock)$|package(-lock)?\.json$|\.github\/workflows\/(site|ci)\.yml$)/ { matched = 1 } END { exit(matched ? 0 : 1) }'; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "site=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
           config: typos.toml
@@ -234,12 +253,18 @@ jobs:
           node scripts/geo-usa-maps-acceptance.mjs "$TARGET_DIR/geo-usa-maps-ci" "$TARGET_DIR/geo-usa-maps-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-maps-ci/browser.log"
           cargo run --locked --all-features --example geo_usa_streams -- "$TARGET_DIR/geo-usa-streams-ci"
           node scripts/geo-usa-streams-acceptance.mjs "$TARGET_DIR/geo-usa-streams-ci" "$TARGET_DIR/geo-usa-streams-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-streams-ci/browser.log"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
       - name: Verify USA browser input and editable labels
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
           cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
           host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
@@ -480,6 +505,8 @@ jobs:
 
   site:
     name: Showcase build and browser smoke
+    needs: quality
+    if: needs.quality.outputs.site_changed == 'true'
     uses: ./.github/workflows/site.yml
     with:
       ref: ${{ inputs.ref || github.sha }}
@@ -512,10 +539,16 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
       - name: Build browser fixture from this commit
         shell: bash
         run: |
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
           cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
           host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
@@ -632,10 +665,16 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
       - name: Build the browser fixture
         shell: bash
         run: |
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
           cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
           host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
@@ -682,10 +721,16 @@ jobs:
         run: |
           cargo metadata --locked --no-deps --format-version 1 |
             python -c 'import json,pathlib,sys; p=pathlib.Path(json.load(sys.stdin)["target_directory"]); p.mkdir(parents=True,exist_ok=True); print("target_dir=" + str(p))' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
       - name: Build the browser fixture
         shell: bash
         run: |
-          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
           cargo build --locked --manifest-path examples/browser-host/Cargo.toml --target wasm32-unknown-unknown --release
           host_target="$(cargo metadata --locked --manifest-path examples/browser-host/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$host_target/wasm32-unknown-unknown/release/kartis_host_fixture.wasm" --target web --out-dir examples/browser-host/pkg --out-name host
@@ -762,7 +807,16 @@ jobs:
           target_dir="$(cargo +1.95.0 metadata --locked --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           mkdir -p "$target_dir"
           echo "target_dir=$target_dir" >> "$GITHUB_OUTPUT"
-      - run: cargo +1.95.0 install wasm-bindgen-cli --version 0.2.130 --locked
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-0.2.130-${{ runner.os }}-${{ runner.arch }}
+      - name: Install matching WebAssembly bindings generator
+        shell: bash
+        run: |
+          if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
+            cargo +1.95.0 install wasm-bindgen-cli --version 0.2.130 --locked
+          fi
       - name: Build a source-bound browser package
         id: producer
         env:
