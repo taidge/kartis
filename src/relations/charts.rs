@@ -231,13 +231,8 @@ impl HierarchyLayout {
         let mut nodes = Vec::with_capacity(self.nodes.len());
         let mut edges = Vec::new();
         for node in &self.nodes {
-            let omitted_focus = self.focus_id.as_deref() == Some(node.id.as_str())
-                && self
-                    .nodes
-                    .iter()
-                    .any(|c| c.parent.as_deref() == Some(node.id.as_str()) && c.visible);
             let mut n = RelationNode::new(&node.id);
-            n.visible = node.visible || omitted_focus;
+            n.visible = node.visible || self.is_omitted_focus(node);
             n.mark_ids = binding.attached(&node.mark_id);
             n.label_indices = node
                 .label_slots
@@ -273,13 +268,8 @@ impl SunburstLayout {
         let mut nodes = Vec::with_capacity(self.nodes.len());
         let mut edges = Vec::new();
         for node in &self.nodes {
-            let omitted_root = node.depth == 0
-                && self.nodes.iter().any(|c| {
-                    c.data.parent.as_deref() == Some(node.data.id.as_str())
-                        && c.mark_index.is_some()
-                });
             let mut n = RelationNode::new(&node.data.id);
-            n.visible = node.mark_index.is_some() || omitted_root;
+            n.visible = node.mark_index.is_some() || (node.depth == 0 && self.omitted_root);
             n.mark_ids = binding.attached(&node.mark_id);
             n.label_indices = node
                 .label_index

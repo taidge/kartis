@@ -114,6 +114,19 @@ impl HierarchyWidgetSource {
             clip_plot: style.clip_plot,
         }
     }
+
+    pub(super) fn is_omitted_focus(
+        &self,
+        focus_id: Option<&str>,
+        node: &HierarchyLayoutNode,
+    ) -> bool {
+        !self.include_focus
+            && focus_id == Some(node.id.as_str())
+            && node.relative_depth == Some(0)
+            && node.value > 0.
+            && !self.hidden.contains(&node.id)
+            && (!self.leaves_only || node.leaf)
+    }
 }
 
 struct Checked<'a> {

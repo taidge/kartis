@@ -881,4 +881,39 @@ fn hierarchy_and_sunburst_relation_adapters_highlight_ancestors_descendants_and_
         .find(|m| m.id == "node:sales")
         .unwrap();
     assert!(sb_eng.opacity > sb_sales.opacity);
+
+    // Explicitly source-hidden focus/root nodes stay hidden in RelationGraph
+    // even when descendants remain drawn and regardless of include_focus/include_root.
+    for include_focus in [true, false] {
+        let mut opts = TreemapLayoutOptions::default();
+        opts.style.include_focus = include_focus;
+        opts.style.hidden.insert("root".into());
+        let hidden_tm = treemap_layout(&config, &data, None, &opts)
+            .unwrap()
+            .relation_layout(&tree_opts)
+            .unwrap();
+        assert!(!hidden_tm.graph().node("root").unwrap().visible);
+        let rel = hidden_tm
+            .graph()
+            .related(
+                Some(&RelationFocus::Node("eng".into())),
+                &tree_opts.mode,
+                &BTreeSet::new(),
+                RelationTraversal::Visible,
+            )
+            .unwrap();
+        assert!(!rel.nodes.contains("root"));
+    }
+    for include_root in [true, false] {
+        let mut opts = SunburstLayoutOptions {
+            include_root,
+            ..Default::default()
+        };
+        opts.hidden.insert("root".into());
+        let hidden_sb = sunburst_layout(&config, &data, &opts)
+            .unwrap()
+            .relation_layout(&tree_opts)
+            .unwrap();
+        assert!(!hidden_sb.graph().node("root").unwrap().visible);
+    }
 }
