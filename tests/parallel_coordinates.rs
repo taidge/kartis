@@ -590,3 +590,105 @@ fn dimensions_records_legends_ticks_and_tooltip_resources_are_bounded() {
         parallel_coordinates_with_options(&c, &dimensions(), &[row], &Default::default()).is_err()
     );
 }
+
+#[test]
+fn categorical_dimensions_project_ordinal_ticks_tooltips_and_pixel_filters() {
+    let c = config();
+    let mut origin =
+        ParallelDimension::categorical("origin", vec!["US".into(), "EU".into(), "JP".into()]);
+    origin.reverse = true;
+    let mut price = ParallelDimension::new("price");
+    price.domain = Some([0., 100.]);
+    let tier = ParallelDimension::categorical("tier", vec!["Core".into()]);
+    let dims = vec![origin, price, tier];
+
+    let r1 = ParallelDatum::new("car-a", vec![None, Some(50.), None])
+        .with_category(&dims, "origin", "EU")
+        .unwrap()
+        .with_category(&dims, "tier", "Core")
+        .unwrap();
+    let r2 = ParallelDatum::new("car-b", vec![None, Some(80.), None])
+        .with_category(&dims, "origin", "US")
+        .unwrap()
+        .with_category(&dims, "tier", "Core")
+        .unwrap();
+    let input = vec![r1, r2];
+
+    let mut controller =
+        ParallelFilterController::new(&c, &dims, &input, &Default::default(), &BTreeMap::new())
+            .unwrap();
+    let scene = &controller.layout().scene;
+    let label_texts: BTreeSet<_> = scene.labels.iter().map(|l| l.text.as_str()).collect();
+    for expected in ["US", "EU", "JP", "Core"] {
+        assert!(label_texts.contains(expected), "missing tick {expected}");
+    }
+    let mark_a = scene
+        .marks
+        .iter()
+        .find(|m| m.id == "parallel:5:car-a")
+        .unwrap();
+    assert!(mark_a.label.contains("origin: EU") && mark_a.label.contains("tier: Core"));
+
+    let pts_a = points(scene, "car-a");
+    let pts_b = points(scene, "car-b");
+    // Reversed 3-category axis maps index 0 ("US") to top (30.) and index 1 ("EU") to midpoint
+    // (170.).
+    close(pts_b[0][1], 30.);
+    close(pts_a[0][1], 170.);
+    // Single-category axis ("Core") maps index 0 to midpoint (170.).
+    close(pts_a[2][1], 170.);
+
+    // Pixel filter around top half [30., 100.] selects only "US" ("car-b").
+    controller
+        .set_pixel_filter("origin", Some([30., 100.]), ParallelFilterMissing::Exclude)
+        .unwrap();
+    let drawn: Vec<_> = controller
+        .layout()
+        .rows
+        .iter()
+        .filter(|r| r.drawn)
+        .map(|r| r.datum.id.as_str())
+        .collect();
+    assert_eq!(drawn, ["car-b"]);
+
+    // Out-of-range, fractional, or conflicting continuous options reject cleanly.
+    assert!(
+        parallel_coordinates_with_options(
+            &c,
+            &dims,
+            &[ParallelDatum::new(
+                "bad",
+                vec![Some(0.5), Some(10.), Some(0.)]
+            )],
+            &Default::default(),
+        )
+        .is_err()
+    );
+    assert!(
+        parallel_coordinates_with_options(
+            &c,
+            &dims,
+            &[ParallelDatum::new(
+                "bad",
+                vec![Some(3.), Some(10.), Some(0.)]
+            )],
+            &Default::default(),
+        )
+        .is_err()
+    );
+    let mut invalid_dim = dims.clone();
+    invalid_dim[0].scale = ScaleKind::Log;
+    assert!(
+        parallel_coordinates_with_options(&c, &invalid_dim, &input, &Default::default()).is_err()
+    );
+    assert!(
+        parallel_layout_with_scale_options(
+            &c,
+            &dims,
+            &input,
+            &Default::default(),
+            &BTreeMap::from([("origin".into(), ParallelScaleOptions::default())]),
+        )
+        .is_err()
+    );
+}
