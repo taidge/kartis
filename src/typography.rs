@@ -213,10 +213,30 @@ fn validate_families(families: &[FontFamily]) -> Result<()> {
     ensure(bytes <= 2048, "font family name budget exceeded")
 }
 
+/// Root SVG and host text directionality. Default preserves legacy `"ltr"`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SceneTextDirection {
+    #[default]
+    Ltr,
+    Rtl,
+    Auto,
+}
+
+impl SceneTextDirection {
+    pub fn css_value(self) -> &'static str {
+        match self {
+            Self::Ltr => "ltr",
+            Self::Rtl => "rtl",
+            Self::Auto => "auto",
+        }
+    }
+}
+
 /// Font declarations travel with a Scene, including retained updates, exports,
 /// hiding and animation. Label keys refer to the corresponding Scene label slot.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneTypography {
+    pub direction: SceneTextDirection,
     pub default: FontOptions,
     pub labels: BTreeMap<usize, FontOptions>,
     /// Sparse opt-in label modes; absent slots retain legacy host behavior.

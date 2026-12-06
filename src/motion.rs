@@ -296,6 +296,7 @@ impl Plan {
         let mut tween_marks = tween.marks.into_iter();
         let mut out = Scene {
             typography: crate::SceneTypography {
+                direction: self.to.typography.direction,
                 default: self.to.typography.default.clone(),
                 legend: self.to.typography.legend.clone(),
                 tooltip: self.to.typography.tooltip.clone(),

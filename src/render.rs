@@ -185,11 +185,12 @@ fn to_svg_inner(
     let mut out = String::with_capacity(256 + scene.marks.len() * 160 + scene.labels.len() * 128);
     write!(
         out,
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" direction=\"ltr\" aria-label=\"{}\" overflow=\"hidden\"{}><title>{}</title><desc>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" direction=\"{}\" aria-label=\"{}\" overflow=\"hidden\"{}><title>{}</title><desc>",
         scene.width,
         scene.height,
         scene.width,
         scene.height,
+        scene.typography.direction.css_value(),
         escape(&scene.title),
         if blends.is_empty() {
             ""

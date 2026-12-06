@@ -197,3 +197,54 @@ fn one_cluster_wider_than_width_is_not_split() {
     .unwrap();
     assert_eq!(result.labels[0].text, text);
 }
+
+#[test]
+fn svg_exports_scene_text_direction_and_default_wrap_handles_long_cjk_paragraphs() {
+    let mut scene = ChartConfig::default().scene().unwrap();
+    assert!(
+        render::to_svg(&scene)
+            .unwrap()
+            .contains("direction=\"ltr\"")
+    );
+    scene.typography.direction = SceneTextDirection::Rtl;
+    assert!(
+        render::to_svg(&scene)
+            .unwrap()
+            .contains("direction=\"rtl\"")
+    );
+    scene.typography.direction = SceneTextDirection::Auto;
+    assert!(
+        render::to_svg(&scene)
+            .unwrap()
+            .contains("direction=\"auto\"")
+    );
+
+    // 242 CJK characters (726 UTF-8 bytes <= MAX_LABEL_BYTES) require > 2,048
+    // prefix measurements under full non-monotonic advance scanning.
+    let paragraph = "数据可视化排版测试段落".repeat(22);
+    let options = TextWrapOptions {
+        mode: TextWrapMode::Graphemes,
+        max_width: 80.,
+        ..Default::default()
+    };
+    assert!(
+        wrap_label(
+            &label(&paragraph),
+            &ResolvedFont::default(),
+            &TextWrapOptions {
+                max_measurements: 2048,
+                ..options.clone()
+            },
+            &mut measure,
+        )
+        .is_err()
+    );
+    let wrapped = wrap_label(
+        &label(&paragraph),
+        &ResolvedFont::default(),
+        &options,
+        &mut measure,
+    )
+    .unwrap();
+    assert!(wrapped.labels.len() > 20);
+}

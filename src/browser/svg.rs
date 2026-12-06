@@ -640,6 +640,11 @@ impl RetainedSvg {
             "viewBox",
             &format!("0 0 {} {}", scene.width, scene.height),
         )?;
+        attr(
+            &self.root,
+            "direction",
+            scene.typography.direction.css_value(),
+        )?;
         attr(&self.root, "aria-label", &scene.title)?;
         text(&self.title, &scene.title);
         let description: String = scene
