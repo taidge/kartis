@@ -417,8 +417,19 @@ fn split_visual(
     } else {
         let mut base = model.visible_scene().into_owned();
         if let Some(id) = active_highlight_id(model, highlight) {
+            let active_series = model
+                .datum(id)
+                .map(|m| m.series.as_str())
+                .unwrap_or_default();
             for mark in &mut base.marks {
-                if !mark.label.is_empty() && mark.id != id {
+                let dim = if !mark.label.is_empty() {
+                    mark.id != id
+                } else if !mark.series.is_empty() {
+                    !active_series.is_empty() && mark.series != active_series
+                } else {
+                    false
+                };
+                if dim {
                     mark.opacity *= 0.35;
                 }
             }
