@@ -80,6 +80,8 @@ pub struct ParallelDimension {
     /// None uses id; an empty string suppresses the caption. AxisOptions.legend
     /// overrides this caption when supplied.
     pub label: Option<String>,
+    /// Explicit ordered categories for ordinal parallel axes (mapped to `0..n`).
+    pub categories: Option<Vec<String>>,
     pub domain: Option<[f64; 2]>,
     pub scale: ScaleKind,
     pub reverse: bool,
@@ -94,6 +96,7 @@ impl ParallelDimension {
         Self {
             id: id.into(),
             label: None,
+            categories: None,
             domain: None,
             scale: ScaleKind::Linear,
             reverse: false,
@@ -102,6 +105,22 @@ impl ParallelDimension {
             style: Default::default(),
             value_format: None,
         }
+    }
+    pub fn categorical(id: impl Into<String>, categories: Vec<String>) -> Self {
+        Self {
+            categories: Some(categories),
+            ..Self::new(id)
+        }
+    }
+    pub fn category_index(&self, category: &str) -> Result<f64> {
+        let cats = self
+            .categories
+            .as_ref()
+            .ok_or_else(|| ChartError("parallel dimension is not categorical".into()))?;
+        cats.iter()
+            .position(|item| item == category)
+            .map(|idx| idx as f64)
+            .ok_or_else(|| ChartError("unknown category for parallel dimension".into()))
     }
 }
 
@@ -169,6 +188,23 @@ impl ParallelDatum {
             group: None,
             values,
         }
+    }
+    pub fn with_category(
+        mut self,
+        dimensions: &[ParallelDimension],
+        dimension_id: &str,
+        category: &str,
+    ) -> Result<Self> {
+        ensure(
+            self.values.len() == dimensions.len(),
+            "parallel record length does not match dimensions",
+        )?;
+        let index = dimensions
+            .iter()
+            .position(|d| d.id == dimension_id)
+            .ok_or_else(|| ChartError("unknown parallel dimension".into()))?;
+        self.values[index] = Some(dimensions[index].category_index(category)?);
+        Ok(self)
     }
 }
 impl From<&ParallelRecord> for ParallelDatum {
@@ -393,9 +429,41 @@ fn axis(
     };
     let mut options = d.axis.clone();
     options.legend = None;
+    let category_ticks = if let Some(cats) = &d.categories {
+        let raw = options
+            .tick_values
+            .clone()
+            .unwrap_or_else(|| (0..cats.len()).map(|i| i as f64).collect());
+        let mut seen = BTreeSet::new();
+        let mut indices = Vec::with_capacity(raw.len());
+        for value in &raw {
+            ensure(
+                value.is_finite()
+                    && *value >= 0.
+                    && value.fract() == 0.
+                    && (*value as usize) < cats.len(),
+                "categorical parallel axis tick is out of range",
+            )?;
+            let canonical = if *value == 0. { 0. } else { *value };
+            if seen.insert(canonical.to_bits()) {
+                indices.push(canonical as usize);
+            }
+        }
+        options.tick_values = Some(raw);
+        Some((cats.as_slice(), indices))
+    } else {
+        None
+    };
     let mut layer = c.scene()?;
     let axis_id = format!("parallel-axis:{}:{}", d.id.len(), d.id);
     crate::axes::axis(&mut layer, &local, scale, side, &options, &axis_id)?;
+    if let Some((cats, indices)) = category_ticks
+        && options.visible
+    {
+        for (label, &cat_idx) in layer.labels.iter_mut().zip(&indices) {
+            label.text = cats[cat_idx].clone();
+        }
+    }
     let grid_prefix = format!("{axis_id}-grid-");
     let mut grid_indices = Vec::new();
     for mut mark in layer.marks {
@@ -463,11 +531,15 @@ fn tooltip(
     };
     for (index, d) in dimensions.iter().take(o.tooltip_dimensions).enumerate() {
         let value = if let Some(value) = row.values[index] {
-            let format = d.value_format.as_ref().unwrap_or(&d.axis.format);
-            if *format == ValueFormat::Auto && scales[index].scale.kind() == ScaleKind::Utc {
-                ValueFormat::Utc.format(value)?
+            if let Some(cats) = &d.categories {
+                cats[value as usize].clone()
             } else {
-                format.format(value)?
+                let format = d.value_format.as_ref().unwrap_or(&d.axis.format);
+                if *format == ValueFormat::Auto && scales[index].scale.kind() == ScaleKind::Utc {
+                    ValueFormat::Utc.format(value)?
+                } else {
+                    format.format(value)?
+                }
             }
         } else {
             o.missing_text.clone()
@@ -554,6 +626,17 @@ fn build_parallel_selected(
             d.label.as_ref().is_none_or(|v| v.len() <= 1024),
             "parallel dimension label budget exceeded",
         )?;
+        if let Some(cats) = &d.categories {
+            ensure(
+                !cats.is_empty() && cats.len() <= 256,
+                "parallel categorical dimension needs 1..=256 categories",
+            )?;
+            crate::scales::BandScale::new(cats.clone(), [0., 1.], 0.)?;
+            ensure(
+                d.domain.is_none() && d.scale == ScaleKind::Linear && d.value_format.is_none(),
+                "categorical parallel dimension cannot set numeric domain, scale kind, or value format",
+            )?;
+        }
         ensure(
             profiles.is_some() || !matches!(d.scale, ScaleKind::Utc),
             "parallel dimensions support linear/log/symlog scales",
@@ -569,6 +652,12 @@ fn build_parallel_selected(
             profiles.keys().all(|id| dimension_ids.contains(id)),
             "parallel scale profile refers to an unknown dimension",
         )?;
+        ensure(
+            dimensions
+                .iter()
+                .all(|d| d.categories.is_none() || !profiles.contains_key(&d.id)),
+            "categorical parallel dimension cannot use continuous scale options",
+        )?;
     }
     let mut record_ids = BTreeSet::new();
     let mut series = BTreeMap::<String, (bool, String)>::new();
@@ -581,6 +670,14 @@ fn build_parallel_selected(
                 && row.values.iter().flatten().all(|v| v.is_finite()),
             "invalid parallel record values or dimensions",
         )?;
+        for (dim, val) in dimensions.iter().zip(&row.values) {
+            if let (Some(cats), Some(v)) = (&dim.categories, val) {
+                ensure(
+                    *v >= 0. && v.fract() == 0. && (*v as usize) < cats.len(),
+                    "parallel categorical value must be an in-range integer category index",
+                )?;
+            }
+        }
         if o.missing == ParallelMissing::Error {
             ensure(
                 row.values.iter().all(Option::is_some),
@@ -623,7 +720,17 @@ fn build_parallel_selected(
             ParallelLayout::Horizontal => [c.height - c.margin.bottom, c.margin.top],
             ParallelLayout::Vertical => [c.margin.left, c.width - c.margin.right],
         };
-        let (source_domain, scale) = if let Some(profile) = profiles.and_then(|p| p.get(&d.id)) {
+        let (source_domain, scale) = if let Some(cats) = &d.categories {
+            if d.reverse {
+                range.reverse();
+            }
+            let domain = if cats.len() == 1 {
+                [-0.5, 0.5]
+            } else {
+                [0., (cats.len() - 1) as f64]
+            };
+            (domain, ChartScale::new(ScaleKind::Linear, domain, range)?)
+        } else if let Some(profile) = profiles.and_then(|p| p.get(&d.id)) {
             let mut domain = inferred_domain(profile.scale.kind, index, rows, o, true);
             for (end, explicit) in domain.iter_mut().zip(profile.bounds) {
                 if let Some(value) = explicit {
@@ -647,14 +754,15 @@ fn build_parallel_selected(
             )
         };
         if d.axis.visible || d.axis.grid {
-            requested_ticks +=
-                if let Some(ticks) = crate::axes::calendar_axis_ticks(&scale, &d.axis)? {
-                    ticks.len()
-                } else if let Some(ticks) = &d.axis.tick_values {
-                    ticks.len()
-                } else {
-                    scale.ticks(d.axis.tick_count).len()
-                };
+            requested_ticks += if let Some(cats) = &d.categories {
+                d.axis.tick_values.as_ref().map_or(cats.len(), Vec::len)
+            } else if let Some(ticks) = crate::axes::calendar_axis_ticks(&scale, &d.axis)? {
+                ticks.len()
+            } else if let Some(ticks) = &d.axis.tick_values {
+                ticks.len()
+            } else {
+                scale.ticks(d.axis.tick_count).len()
+            };
             ensure(
                 requested_ticks <= MAX_PARALLEL_AXIS_TICKS,
                 "parallel axis tick budget exceeded",
