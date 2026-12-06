@@ -103,7 +103,7 @@ impl TimeZone {
 /// Version of the opt-in compiled IANA database; never fetched at runtime.
 #[cfg(feature = "timezone")]
 pub fn iana_time_database_version() -> Option<&'static str> {
-    jiff_tzdb::VERSION
+    Some(jiff_tzdb::VERSION)
 }
 
 /// Inclusive integral-millisecond bounds for named zone formatting. UTC and
