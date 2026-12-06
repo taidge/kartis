@@ -9,33 +9,27 @@ pub(super) struct Animation {
 }
 
 impl BrowserChart {
-    /// Animate geometry and artistic blend modes together. Use an empty profile
-    /// to fade from the current artistic modes to normal compositing.
-    pub fn animate_to_with_blends(&self, scene: Scene, modes: MarkBlends) -> Result<()> {
-        self.handle().animate_to_with_blends(scene, modes)
-    }
+    forward_to_handle! {
+        /// Animate geometry and artistic blend modes together. Use an empty profile
+        /// to fade from the current artistic modes to normal compositing.
+        pub fn animate_to_with_blends(&self, scene: Scene, modes: MarkBlends) -> Result<()>;
 
-    /// Animate a new Scene and immediately bind its current business data.
-    pub fn animate_to_with_interaction_and_blends(
-        &self,
-        scene: Scene,
-        interaction: InteractionBinding,
-        modes: MarkBlends,
-    ) -> Result<()> {
-        self.handle()
-            .animate_to_with_interaction_and_blends(scene, interaction, modes)
-    }
+        /// Animate a new Scene and immediately bind its current business data.
+        pub fn animate_to_with_interaction_and_blends(
+            &self,
+            scene: Scene,
+            interaction: InteractionBinding,
+            modes: MarkBlends,
+        ) -> Result<()>;
 
-    /// Animate a Scene with explicit contour correspondence and blend modes.
-    /// Requires a Properties animation profile.
-    pub fn animate_to_with_contours_and_blends(
-        &self,
-        scene: Scene,
-        contours: motion::ContourBindings,
-        modes: MarkBlends,
-    ) -> Result<()> {
-        self.handle()
-            .animate_to_with_contours_and_blends(scene, contours, modes)
+        /// Animate a Scene with explicit contour correspondence and blend modes.
+        /// Requires a Properties animation profile.
+        pub fn animate_to_with_contours_and_blends(
+            &self,
+            scene: Scene,
+            contours: motion::ContourBindings,
+            modes: MarkBlends,
+        ) -> Result<()>;
     }
 }
 

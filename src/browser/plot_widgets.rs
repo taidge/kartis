@@ -470,20 +470,58 @@ impl BrowserChart {
         )
     }
 
-    pub fn set_scene_widgets_in_scene<T: Clone + PartialEq + 'static>(
-        &self,
-        composition: SceneWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle().set_scene_widgets_in_scene(composition)
-    }
-
-    pub fn set_layout_with_scene_widgets_in_scene<T: Clone + PartialEq + 'static>(
-        &self,
-        candidate: SceneInteraction,
-        composition: SceneWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle()
-            .set_layout_with_scene_widgets_in_scene(candidate, composition)
+    forward_to_handle! {
+        pub fn set_scene_widgets_in_scene[T: Clone + PartialEq + 'static](
+            &self,
+            composition: SceneWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_layout_with_scene_widgets_in_scene[T: Clone + PartialEq + 'static](
+            &self,
+            candidate: SceneInteraction,
+            composition: SceneWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_scene_widgets_composed[T: Clone + PartialEq + 'static](
+            &self,
+            composition: SceneWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_layout_with_scene_widgets_composed[T: Clone + PartialEq + 'static](
+            &self,
+            candidate: SceneInteraction,
+            composition: SceneWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_plot_widgets_in_scene[T: Clone + PartialEq + 'static](
+            &self,
+            composition: PlotWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_layout_with_plot_widgets_in_scene[T: Clone + PartialEq + 'static](
+            &self,
+            candidate: SceneInteraction,
+            composition: PlotWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_plot_widgets_composed[T: Clone + PartialEq + 'static](
+            &self,
+            composition: PlotWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_layout_with_plot_widgets_composed[T: Clone + PartialEq + 'static](
+            &self,
+            candidate: SceneInteraction,
+            composition: PlotWidgetsComposition<T>,
+        ) -> Result<()>;
+        pub fn set_plot_widgets_data[T: Clone + PartialEq + 'static](
+            &self,
+            data: PlotWidgetsData<T>,
+        ) -> Result<()>;
+        pub fn set_layout_with_plot_widgets_data[T: Clone + PartialEq + 'static](
+            &self,
+            candidate: SceneInteraction,
+            data: PlotWidgetsData<T>,
+        ) -> Result<()>;
+        pub fn set_plot_widgets(&self, layout: PlotWidgetsLayout) -> Result<()>;
+        pub fn set_layout_with_plot_widgets(
+            &self,
+            candidate: SceneInteraction,
+            slots: PlotWidgetsLayout,
+        ) -> Result<()>;
     }
 
     /// Mount a strict Scene component composition above the native SVG or
@@ -508,22 +546,6 @@ impl BrowserChart {
         )
     }
 
-    pub fn set_scene_widgets_composed<T: Clone + PartialEq + 'static>(
-        &self,
-        composition: SceneWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle().set_scene_widgets_composed(composition)
-    }
-
-    pub fn set_layout_with_scene_widgets_composed<T: Clone + PartialEq + 'static>(
-        &self,
-        candidate: SceneInteraction,
-        composition: SceneWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle()
-            .set_layout_with_scene_widgets_composed(candidate, composition)
-    }
-
     /// Insert real Widgets at their authored source Mark positions, including
     /// shared opacity groups. Native pixel-shaped hit targets prevent later
     /// renderer ink from clicking through to a covered Widget.
@@ -544,20 +566,6 @@ impl BrowserChart {
                 factory: composition_factory(factory),
             }),
         )
-    }
-    pub fn set_plot_widgets_in_scene<T: Clone + PartialEq + 'static>(
-        &self,
-        composition: PlotWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle().set_plot_widgets_in_scene(composition)
-    }
-    pub fn set_layout_with_plot_widgets_in_scene<T: Clone + PartialEq + 'static>(
-        &self,
-        candidate: SceneInteraction,
-        composition: PlotWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle()
-            .set_layout_with_plot_widgets_in_scene(candidate, composition)
     }
     /// Mount a strict Widget composition. Real children are built while hidden
     /// before the first filtered paint. Replaced physical mark ink is omitted;
@@ -582,22 +590,6 @@ impl BrowserChart {
         )
     }
 
-    pub fn set_plot_widgets_composed<T: Clone + PartialEq + 'static>(
-        &self,
-        composition: PlotWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle().set_plot_widgets_composed(composition)
-    }
-
-    pub fn set_layout_with_plot_widgets_composed<T: Clone + PartialEq + 'static>(
-        &self,
-        candidate: SceneInteraction,
-        composition: PlotWidgetsComposition<T>,
-    ) -> Result<()> {
-        self.handle()
-            .set_layout_with_plot_widgets_composed(candidate, composition)
-    }
-
     /// Mount measured Glory Widgets with owned, typed metadata. Each child's
     /// frame and data follow the same accepted slot row without remounting.
     /// Subsequent packets must keep this metadata type, including empty packets.
@@ -620,22 +612,6 @@ impl BrowserChart {
                 factory: typed_factory(factory),
             }),
         )
-    }
-
-    pub fn set_plot_widgets_data<T: Clone + PartialEq + 'static>(
-        &self,
-        data: PlotWidgetsData<T>,
-    ) -> Result<()> {
-        self.handle().set_plot_widgets_data(data)
-    }
-
-    pub fn set_layout_with_plot_widgets_data<T: Clone + PartialEq + 'static>(
-        &self,
-        candidate: SceneInteraction,
-        data: PlotWidgetsData<T>,
-    ) -> Result<()> {
-        self.handle()
-            .set_layout_with_plot_widgets_data(candidate, data)
     }
 
     /// Mount real Glory Widgets in caller-measured slots above either browser
@@ -663,18 +639,6 @@ impl BrowserChart {
                 factory: plain_factory(factory),
             }),
         )
-    }
-
-    pub fn set_plot_widgets(&self, layout: PlotWidgetsLayout) -> Result<()> {
-        self.handle().set_plot_widgets(layout)
-    }
-
-    pub fn set_layout_with_plot_widgets(
-        &self,
-        candidate: SceneInteraction,
-        slots: PlotWidgetsLayout,
-    ) -> Result<()> {
-        self.handle().set_layout_with_plot_widgets(candidate, slots)
     }
 }
 

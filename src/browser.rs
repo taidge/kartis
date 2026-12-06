@@ -17,6 +17,48 @@ use web_sys::{
 use crate::annotations::ZoomTransform;
 use crate::surface::{SurfaceEvent, SurfaceInput, SurfaceModel, SurfaceOptions};
 use crate::*;
+
+macro_rules! forward_to_handle {
+    () => {};
+    (
+        $(#[$meta:meta])*
+        pub fn $name:ident [ $($generics:tt)+ ] (&self $(, $arg:ident : $ty:ty)* $(,)?) $(-> $ret:ty)? ;
+        $($rest:tt)*
+    ) => {
+        $(#[$meta])*
+        pub fn $name<$($generics)+>(&self $(, $arg: $ty)*) $(-> $ret)? {
+            self.handle().$name($($arg),*)
+        }
+        forward_to_handle!($($rest)*);
+    };
+    (
+        $(#[$meta:meta])*
+        pub fn $name:ident (&self $(, $arg:ident : $ty:ty)* $(,)?) $(-> $ret:ty)? ;
+        $($rest:tt)*
+    ) => {
+        $(#[$meta])*
+        pub fn $name(&self $(, $arg: $ty)*) $(-> $ret)? {
+            self.handle().$name($($arg),*)
+        }
+        forward_to_handle!($($rest)*);
+    };
+}
+
+macro_rules! forward_to_inner {
+    () => {};
+    (
+        $(#[$meta:meta])*
+        pub fn $name:ident (&self $(, $arg:ident : $ty:ty)* $(,)?) $(-> $ret:ty)? ;
+        $($rest:tt)*
+    ) => {
+        $(#[$meta])*
+        pub fn $name(&self $(, $arg: $ty)*) $(-> $ret)? {
+            self.inner.$name($($arg),*)
+        }
+        forward_to_inner!($($rest)*);
+    };
+}
+
 mod blend_motion;
 mod blends;
 mod datum_outline;
@@ -1306,48 +1348,16 @@ impl BrowserChart {
         self.engine
             .try_enqueue(Input::PropertySprings(spring, presence))
     }
-    pub fn set_scene(&self, scene: Scene) -> Result<()> {
-        self.handle().set_scene(scene)
-    }
-    pub fn set_scene_with_interaction(
-        &self,
-        scene: Scene,
-        binding: InteractionBinding,
-    ) -> Result<()> {
-        self.handle().set_scene_with_interaction(scene, binding)
-    }
-    pub fn set_layout(&self, candidate: SceneInteraction) -> Result<()> {
-        self.handle().set_layout(candidate)
-    }
-    pub fn set_layout_with_blends(
-        &self,
-        candidate: SceneInteraction,
-        blends: MarkBlends,
-    ) -> Result<()> {
-        self.handle().set_layout_with_blends(candidate, blends)
-    }
-    pub fn animate_to_with_interaction(
-        &self,
-        scene: Scene,
-        binding: InteractionBinding,
-    ) -> Result<()> {
-        self.handle().animate_to_with_interaction(scene, binding)
-    }
-    pub fn animate_to(&self, scene: Scene) -> Result<()> {
-        self.handle().animate_to(scene)
-    }
-    pub fn animate_to_with_contours(
-        &self,
-        scene: Scene,
-        bindings: motion::ContourBindings,
-    ) -> Result<()> {
-        self.handle().animate_to_with_contours(scene, bindings)
-    }
-    pub fn snapshot(&self) -> Result<BrowserSnapshot> {
-        self.handle().snapshot()
-    }
-    pub fn flush(&self) -> Result<()> {
-        self.handle().flush()
+    forward_to_handle! {
+        pub fn set_scene(&self, scene: Scene) -> Result<()>;
+        pub fn set_scene_with_interaction(&self, scene: Scene, binding: InteractionBinding) -> Result<()>;
+        pub fn set_layout(&self, candidate: SceneInteraction) -> Result<()>;
+        pub fn set_layout_with_blends(&self, candidate: SceneInteraction, blends: MarkBlends) -> Result<()>;
+        pub fn animate_to_with_interaction(&self, scene: Scene, binding: InteractionBinding) -> Result<()>;
+        pub fn animate_to(&self, scene: Scene) -> Result<()>;
+        pub fn animate_to_with_contours(&self, scene: Scene, bindings: motion::ContourBindings) -> Result<()>;
+        pub fn snapshot(&self) -> Result<BrowserSnapshot>;
+        pub fn flush(&self) -> Result<()>;
     }
     pub fn stop(&self) {
         self.engine.stop();

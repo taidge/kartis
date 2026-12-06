@@ -354,63 +354,29 @@ impl BrowserFunnel {
     pub fn stop(&self) {
         self.driver.stop();
     }
-    pub fn source_generation(&self) -> Result<u64> {
-        self.handle().source_generation()
-    }
-    pub fn svg_layer_frame(&self, key: &str) -> Result<Option<BrowserFunnelSvgLayerFrame>> {
-        self.handle().svg_layer_frame(key)
-    }
-    pub fn set_source(&self, source: Vec<FunnelDatum>) -> Result<()> {
-        self.handle().set_source(source)
-    }
-    pub fn set_config(&self, config: ChartConfig) -> Result<()> {
-        self.handle().set_config(config)
-    }
-    pub fn set_options(&self, options: FunnelLayoutOptions) -> Result<()> {
-        self.handle().set_options(options)
-    }
-    pub fn set_svg_program(&self, program: BrowserFunnelSvgProgram) -> Result<()> {
-        self.handle().set_svg_program(program)
-    }
-    pub fn set_current_part(&self, id: Option<&CategoryKey>) -> Result<()> {
-        self.handle().set_current_part(id)
-    }
-    pub fn set_view(&self, view: ZoomTransform) -> Result<()> {
-        self.handle().set_view(view)
-    }
-    pub fn set_hidden(&self, hidden: BTreeSet<String>) -> Result<()> {
-        self.handle().set_hidden(hidden)
-    }
-    pub fn resize(&self, width: f64, height: f64) -> Result<()> {
-        self.handle().resize(width, height)
-    }
-    pub fn refresh(&self) -> Result<()> {
-        self.handle().refresh()
-    }
-    pub fn set_mouse_handlers(&self, handlers: BrowserFunnelMouseHandlers) -> Result<()> {
-        self.handle().set_mouse_handlers(handlers)
-    }
-    pub fn clear_mouse_handlers(&self) -> Result<()> {
-        self.handle().clear_mouse_handlers()
-    }
-    pub fn set_tooltip_options(&self, options: tooltip::BrowserFunnelTooltipOptions) -> Result<()> {
-        self.handle().set_tooltip_options(options)
-    }
-    pub fn set_tooltip_component<W: glory::Widget + 'static>(
-        &self,
-        revision: u64,
-        factory: impl FnMut(tooltip::BrowserFunnelTooltipComponentContext) -> Result<W> + 'static,
-    ) -> Result<()> {
-        self.handle().set_tooltip_component(revision, factory)
-    }
-    pub fn clear_tooltip_component(&self) -> Result<()> {
-        self.handle().clear_tooltip_component()
-    }
-    pub fn reset_tooltip(&self) -> Result<()> {
-        self.handle().reset_tooltip()
-    }
-    pub fn tooltip(&self) -> Result<Option<tooltip::FunnelTooltipFrame>> {
-        self.handle().tooltip()
+    forward_to_handle! {
+        pub fn source_generation(&self) -> Result<u64>;
+        pub fn svg_layer_frame(&self, key: &str) -> Result<Option<BrowserFunnelSvgLayerFrame>>;
+        pub fn set_source(&self, source: Vec<FunnelDatum>) -> Result<()>;
+        pub fn set_config(&self, config: ChartConfig) -> Result<()>;
+        pub fn set_options(&self, options: FunnelLayoutOptions) -> Result<()>;
+        pub fn set_svg_program(&self, program: BrowserFunnelSvgProgram) -> Result<()>;
+        pub fn set_current_part(&self, id: Option<&CategoryKey>) -> Result<()>;
+        pub fn set_view(&self, view: ZoomTransform) -> Result<()>;
+        pub fn set_hidden(&self, hidden: BTreeSet<String>) -> Result<()>;
+        pub fn resize(&self, width: f64, height: f64) -> Result<()>;
+        pub fn refresh(&self) -> Result<()>;
+        pub fn set_mouse_handlers(&self, handlers: BrowserFunnelMouseHandlers) -> Result<()>;
+        pub fn clear_mouse_handlers(&self) -> Result<()>;
+        pub fn set_tooltip_options(&self, options: tooltip::BrowserFunnelTooltipOptions) -> Result<()>;
+        pub fn set_tooltip_component[W: glory::Widget + 'static](
+            &self,
+            revision: u64,
+            factory: impl FnMut(tooltip::BrowserFunnelTooltipComponentContext) -> Result<W> + 'static,
+        ) -> Result<()>;
+        pub fn clear_tooltip_component(&self) -> Result<()>;
+        pub fn reset_tooltip(&self) -> Result<()>;
+        pub fn tooltip(&self) -> Result<Option<tooltip::FunnelTooltipFrame>>;
     }
 }
 impl Drop for BrowserFunnel {

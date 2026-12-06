@@ -323,69 +323,35 @@ impl<D: 'static> BrowserWaffleData<D> {
             marker: PhantomData,
         }
     }
-    pub fn snapshot(&self) -> Result<BrowserWaffleDataSnapshot<D>> {
-        self.handle().snapshot()
-    }
     pub fn flush(&self) -> Result<()> {
         self.inner.flush()
     }
     pub fn stop(&self) {
         self.inner.stop();
     }
-    pub fn set_source(&self, v: Vec<WaffleDatum<D>>) -> Result<()> {
-        self.handle().set_source(v)
-    }
-    pub fn set_config(&self, v: ChartConfig) -> Result<()> {
-        self.handle().set_config(v)
-    }
-    pub fn set_options(&self, v: WaffleLayoutOptions) -> Result<()> {
-        self.handle().set_options(v)
-    }
-    pub fn set_svg_program(&self, v: BrowserWaffleDataSvgProgram<D>) -> Result<()> {
-        self.handle().set_svg_program(v)
-    }
-    pub fn set_view(&self, v: ZoomTransform) -> Result<()> {
-        self.handle().set_view(v)
-    }
-    pub fn set_hidden(&self, v: BTreeSet<String>) -> Result<()> {
-        self.handle().set_hidden(v)
-    }
-    pub fn resize(&self, w: f64, h: f64) -> Result<()> {
-        self.handle().resize(w, h)
-    }
-    pub fn refresh(&self) -> Result<()> {
-        self.handle().refresh()
-    }
-    pub fn source_generation(&self) -> Result<u64> {
-        self.handle().source_generation()
-    }
-    pub fn svg_layer_frame(&self, key: &str) -> Result<Option<BrowserWaffleDataSvgLayerFrame<D>>> {
-        self.handle().svg_layer_frame(key)
-    }
-    pub fn set_mouse_handlers(&self, v: BrowserWaffleDataMouseHandlers<D>) -> Result<()> {
-        self.handle().set_mouse_handlers(v)
-    }
-    pub fn clear_mouse_handlers(&self) -> Result<()> {
-        self.handle().clear_mouse_handlers()
-    }
-    pub fn set_tooltip_options(&self, v: tooltip::BrowserWaffleTooltipOptions) -> Result<()> {
-        self.handle().set_tooltip_options(v)
-    }
-    pub fn set_tooltip_component<W: glory::Widget + 'static>(
-        &self,
-        revision: u64,
-        factory: impl FnMut(BrowserWaffleDataTooltipComponentContext<D>) -> Result<W> + 'static,
-    ) -> Result<()> {
-        self.handle().set_tooltip_component(revision, factory)
-    }
-    pub fn clear_tooltip_component(&self) -> Result<()> {
-        self.handle().clear_tooltip_component()
-    }
-    pub fn reset_tooltip(&self) -> Result<()> {
-        self.handle().reset_tooltip()
-    }
-    pub fn tooltip(&self) -> Result<Option<WaffleDataTooltipFrame<D>>> {
-        self.handle().tooltip()
+    forward_to_handle! {
+        pub fn snapshot(&self) -> Result<BrowserWaffleDataSnapshot<D>>;
+        pub fn set_source(&self, v: Vec<WaffleDatum<D>>) -> Result<()>;
+        pub fn set_config(&self, v: ChartConfig) -> Result<()>;
+        pub fn set_options(&self, v: WaffleLayoutOptions) -> Result<()>;
+        pub fn set_svg_program(&self, v: BrowserWaffleDataSvgProgram<D>) -> Result<()>;
+        pub fn set_view(&self, v: ZoomTransform) -> Result<()>;
+        pub fn set_hidden(&self, v: BTreeSet<String>) -> Result<()>;
+        pub fn resize(&self, w: f64, h: f64) -> Result<()>;
+        pub fn refresh(&self) -> Result<()>;
+        pub fn source_generation(&self) -> Result<u64>;
+        pub fn svg_layer_frame(&self, key: &str) -> Result<Option<BrowserWaffleDataSvgLayerFrame<D>>>;
+        pub fn set_mouse_handlers(&self, v: BrowserWaffleDataMouseHandlers<D>) -> Result<()>;
+        pub fn clear_mouse_handlers(&self) -> Result<()>;
+        pub fn set_tooltip_options(&self, v: tooltip::BrowserWaffleTooltipOptions) -> Result<()>;
+        pub fn set_tooltip_component[W: glory::Widget + 'static](
+            &self,
+            revision: u64,
+            factory: impl FnMut(BrowserWaffleDataTooltipComponentContext<D>) -> Result<W> + 'static,
+        ) -> Result<()>;
+        pub fn clear_tooltip_component(&self) -> Result<()>;
+        pub fn reset_tooltip(&self) -> Result<()>;
+        pub fn tooltip(&self) -> Result<Option<WaffleDataTooltipFrame<D>>>;
     }
 }
 impl<D: 'static> BrowserWaffleDataHandle<D> {
@@ -436,35 +402,23 @@ impl<D: 'static> BrowserWaffleDataHandle<D> {
         self.owner()?
             .queue(Command::TypedSource(projected, Rc::new(source)))
     }
-    pub fn set_config(&self, v: ChartConfig) -> Result<()> {
-        self.inner.set_config(v)
-    }
-    pub fn set_options(&self, v: WaffleLayoutOptions) -> Result<()> {
-        self.inner.set_options(v)
-    }
     pub fn set_svg_program(&self, v: BrowserWaffleDataSvgProgram<D>) -> Result<()> {
         self.inner.set_svg_program(v.inner)
     }
-    pub fn set_view(&self, v: ZoomTransform) -> Result<()> {
-        self.inner.set_view(v)
-    }
-    pub fn set_hidden(&self, v: BTreeSet<String>) -> Result<()> {
-        self.inner.set_hidden(v)
-    }
-    pub fn resize(&self, w: f64, h: f64) -> Result<()> {
-        self.inner.resize(w, h)
-    }
-    pub fn refresh(&self) -> Result<()> {
-        self.inner.refresh()
-    }
-    pub fn flush(&self) -> Result<()> {
-        self.inner.flush()
-    }
-    pub fn stop(&self) {
-        self.inner.stop()
-    }
-    pub fn source_generation(&self) -> Result<u64> {
-        self.inner.source_generation()
+    forward_to_inner! {
+        pub fn set_config(&self, v: ChartConfig) -> Result<()>;
+        pub fn set_options(&self, v: WaffleLayoutOptions) -> Result<()>;
+        pub fn set_view(&self, v: ZoomTransform) -> Result<()>;
+        pub fn set_hidden(&self, v: BTreeSet<String>) -> Result<()>;
+        pub fn resize(&self, w: f64, h: f64) -> Result<()>;
+        pub fn refresh(&self) -> Result<()>;
+        pub fn flush(&self) -> Result<()>;
+        pub fn stop(&self);
+        pub fn source_generation(&self) -> Result<u64>;
+        pub fn clear_mouse_handlers(&self) -> Result<()>;
+        pub fn set_tooltip_options(&self, v: tooltip::BrowserWaffleTooltipOptions) -> Result<()>;
+        pub fn clear_tooltip_component(&self) -> Result<()>;
+        pub fn reset_tooltip(&self) -> Result<()>;
     }
     pub fn svg_layer_frame(&self, key: &str) -> Result<Option<BrowserWaffleDataSvgLayerFrame<D>>> {
         let owner = self.owner()?;
@@ -487,18 +441,6 @@ impl<D: 'static> BrowserWaffleDataHandle<D> {
         owner.require_mutable()?;
         owner.events.replace_typed(handlers);
         Ok(())
-    }
-    pub fn clear_mouse_handlers(&self) -> Result<()> {
-        self.inner.clear_mouse_handlers()
-    }
-    pub fn set_tooltip_options(&self, v: tooltip::BrowserWaffleTooltipOptions) -> Result<()> {
-        self.inner.set_tooltip_options(v)
-    }
-    pub fn clear_tooltip_component(&self) -> Result<()> {
-        self.inner.clear_tooltip_component()
-    }
-    pub fn reset_tooltip(&self) -> Result<()> {
-        self.inner.reset_tooltip()
     }
     pub fn set_tooltip_component<W: glory::Widget + 'static>(
         &self,
