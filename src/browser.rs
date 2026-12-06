@@ -2891,8 +2891,17 @@ impl Engine {
                     let changes =
                         model.set_scene_preserving_interaction(animation.scene().clone())?;
                     let prepared = if s.current_blends().is_empty() {
-                        s.paint_scene_for(&model)?;
-                        None
+                        if ordered_mode {
+                            s.paint_scene_for(&model)?;
+                            None
+                        } else {
+                            Some(s.prepare_frame_for(
+                                &model,
+                                animation.blends(),
+                                &self.window,
+                                false,
+                            )?)
+                        }
                     } else {
                         Some(s.prepare_frame_for(&model, animation.blends(), &self.window, true)?)
                     };
@@ -3951,17 +3960,21 @@ impl State {
         &self,
         model: &SurfaceModel,
     ) -> Result<(Scene, Vec<String>, Option<ActiveInteraction>)> {
-        let mut scene = if self.source_ordered() {
-            model.scene().clone()
+        let (mut scene, mut mutated) = if self.source_ordered() {
+            (model.scene().clone(), false)
         } else {
-            let projected = match &self.plot_widgets {
-                Some(packet) => packet.project_scene(model.scene()),
-                None => model.scene().without_mark_ink(model.widget_replacements()),
+            let (projected, proj_mutated) = match &self.plot_widgets {
+                Some(packet) => (packet.project_scene(model.scene()), true),
+                None if model.widget_replacements().is_empty() => (model.scene().clone(), false),
+                None => (
+                    model.scene().without_mark_ink(model.widget_replacements()),
+                    true,
+                ),
             };
             if model.hidden().is_empty() {
-                projected
+                (projected, proj_mutated)
             } else {
-                projected.without_series(model.hidden())
+                (projected.without_series(model.hidden()), true)
             }
         };
         let tooltip_ids = self.tooltip_ids(model);
@@ -3972,6 +3985,7 @@ impl State {
             tooltip_ids.clone()
         };
         if !active.is_empty() && self.options.highlight == BrowserHighlight::Series {
+            mutated = true;
             let active_ids: BTreeSet<_> = active.iter().collect();
             let series: BTreeSet<_> = active
                 .iter()
@@ -3993,14 +4007,19 @@ impl State {
             }
         }
         let overlays = model.interaction_overlays(&tooltip_ids, self.options.crosshair.as_ref())?;
-        let first_overlay = scene.marks.len();
-        if !scene.draw_order.is_empty() {
-            scene
-                .draw_order
-                .extend((first_overlay..first_overlay + overlays.len()).map(DrawItem::Mark));
+        if !overlays.is_empty() {
+            mutated = true;
+            let first_overlay = scene.marks.len();
+            if !scene.draw_order.is_empty() {
+                scene
+                    .draw_order
+                    .extend((first_overlay..first_overlay + overlays.len()).map(DrawItem::Mark));
+            }
+            scene.marks.extend(overlays);
         }
-        scene.marks.extend(overlays);
-        scene.validate()?;
+        if mutated {
+            scene.validate()?;
+        }
         Ok((scene, tooltip_ids, interaction))
     }
     fn paint_outline(&mut self, ids: &[String]) -> Result<()> {
@@ -4177,8 +4196,8 @@ impl State {
             // A final Normal frame of a blend transition still participates in
             // the same publication transaction and must prepare its backing
             // store and pattern tiles before publishing.
-            Some(canvas) if blended || !modes.is_empty() => Some(render::prepare_canvas(
-                &scene,
+            Some(canvas) if blended || !modes.is_empty() => Some(render::prepare_canvas_validated(
+                render::ValidatedScene::assume_validated(&scene),
                 canvas,
                 blends::ratio(window.device_pixel_ratio(), &scene),
                 view,
@@ -4225,6 +4244,7 @@ impl State {
                 .set_attribute("aria-label", &scene.title)
                 .map_err(host)?;
         }
+        let validated = render::ValidatedScene::assume_validated(&scene);
         if self.tree_svg.is_some() || self.source_ordered() {
             self.retained_canvas.invalidate();
             // The registered source-order plane tree is prepared and committed
@@ -4235,10 +4255,10 @@ impl State {
                 raw.blit(canvas)?;
             } else if let Some(prepared) = prepared_canvas {
                 self.retained_canvas.invalidate();
-                prepared.paint(&scene, &modes)?;
+                prepared.paint_validated(validated, &modes)?;
             } else {
-                self.retained_canvas.paint(
-                    &scene,
+                self.retained_canvas.paint_validated(
+                    validated,
                     canvas,
                     blends::ratio(dpr, &scene),
                     self.model.paint_transform(),
@@ -4266,15 +4286,15 @@ impl State {
                 self.svg = Some(svg);
             }
             if modes.is_empty() {
-                self.svg.as_mut().unwrap().paint(
+                self.svg.as_mut().unwrap().paint_validated(
                     &self.surface,
-                    &scene,
+                    validated,
                     self.model.paint_transform(),
                 )?;
             } else {
-                self.svg.as_mut().unwrap().paint_with_blends(
+                self.svg.as_mut().unwrap().paint_validated_with_blends(
                     &self.surface,
-                    &scene,
+                    validated,
                     self.model.paint_transform(),
                     &modes,
                 )?;

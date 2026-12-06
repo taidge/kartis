@@ -536,6 +536,28 @@ pub trait Canvas {
     fn finish(&mut self) -> Result<()>;
 }
 
+/// Witness that a `Scene` has already passed `Scene::validate` so internal
+/// retained/prepared renderers do not repeat full-scene budget scans.
+#[derive(Clone, Copy)]
+#[cfg_attr(not(all(feature = "web", target_arch = "wasm32")), allow(dead_code))]
+pub(crate) struct ValidatedScene<'a>(&'a Scene);
+
+#[cfg_attr(not(all(feature = "web", target_arch = "wasm32")), allow(dead_code))]
+impl<'a> ValidatedScene<'a> {
+    pub(crate) fn new(scene: &'a Scene) -> Result<Self> {
+        scene.validate()?;
+        Ok(Self(scene))
+    }
+
+    pub(crate) fn assume_validated(scene: &'a Scene) -> Self {
+        Self(scene)
+    }
+
+    pub(crate) fn scene(self) -> &'a Scene {
+        self.0
+    }
+}
+
 /// Validate completely before mutating the target, then replay in scene order.
 pub fn draw(scene: &Scene, target: &mut impl Canvas) -> Result<()> {
     draw_with_blends(scene, target, &crate::blend::MarkBlends::default())
@@ -557,7 +579,20 @@ pub(super) fn draw_filtered(
     blends: &crate::blend::MarkBlends,
     include: impl Fn(DrawItem) -> bool,
 ) -> Result<()> {
-    scene.validate()?;
+    draw_filtered_validated(ValidatedScene::new(scene)?, target, blends, include)
+}
+
+#[cfg_attr(
+    not(any(feature = "raster", all(feature = "canvas", target_arch = "wasm32"))),
+    allow(dead_code)
+)]
+pub(super) fn draw_filtered_validated(
+    validated: ValidatedScene<'_>,
+    target: &mut impl Canvas,
+    blends: &crate::blend::MarkBlends,
+    include: impl Fn(DrawItem) -> bool,
+) -> Result<()> {
+    let scene = validated.scene();
     blends.validate(scene)?;
     crate::blend::validate_opacity_group_layers(scene, blends)?;
     // Native Canvas engines omit caps on a closed all-coincident cubic circle.
@@ -1270,7 +1305,7 @@ mod blend_script;
 #[cfg(all(feature = "canvas", target_arch = "wasm32"))]
 mod browser;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
-pub(crate) use browser::{PreparedCanvas, RetainedCanvas, prepare_canvas};
+pub(crate) use browser::{PreparedCanvas, RetainedCanvas, prepare_canvas_validated};
 #[cfg(all(feature = "canvas", target_arch = "wasm32"))]
 pub use browser::{
     draw_canvas, draw_canvas_with_blends, draw_canvas_with_transform,

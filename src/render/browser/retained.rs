@@ -350,13 +350,14 @@ impl RetainedCanvas {
         self.accepted = None;
     }
 
-    pub(crate) fn paint(
+    pub(crate) fn paint_validated(
         &mut self,
-        scene: &Scene,
+        validated: ValidatedScene<'_>,
         canvas: &HtmlCanvasElement,
         ratio: f64,
         transform: ZoomTransform,
     ) -> Result<()> {
+        let scene = validated.scene();
         let size = [
             (scene.width * ratio).ceil() as u32,
             (scene.height * ratio).ceil() as u32,
@@ -378,10 +379,10 @@ impl RetainedCanvas {
         {
             return Ok(());
         }
-        // Validate the complete scene and reserve all pattern/blend resources
-        // even if the accepted change will only touch a few destination pixels.
+        // Reserve all pattern/blend resources even if the accepted change will
+        // only touch a few destination pixels.
         let modes = MarkBlends::default();
-        let prepared = prepare_canvas(scene, canvas, ratio, transform, &modes)?;
+        let prepared = prepare_canvas_validated(validated, canvas, ratio, transform, &modes)?;
         let accepted = self.accepted.take();
         let comparable = accepted.as_ref().filter(|old| {
             old.view == view
@@ -405,7 +406,7 @@ impl RetainedCanvas {
                 self.repaint(&frame, prepared, regions, &modes)?;
             }
         } else {
-            prepared.paint(scene, &modes)?;
+            prepared.paint_validated(validated, &modes)?;
         }
         self.accepted = Some(frame);
         Ok(())
@@ -455,7 +456,8 @@ impl RetainedCanvas {
             // A dense chain of overlapping strokes should not cause unbounded
             // repeated scans across an otherwise linear full paint pass.
             if passes == 16 {
-                return prepared.paint(&frame.scene, modes);
+                return prepared
+                    .paint_validated(ValidatedScene::assume_validated(&frame.scene), modes);
             }
         };
         // When the update already replays all visible ink, start a clean
@@ -467,7 +469,7 @@ impl RetainedCanvas {
                 .values()
                 .all(|item| item.bounds.is_none() || included.contains(&item.slot))
         {
-            return prepared.paint(&frame.scene, modes);
+            return prepared.paint_validated(ValidatedScene::assume_validated(&frame.scene), modes);
         }
         let mut target = prepared.0;
         // A compound damage clip intersecting a fractional viewport edge can
@@ -510,5 +512,10 @@ fn paint_regions(
                 .is_some_and(|b| !regions.iter().any(|r| contains(*r, b)))
     });
     target.damage = Some(regions);
-    super::super::draw_filtered(&frame.scene, target, modes, |slot| included.contains(&slot))
+    super::super::draw_filtered_validated(
+        ValidatedScene::assume_validated(&frame.scene),
+        target,
+        modes,
+        |slot| included.contains(&slot),
+    )
 }

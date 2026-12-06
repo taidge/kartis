@@ -293,13 +293,30 @@ impl Plan {
     }
     fn frame(&self, t: f64) -> Result<Scene> {
         let tween = self.compatible_from.interpolate(&self.compatible_to, t)?;
-        let compatible: BTreeMap<_, _> =
-            tween.marks.into_iter().map(|m| (m.id.clone(), m)).collect();
-        let mut out = self.to.clone();
-        out.width = lerp(self.from.width, self.to.width, t);
-        out.height = lerp(self.from.height, self.to.height, t);
-        out.background = color(self.from.background, self.to.background, t);
-        out.marks.clear();
+        let mut tween_marks = tween.marks.into_iter();
+        let mut out = Scene {
+            typography: crate::SceneTypography {
+                default: self.to.typography.default.clone(),
+                legend: self.to.typography.legend.clone(),
+                tooltip: self.to.typography.tooltip.clone(),
+                labels: BTreeMap::new(),
+                label_whitespace: BTreeMap::new(),
+                label_strokes: self.to.typography.label_strokes.clone(),
+            },
+            width: lerp(self.from.width, self.to.width, t),
+            height: lerp(self.from.height, self.to.height, t),
+            title: self.to.title.clone(),
+            background: color(self.from.background, self.to.background, t),
+            marks: Vec::with_capacity(self.exits.len() + self.to.marks.len()),
+            opacity_groups: self.to.opacity_groups.clone(),
+            labels: Vec::with_capacity(self.exit_labels.len() + self.to.labels.len()),
+            legend: self.to.legend.clone(),
+            legend_roles: self.to.legend_roles.clone(),
+            legend_targets: self.to.legend_targets.clone(),
+            draw_order: Vec::new(),
+            label_series: BTreeMap::new(),
+            label_clips: BTreeMap::new(),
+        };
         for exit in &self.exits {
             let mut exit = exit.clone();
             exit.opacity *= 1. - t;
@@ -307,18 +324,14 @@ impl Plan {
         }
         for mark in &self.to.marks {
             if self.compatible_ids.contains(&mark.id) {
-                out.marks.push(compatible[&mark.id].clone());
+                out.marks
+                    .push(tween_marks.next().expect("aligned compatible mark"));
             } else {
                 let mut enter = mark.clone();
                 enter.opacity *= t;
                 out.marks.push(enter);
             }
         }
-        out.labels.clear();
-        out.label_series.clear();
-        out.label_clips.clear();
-        out.typography.labels.clear();
-        out.typography.label_whitespace.clear();
         for &index in &self.exit_labels {
             let mut label = self.from.labels[index].clone();
             label.color.3 = (f64::from(label.color.3) * (1. - t)).round() as u8;
@@ -425,7 +438,7 @@ fn color(a: Color, b: Color, t: f64) -> Color {
 #[derive(Clone)]
 pub struct SpringMotion {
     current: Scene,
-    plan: Option<Plan>,
+    plan: Option<std::sync::Arc<Plan>>,
     config: SpringConfig,
     position: f64,
     velocity: f64,
@@ -561,7 +574,7 @@ impl SpringMotion {
         };
         self.current = frame;
         self.blends = plan.paint_blends.clone();
-        self.plan = Some(plan);
+        self.plan = Some(std::sync::Arc::new(plan));
         self.position = 0.;
         self.velocity = velocity;
         Ok(())
@@ -659,8 +672,16 @@ impl SpringMotion {
     }
     pub fn finish(&mut self) {
         if let Some(plan) = self.plan.take() {
-            self.current = plan.to;
-            self.blends = plan.target_blends;
+            match std::sync::Arc::try_unwrap(plan) {
+                Ok(plan) => {
+                    self.current = plan.to;
+                    self.blends = plan.target_blends;
+                }
+                Err(plan) => {
+                    self.current = plan.to.clone();
+                    self.blends = plan.target_blends.clone();
+                }
+            }
         }
         self.position = 1.;
         self.velocity = 0.;
