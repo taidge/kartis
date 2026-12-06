@@ -150,6 +150,8 @@ fn run_scene(source: &Scene, items: &[DrawItem]) -> Scene {
     let mut scene = Scene {
         typography: SceneTypography {
             direction: source.typography.direction,
+            writing_mode: source.typography.writing_mode,
+            text_orientation: source.typography.text_orientation,
             default: source.typography.default.clone(),
             ..Default::default()
         },
