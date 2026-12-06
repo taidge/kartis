@@ -1566,6 +1566,7 @@ impl PropertyMotion {
         let background = r.color();
         let mut scene = Scene {
             typography: crate::SceneTypography {
+                direction: self.target.typography.direction,
                 default: self.target.typography.default.clone(),
                 legend: self.target.typography.legend.clone(),
                 tooltip: self.target.typography.tooltip.clone(),

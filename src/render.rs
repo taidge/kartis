@@ -185,11 +185,12 @@ fn to_svg_inner(
     let mut out = String::with_capacity(256 + scene.marks.len() * 160 + scene.labels.len() * 128);
     write!(
         out,
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" direction=\"ltr\" aria-label=\"{}\" overflow=\"hidden\"{}><title>{}</title><desc>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\" role=\"img\" direction=\"{}\" aria-label=\"{}\" overflow=\"hidden\"{}><title>{}</title><desc>",
         scene.width,
         scene.height,
         scene.width,
         scene.height,
+        scene.typography.direction.root_css_value(),
         escape(&scene.title),
         if blends.is_empty() {
             ""
@@ -348,6 +349,14 @@ fn to_svg_inner(
                 }
                 write!(out,"<text x=\"{}\" y=\"{}\" fill=\"{}\" font-family=\"{}\" font-size=\"{}\" text-anchor=\"{}\"",label.x,label.y,css_color(label.color),escape(&font.css_family()),label.size,anchor(label.anchor)).expect("String write");
                 write!(out, " font-weight=\"{}\"", font.weight).expect("String write");
+                if scene.typography.direction == crate::SceneTextDirection::Auto {
+                    write!(
+                        out,
+                        " direction=\"{}\" unicode-bidi=\"isolate\"",
+                        scene.typography.direction.resolve_for_text(&label.text)
+                    )
+                    .expect("String write");
+                }
                 if let Some(stroke) = scene.typography.label_strokes.get(&index) {
                     write!(out, " stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\" paint-order=\"fill stroke\"", css_color(stroke.color), stroke.width).expect("String write");
                 }

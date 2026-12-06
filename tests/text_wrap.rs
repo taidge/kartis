@@ -197,3 +197,114 @@ fn one_cluster_wider_than_width_is_not_split() {
     .unwrap();
     assert_eq!(result.labels[0].text, text);
 }
+
+#[test]
+fn svg_exports_scene_text_direction_and_default_wrap_handles_long_cjk_paragraphs() {
+    let mut scene = ChartConfig::default().scene().unwrap();
+    for (y, text) in [
+        (30., "Revenue 2026"),
+        (60., "(שלום 123)"),
+        (90., "\u{2067}שלום\u{2069} Revenue"),
+        (120., "\u{2066}Revenue\u{2069} مرحبا"),
+        (150., "123%"),
+    ] {
+        scene.labels.push(Label {
+            x: 100.,
+            y,
+            text: text.into(),
+            color: Color(0, 0, 0, 255),
+            size: 12.,
+            anchor: TextAnchor::Start,
+            rotation: 0.,
+        });
+    }
+    let ltr_svg = render::to_svg(&scene).unwrap();
+    assert!(ltr_svg.starts_with("<svg ") && ltr_svg.contains("role=\"img\" direction=\"ltr\""));
+    assert!(!ltr_svg.contains("unicode-bidi="));
+
+    scene.typography.direction = SceneTextDirection::Rtl;
+    let rtl_svg = render::to_svg(&scene).unwrap();
+    assert!(rtl_svg.contains("role=\"img\" direction=\"rtl\""));
+    assert!(!rtl_svg.contains("unicode-bidi="));
+
+    scene.typography.direction = SceneTextDirection::Auto;
+    let auto_svg = render::to_svg(&scene).unwrap();
+    assert!(!auto_svg.contains("direction=\"auto\""));
+    assert!(auto_svg.contains("role=\"img\" direction=\"ltr\""));
+    assert!(auto_svg.contains("direction=\"ltr\" unicode-bidi=\"isolate\">Revenue 2026</text>"));
+    assert!(auto_svg.contains("direction=\"rtl\" unicode-bidi=\"isolate\">(שלום 123)</text>"));
+    assert!(auto_svg.contains(
+        "direction=\"ltr\" unicode-bidi=\"isolate\">\u{2067}שלום\u{2069} Revenue</text>"
+    ));
+    assert!(auto_svg.contains(
+        "direction=\"rtl\" unicode-bidi=\"isolate\">\u{2066}Revenue\u{2069} مرحبا</text>"
+    ));
+    assert!(auto_svg.contains("direction=\"ltr\" unicode-bidi=\"isolate\">123%</text>"));
+
+    // Non-spacing alphabetic marks (BidiClass::NSM) must be skipped, while
+    // non-alphabetic L-class characters (e.g. Devanagari digits) count as L.
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{064B}مرحبا"),
+        "rtl"
+    );
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{05B0}abc"),
+        "ltr"
+    );
+    assert_eq!(
+        SceneTextDirection::Auto.resolve_for_text("\u{0967} שלום"),
+        "ltr"
+    );
+
+    let uax9 = include_str!("fixtures/bidi-unicode-16.txt");
+    let mut auto_cases = 0usize;
+    for row in uax9
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+    {
+        let parts: Vec<_> = row.split(';').collect();
+        if parts[1] == "2" {
+            auto_cases += 1;
+            let input: String = parts[0]
+                .split_ascii_whitespace()
+                .map(|cp| char::from_u32(u32::from_str_radix(cp, 16).unwrap()).unwrap())
+                .collect();
+            let expected = if parts[2] == "1" { "rtl" } else { "ltr" };
+            assert_eq!(
+                SceneTextDirection::Auto.resolve_for_text(&input),
+                expected,
+                "UAX #9 P2/P3 mismatch on {row}"
+            );
+        }
+    }
+    assert_eq!(auto_cases, 19);
+
+    // 242 CJK characters (726 UTF-8 bytes <= MAX_LABEL_BYTES) require > 2,048
+    // prefix measurements under full non-monotonic advance scanning.
+    let paragraph = "数据可视化排版测试段落".repeat(22);
+    let options = TextWrapOptions {
+        mode: TextWrapMode::Graphemes,
+        max_width: 80.,
+        ..Default::default()
+    };
+    assert!(
+        wrap_label(
+            &label(&paragraph),
+            &ResolvedFont::default(),
+            &TextWrapOptions {
+                max_measurements: 2048,
+                ..options.clone()
+            },
+            &mut measure,
+        )
+        .is_err()
+    );
+    let wrapped = wrap_label(
+        &label(&paragraph),
+        &ResolvedFont::default(),
+        &options,
+        &mut measure,
+    )
+    .unwrap();
+    assert!(wrapped.labels.len() > 20);
+}

@@ -406,6 +406,7 @@ struct LabelNode {
     accepted: Option<Label>,
     accepted_font: Option<crate::ResolvedFont>,
     accepted_whitespace: Option<crate::LabelWhitespace>,
+    accepted_auto_direction: Option<&'static str>,
     accepted_stroke: Option<crate::LabelStroke>,
     mask: Option<Element>,
     accepted_clip: Option<ClipPath>,
@@ -421,6 +422,7 @@ impl LabelNode {
         label: &Label,
         font: &crate::ResolvedFont,
         whitespace: crate::LabelWhitespace,
+        auto_direction: Option<&'static str>,
         stroke: Option<crate::LabelStroke>,
         clip: Option<&ClipPath>,
         namespace: &str,
@@ -428,6 +430,7 @@ impl LabelNode {
         if self.accepted.as_ref() == Some(label)
             && self.accepted_font.as_ref() == Some(font)
             && self.accepted_whitespace == Some(whitespace)
+            && self.accepted_auto_direction == auto_direction
             && self.accepted_stroke == stroke
             && self.accepted_clip.as_ref() == clip
         {
@@ -436,6 +439,7 @@ impl LabelNode {
         // As with marks, only a fully successful patch may populate the cache.
         self.accepted = None;
         self.accepted_whitespace = None;
+        self.accepted_auto_direction = None;
         self.accepted_stroke = None;
         for (name, value) in [("x", label.x), ("y", label.y), ("font-size", label.size)] {
             attr(&self.node, name, &value.to_string())?;
@@ -463,6 +467,13 @@ impl LabelNode {
         } else {
             unset(&self.node, "transform")?;
         }
+        if let Some(dir) = auto_direction {
+            attr(&self.node, "direction", dir)?;
+            attr(&self.node, "unicode-bidi", "isolate")?;
+        } else {
+            unset(&self.node, "direction")?;
+            unset(&self.node, "unicode-bidi")?;
+        }
         if whitespace == crate::LabelWhitespace::Preserve {
             attr(&self.node, "style", "white-space:pre")?;
         } else {
@@ -489,6 +500,7 @@ impl LabelNode {
         self.accepted = Some(label.clone());
         self.accepted_font = Some(font.clone());
         self.accepted_whitespace = Some(whitespace);
+        self.accepted_auto_direction = auto_direction;
         self.accepted_stroke = stroke;
         self.accepted_clip = clip.cloned();
         Ok(())
@@ -639,6 +651,11 @@ impl RetainedSvg {
             &self.root,
             "viewBox",
             &format!("0 0 {} {}", scene.width, scene.height),
+        )?;
+        attr(
+            &self.root,
+            "direction",
+            scene.typography.direction.root_css_value(),
         )?;
         attr(&self.root, "aria-label", &scene.title)?;
         text(&self.title, &scene.title);
@@ -791,17 +808,27 @@ impl RetainedSvg {
                     accepted: None,
                     accepted_font: None,
                     accepted_whitespace: None,
+                    accepted_auto_direction: None,
                     accepted_stroke: None,
                     mask: None,
                     accepted_clip: None,
                 });
             }
             let row = self.labels.get_mut(&index).unwrap();
+            let whitespace = scene.typography.label_whitespace(index);
+            let auto_direction = (scene.typography.direction == crate::SceneTextDirection::Auto)
+                .then(|| {
+                    scene
+                        .typography
+                        .direction
+                        .resolve_for_text(&whitespace.normalize(&label.text))
+                });
             row.patch(
                 &document,
                 label,
                 &scene.resolved_label_font(index),
-                scene.typography.label_whitespace(index),
+                whitespace,
+                auto_direction,
                 scene.typography.label_strokes.get(&index).copied(),
                 scene.label_clips.get(&index),
                 &self.namespace,

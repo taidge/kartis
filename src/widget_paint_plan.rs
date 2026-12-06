@@ -149,6 +149,7 @@ fn placement_valid(placement: PlotWidgetPlacement, allow_zero: bool) -> Result<(
 fn run_scene(source: &Scene, items: &[DrawItem]) -> Scene {
     let mut scene = Scene {
         typography: SceneTypography {
+            direction: source.typography.direction,
             default: source.typography.default.clone(),
             ..Default::default()
         },

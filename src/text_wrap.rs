@@ -56,7 +56,7 @@ impl Default for TextWrapOptions {
             line_height: 1.2,
             revision: 0,
             max_lines: 64,
-            max_measurements: 2048,
+            max_measurements: 8192,
             max_measured_bytes: 1_048_576,
             mode: Default::default(),
             whitespace: Default::default(),
