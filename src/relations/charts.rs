@@ -216,3 +216,85 @@ pub fn chord_relation_layout(
     }
     RelationLayout::new(scene, RelationGraph::new(nodes, edges)?, options.clone())
 }
+
+impl HierarchyLayout {
+    /// Bind Treemap, CirclePacking, or Icicle hierarchy nodes and owned labels to
+    /// a `RelationGraph` so ancestor/descendant highlighting and hiding apply.
+    pub fn relation_layout(&self, options: &RelationOptions) -> Result<RelationLayout> {
+        options.validate()?;
+        ensure(
+            self.nodes.len() <= MAX_RELATION_NODES && self.nodes.iter().all(|n| key(&n.id, 512)),
+            "hierarchy relation source budget or identity invalid",
+        )?;
+        self.scene.validate()?;
+        let binding = Bindings::new(&self.scene);
+        let mut nodes = Vec::with_capacity(self.nodes.len());
+        let mut edges = Vec::new();
+        for node in &self.nodes {
+            let omitted_focus = self.focus_id.as_deref() == Some(node.id.as_str())
+                && self
+                    .nodes
+                    .iter()
+                    .any(|c| c.parent.as_deref() == Some(node.id.as_str()) && c.visible);
+            let mut n = RelationNode::new(&node.id);
+            n.visible = node.visible || omitted_focus;
+            n.mark_ids = binding.attached(&node.mark_id);
+            n.label_indices = node
+                .label_slots
+                .iter()
+                .copied()
+                .filter(|&slot| slot < self.scene.labels.len())
+                .collect();
+            nodes.push(n);
+            if let Some(parent) = &node.parent {
+                edges.push(RelationEdge::new(&node.id, parent, &node.id));
+            }
+        }
+        RelationLayout::new(
+            self.scene.clone(),
+            RelationGraph::new(nodes, edges)?,
+            options.clone(),
+        )
+    }
+}
+
+impl SunburstLayout {
+    /// Bind Sunburst partition nodes (including an omitted root band) and owned
+    /// labels to a `RelationGraph` for ancestor/descendant focus and hiding.
+    pub fn relation_layout(&self, options: &RelationOptions) -> Result<RelationLayout> {
+        options.validate()?;
+        ensure(
+            self.nodes.len() <= MAX_RELATION_NODES
+                && self.nodes.iter().all(|n| key(&n.data.id, 512)),
+            "Sunburst relation source budget or identity invalid",
+        )?;
+        self.scene.validate()?;
+        let binding = Bindings::new(&self.scene);
+        let mut nodes = Vec::with_capacity(self.nodes.len());
+        let mut edges = Vec::new();
+        for node in &self.nodes {
+            let omitted_root = node.depth == 0
+                && self.nodes.iter().any(|c| {
+                    c.data.parent.as_deref() == Some(node.data.id.as_str())
+                        && c.mark_index.is_some()
+                });
+            let mut n = RelationNode::new(&node.data.id);
+            n.visible = node.mark_index.is_some() || omitted_root;
+            n.mark_ids = binding.attached(&node.mark_id);
+            n.label_indices = node
+                .label_index
+                .into_iter()
+                .filter(|&slot| slot < self.scene.labels.len())
+                .collect();
+            nodes.push(n);
+            if let Some(parent) = &node.data.parent {
+                edges.push(RelationEdge::new(&node.data.id, parent, &node.data.id));
+            }
+        }
+        RelationLayout::new(
+            self.scene.clone(),
+            RelationGraph::new(nodes, edges)?,
+            options.clone(),
+        )
+    }
+}
