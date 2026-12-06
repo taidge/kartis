@@ -182,7 +182,7 @@ pub(super) struct Driver {
     listeners: RefCell<Vec<Listener>>,
     resize: RefCell<Option<ResizeListener>>,
     error: RefCell<Option<ChartError>>,
-    ui_errors: RefCell<Vec<ChartError>>,
+    ui_errors: RefCell<VecDeque<ChartError>>,
     event_errors: RefCell<VecDeque<ChartError>>,
     last_hit: RefCell<Option<(BrowserFunnelSvgHit, SourceEnvelope)>>,
     motion_time: Cell<Option<f64>>,
@@ -311,7 +311,7 @@ impl BrowserFunnel {
             listeners: RefCell::new(Vec::new()),
             resize: RefCell::new(None),
             error: RefCell::new(None),
-            ui_errors: RefCell::new(Vec::new()),
+            ui_errors: RefCell::new(VecDeque::new()),
             event_errors: RefCell::new(VecDeque::new()),
             last_hit: RefCell::new(None),
             motion_time: Cell::new(None),
@@ -580,7 +580,7 @@ impl Driver {
             pending: !self.pending.borrow().is_empty(),
             raf_pending: self.raf_id.get().is_some(),
             error: self.error.borrow().clone(),
-            ui_errors: self.ui_errors.borrow().clone(),
+            ui_errors: self.ui_errors.borrow().iter().cloned().collect(),
             event_errors: self.event_errors.borrow().iter().cloned().collect(),
             last_hit: self.last_hit.borrow().as_ref().map(|(hit, _)| hit.clone()),
             tooltip: self.tooltip.frame(),
@@ -911,13 +911,13 @@ impl Driver {
         errors.extend(candidate.finish(previous.as_deref()));
         errors.extend(tip.publish());
         errors.extend(tip.finish());
-        self.ui_errors.borrow_mut().extend(errors);
+        self.record_ui_errors(errors);
         if self.motion_running()
             && let Err(error) = self.request_raf()
         {
             // Data and every Cage are already accepted; scheduling failure is
             // a postcommit UI error, never a pretend source rollback.
-            self.ui_errors.borrow_mut().push(error);
+            self.record_ui_error(error);
         }
         Ok(())
     }
@@ -982,7 +982,7 @@ impl Driver {
         });
         let mut errors = tip.publish();
         errors.extend(tip.finish());
-        self.ui_errors.borrow_mut().extend(errors);
+        self.record_ui_errors(errors);
         Ok(())
     }
     fn bind(self: &Rc<Self>) -> Result<()> {
@@ -1204,6 +1204,18 @@ impl Driver {
                     .and_then(|accepted| accepted.selection.clone())
             })
     }
+    fn record_ui_error(&self, error: ChartError) {
+        let mut errors = self.ui_errors.borrow_mut();
+        if errors.len() == MAX_PENDING {
+            errors.pop_front();
+        }
+        errors.push_back(error);
+    }
+    fn record_ui_errors(&self, batch: impl IntoIterator<Item = ChartError>) {
+        for error in batch {
+            self.record_ui_error(error);
+        }
+    }
     fn record_event_error(&self, error: ChartError) {
         let mut errors = self.event_errors.borrow_mut();
         if errors.len() == MAX_PENDING {
@@ -1243,7 +1255,7 @@ impl Driver {
         self.tooltip.stop();
         for record in self.all_records.borrow().iter().filter_map(Weak::upgrade) {
             if let Some(error) = record.retire() {
-                self.ui_errors.borrow_mut().push(error);
+                self.record_ui_error(error);
             }
         }
         self.container.remove();
