@@ -303,6 +303,54 @@ fn palette_metadata_and_colr_version_errors_preserve_the_last_frame() {
         err.0,
         "bitmap/SVG glyph requires an outline font or supported COLR v0 font"
     );
+
+    // Build a dual-compatible COLR v1+v0 font (version 1 header + valid v1
+    // BaseGlyphList + populated v0 BaseGlyphRecord/LayerRecord fallback tables)
+    // and verify it renders identically to COLR v0 while pure-v1 fonts reject.
+    fn find_colr(bytes: &[u8]) -> (usize, &[u8]) {
+        let n = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+        for idx in 0..n {
+            let rec = 12 + idx * 16;
+            if &bytes[rec..rec + 4] == b"COLR" {
+                let off = u32::from_be_bytes(bytes[rec + 8..rec + 12].try_into().unwrap()) as usize;
+                let len =
+                    u32::from_be_bytes(bytes[rec + 12..rec + 16].try_into().unwrap()) as usize;
+                return (rec, &bytes[off..off + len]);
+            }
+        }
+        panic!("missing COLR table");
+    }
+    let v1_bytes = include_bytes!("fonts/KartisFixtureColrV1.ttf").as_slice();
+    let (_, v0_colr) = find_colr(FONT);
+    let (_, v1_colr) = find_colr(v1_bytes);
+    let v0_base_off = u32::from_be_bytes(v0_colr[4..8].try_into().unwrap()) as usize;
+    let v0_layer_off = u32::from_be_bytes(v0_colr[8..12].try_into().unwrap()) as usize;
+    let dual_base_off = v1_colr.len() as u32;
+    let dual_layer_off = dual_base_off + (v0_layer_off - v0_base_off) as u32;
+    let mut dual_colr = Vec::new();
+    dual_colr.extend_from_slice(&1u16.to_be_bytes());
+    dual_colr.extend_from_slice(&v0_colr[2..4]); // numBaseGlyphRecords
+    dual_colr.extend_from_slice(&dual_base_off.to_be_bytes());
+    dual_colr.extend_from_slice(&dual_layer_off.to_be_bytes());
+    dual_colr.extend_from_slice(&v0_colr[12..14]); // numLayerRecords
+    dual_colr.extend_from_slice(&v1_colr[14..]); // v1 offsets + BaseGlyphList
+    dual_colr.extend_from_slice(&v0_colr[v0_base_off..]); // v0 fallback arrays
+    let mut dual_font = FONT.to_vec();
+    let (dual_rec, _) = find_colr(&dual_font);
+    let dual_offset = dual_font.len() as u32;
+    let dual_len = dual_colr.len() as u32;
+    dual_font.extend_from_slice(&dual_colr);
+    dual_font[dual_rec + 8..dual_rec + 12].copy_from_slice(&dual_offset.to_be_bytes());
+    dual_font[dual_rec + 12..dual_rec + 16].copy_from_slice(&dual_len.to_be_bytes());
+    let dual_fonts = registered(&dual_font, ColorGlyphMode::ColrV0 { palette: 0 });
+    assert_eq!(
+        render_raster(&scene("B"), &dual_fonts, &Default::default())
+            .unwrap()
+            .rgba,
+        render_raster(&scene("B"), &fonts(0), &Default::default())
+            .unwrap()
+            .rgba,
+    );
 }
 
 #[test]
