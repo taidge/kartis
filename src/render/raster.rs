@@ -354,6 +354,21 @@ impl FontRegistry {
     pub fn vertical_layout(&self) -> RasterVerticalLayout {
         self.vertical_layout
     }
+    pub(crate) fn supports_scene_vertical_text(
+        &self,
+        mode: crate::SceneWritingMode,
+        orientation: crate::SceneTextOrientation,
+    ) -> bool {
+        self.writing_mode == RasterWritingMode::Vertical
+            && orientation != crate::SceneTextOrientation::Sideways
+            && (orientation == crate::SceneTextOrientation::Mixed)
+                == (self.vertical_layout.orientation == RasterGlyphOrientation::Mixed)
+            && match self.vertical_layout.columns {
+                RasterVerticalColumns::Single => true,
+                RasterVerticalColumns::RightToLeft => mode == crate::SceneWritingMode::VerticalRl,
+                RasterVerticalColumns::LeftToRight => mode == crate::SceneWritingMode::VerticalLr,
+            }
+    }
     pub fn with_color_glyphs(mut self, mode: ColorGlyphMode) -> Self {
         self.color_glyphs = mode;
         self
@@ -1731,15 +1746,7 @@ impl Canvas for RasterCanvas {
         mode: crate::SceneWritingMode,
         orientation: crate::SceneTextOrientation,
     ) -> bool {
-        self.fonts.writing_mode == RasterWritingMode::Vertical
-            && orientation != crate::SceneTextOrientation::Sideways
-            && (orientation == crate::SceneTextOrientation::Mixed)
-                == (self.fonts.vertical_layout.orientation == RasterGlyphOrientation::Mixed)
-            && match self.fonts.vertical_layout.columns {
-                RasterVerticalColumns::Single => true,
-                RasterVerticalColumns::RightToLeft => mode == crate::SceneWritingMode::VerticalRl,
-                RasterVerticalColumns::LeftToRight => mode == crate::SceneWritingMode::VerticalLr,
-            }
+        self.fonts.supports_scene_vertical_text(mode, orientation)
     }
     fn supports_clipping(&self) -> bool {
         true

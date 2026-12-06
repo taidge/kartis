@@ -105,6 +105,14 @@ impl Plan {
             "spring topology motion does not support label strokes",
         )?;
         ensure(
+            (
+                from.typography.writing_mode,
+                from.typography.text_orientation,
+            ) == (to.typography.writing_mode, to.typography.text_orientation)
+                || from.labels.iter().all(|label| label.color.3 == 0),
+            "spring topology motion cannot crossfade visible labels across different writing modes or text orientations; use immediate replacement",
+        )?;
+        ensure(
             from.opacity_groups.is_empty() && to.opacity_groups.is_empty(),
             "spring topology motion does not support multi-mark opacity groups; use immediate replacement or Scene::interpolate",
         )?;

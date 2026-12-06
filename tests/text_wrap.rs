@@ -357,7 +357,7 @@ fn svg_vertical_writing_mode_and_text_orientation_export_and_guard_non_vertical_
         // Horizontal FontRegistry rejects vertical SceneWritingMode.
         assert!(render_raster(&ascii_scene, &fonts, &RasterOptions::default()).is_err());
         // Vertical FontRegistry with matching Upright + RightToLeft renders cleanly.
-        let v_fonts = fonts.with_vertical_layout(RasterVerticalLayout {
+        let v_fonts = fonts.clone().with_vertical_layout(RasterVerticalLayout {
             orientation: RasterGlyphOrientation::Upright,
             columns: RasterVerticalColumns::RightToLeft,
             column_advance_em: 1.2,
@@ -366,5 +366,74 @@ fn svg_vertical_writing_mode_and_text_orientation_export_and_guard_non_vertical_
         // Mismatched column direction (VerticalLr on RightToLeft fonts) rejects.
         ascii_scene.typography.writing_mode = SceneWritingMode::VerticalLr;
         assert!(render_raster(&ascii_scene, &v_fonts, &RasterOptions::default()).is_err());
+
+        // Lowered upright vertical labels (outline_labels / painted_labels with
+        // rotated_only = false) mount cleanly when fonts match, and reject
+        // either remaining semantic labels (rotated_only = true) or mismatched fonts.
+        ascii_scene.typography.writing_mode = SceneWritingMode::VerticalRl;
+        assert!(
+            glory::ssr::render(chart(ascii_scene.clone()).outline_labels(
+                v_fonts.clone(),
+                OutlineLabelOptions {
+                    rotated_only: false,
+                    ..Default::default()
+                },
+            ))
+            .is_ok()
+        );
+        assert!(
+            glory::ssr::render(chart(ascii_scene.clone()).painted_labels(
+                v_fonts.clone(),
+                PaintedLabelOptions {
+                    rotated_only: false,
+                    ..Default::default()
+                },
+            ))
+            .is_ok()
+        );
+        assert!(
+            glory::ssr::render(chart(ascii_scene.clone()).outline_labels(
+                v_fonts.clone(),
+                OutlineLabelOptions {
+                    rotated_only: true,
+                    ..Default::default()
+                },
+            ))
+            .is_err()
+        );
+        assert!(
+            glory::ssr::render(chart(ascii_scene.clone()).outline_labels(
+                fonts.clone(),
+                OutlineLabelOptions {
+                    rotated_only: false,
+                    ..Default::default()
+                },
+            ))
+            .is_err()
+        );
     }
+
+    // SpringMotion and PropertyMotion reject crossfading visible outgoing labels
+    // across different writing modes, while permitting immediate label replacement.
+    let mut horiz = ChartConfig::default().scene().unwrap();
+    horiz.labels.push(label("Horizontal"));
+    let mut vert = horiz.clone();
+    vert.typography.writing_mode = SceneWritingMode::VerticalRl;
+    let mut spring =
+        motion::SpringMotion::new(horiz.clone(), motion::SpringConfig::default()).unwrap();
+    assert!(spring.retarget(vert.clone()).is_err());
+    let mut prop_fade =
+        motion::PropertyMotion::new(horiz.clone(), motion::PropertyMotionOptions::default())
+            .unwrap();
+    assert!(prop_fade.retarget(vert.clone()).is_err());
+    let mut prop_immediate = motion::PropertyMotion::new(
+        horiz,
+        motion::PropertyMotionOptions {
+            topology: motion::FadeMode::Immediate,
+            exit: motion::FadeMode::Immediate,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(prop_immediate.retarget(vert).is_ok());
 }

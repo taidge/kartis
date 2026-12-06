@@ -947,6 +947,19 @@ impl PropertyMotion {
         }
         let mut next = self.clone();
         next.retarget_inner(target, bindings, blends)?;
+        ensure(
+            (
+                self.current.typography.writing_mode,
+                self.current.typography.text_orientation,
+            ) == (
+                next.target.typography.writing_mode,
+                next.target.typography.text_orientation,
+            ) || !next
+                .labels
+                .values()
+                .any(|label| label.exiting && label.is_live()),
+            "property motion cannot fade outgoing labels across different writing modes or text orientations; use FadeMode::Immediate or immediate replacement",
+        )?;
         next.prune();
         next.current = next.paint()?;
         next.current_blends = next.paint_blends()?;
@@ -1230,7 +1243,13 @@ impl PropertyMotion {
             .iter()
             .enumerate()
             .filter(|(index, label)| {
-                self.labels.get(&LabelKey::Slot(*index)).is_some_and(|old| {
+                (
+                    self.current.typography.writing_mode,
+                    self.current.typography.text_orientation,
+                ) == (
+                    target.typography.writing_mode,
+                    target.typography.text_orientation,
+                ) && self.labels.get(&LabelKey::Slot(*index)).is_some_and(|old| {
                     old.compatible(
                         label,
                         &target.typography.label_options(*index),

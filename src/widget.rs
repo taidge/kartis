@@ -304,15 +304,25 @@ impl Chart {
         self.outlined = None;
         self
     }
-    fn accepts_rotated_labels(&self) -> bool {
+    fn label_lowering(&self) -> LabelLowering {
         #[cfg(feature = "raster")]
         {
-            self.outlined.is_some() || self.painted.is_some()
+            if let Some((_, options)) = &self.outlined {
+                return if options.rotated_only {
+                    LabelLowering::RotatedOnly
+                } else {
+                    LabelLowering::All
+                };
+            }
+            if let Some((_, options)) = &self.painted {
+                return if options.rotated_only {
+                    LabelLowering::RotatedOnly
+                } else {
+                    LabelLowering::All
+                };
+            }
         }
-        #[cfg(not(feature = "raster"))]
-        {
-            false
-        }
+        LabelLowering::None
     }
     /// All automatic placement uses this explicit application measurement.
     pub fn text_measurer(
@@ -650,15 +660,30 @@ fn mark_index_map(scene: &Scene) -> BTreeMap<String, usize> {
         .map(|(index, mark)| (mark.id.clone(), index))
         .collect()
 }
-fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LabelLowering {
+    None,
+    #[cfg(feature = "raster")]
+    RotatedOnly,
+    #[cfg(feature = "raster")]
+    All,
+}
+fn validate(scene: &Scene, plot: bool, lowering: LabelLowering) -> Result<()> {
     scene.validate()?;
     ensure(
         !plot || scene.typography.label_strokes.is_empty(),
         "Glory semantic text does not support label strokes; use SVG/Canvas/raster",
     )?;
+    let has_semantic_labels = match lowering {
+        LabelLowering::None => !scene.labels.is_empty(),
+        #[cfg(feature = "raster")]
+        LabelLowering::RotatedOnly => scene.labels.iter().any(|label| label.rotation == 0.),
+        #[cfg(feature = "raster")]
+        LabelLowering::All => false,
+    };
     ensure(
-        !plot || !scene.typography.writing_mode.is_vertical() || scene.labels.is_empty(),
-        "Glory semantic text does not support vertical writing-mode; use SVG/raster",
+        !plot || !scene.typography.writing_mode.is_vertical() || !has_semantic_labels,
+        "Glory semantic text does not support vertical writing-mode; lower all labels with outline_labels/painted_labels or use SVG/raster",
     )?;
     ensure(
         !plot || scene.marks.iter().all(|mark| mark.fill_paint.is_none()),
@@ -674,7 +699,9 @@ fn validate(scene: &Scene, plot: bool, outlined: bool) -> Result<()> {
         "Glory semantic Graphic/text supports only rectangular label clips, not arbitrary clip masks; use SVG/Canvas/raster",
     )?;
     ensure(
-        !plot || outlined || scene.labels.iter().all(|label| label.rotation == 0.),
+        !plot
+            || lowering != LabelLowering::None
+            || scene.labels.iter().all(|label| label.rotation == 0.),
         "Glory semantic text has no rotation; explicitly outline_labels with fonts or use SVG/Canvas/raster",
     )?;
     ensure(
@@ -1553,7 +1580,7 @@ impl Widget for Chart {
         validate(
             &initial,
             self.semantic_plot() && self.composition.is_none(),
-            self.accepts_rotated_labels(),
+            self.label_lowering(),
         )
         .map_err(ui_error)?;
         let initial_hidden = match &self.hidden {
@@ -1606,12 +1633,7 @@ impl Widget for Chart {
             || initial.clone(),
             |candidate| candidate.packet.project_scene(&initial),
         );
-        validate(
-            &initial_paint,
-            self.semantic_plot(),
-            self.accepts_rotated_labels(),
-        )
-        .map_err(ui_error)?;
+        validate(&initial_paint, self.semantic_plot(), self.label_lowering()).map_err(ui_error)?;
         let initial_drawings = if self.semantic_plot() {
             prepare_drawings(&initial_paint).map_err(ui_error)?
         } else {
@@ -1954,7 +1976,7 @@ impl Widget for Chart {
         let tooltip_source = self.tooltip_marks.clone();
         let data_labels_source = self.data_labels.clone();
         let show_plot = self.semantic_plot();
-        let allow_outlined = self.accepts_rotated_labels();
+        let label_lowering = self.label_lowering();
         #[cfg(feature = "raster")]
         let raster_source = self.raster.as_ref().map(|input| input.options.clone());
         let observed = state.clone();
@@ -1983,7 +2005,7 @@ impl Widget for Chart {
                 validate(
                     &scene,
                     show_plot && observed.composition.is_none(),
-                    allow_outlined,
+                    label_lowering,
                 )?;
                 #[cfg(feature = "raster")]
                 let raster_options = raster_source
@@ -2091,7 +2113,7 @@ impl Widget for Chart {
                     || scene.clone(),
                     |candidate| candidate.packet.project_scene(&scene),
                 );
-                validate(&paint_scene, show_plot, allow_outlined)?;
+                validate(&paint_scene, show_plot, label_lowering)?;
                 let drawings = if show_plot && observed.paint_scene.get_untracked() != paint_scene {
                     Some(prepare_drawings(&paint_scene)?)
                 } else {

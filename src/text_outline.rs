@@ -64,6 +64,18 @@ pub fn painted_labels(
             .all(|(index, _)| options.rotated_only && scene.labels[*index].rotation == 0.),
         "glyph lowering does not support label strokes",
     )?;
+    ensure(
+        !scene.typography.writing_mode.is_vertical()
+            || !scene
+                .labels
+                .iter()
+                .any(|label| !options.rotated_only || label.rotation != 0.)
+            || fonts.supports_scene_vertical_text(
+                scene.typography.writing_mode,
+                scene.typography.text_orientation,
+            ),
+        "glyph lowering requires a vertical FontRegistry matching the Scene writing-mode and text-orientation",
+    )?;
     let mut result = PaintedLabels::default();
     for (index, label) in scene.labels.iter().enumerate() {
         if options.rotated_only && label.rotation == 0. {
@@ -150,6 +162,18 @@ pub fn outline_labels(
             .iter()
             .all(|(index, _)| options.rotated_only && scene.labels[*index].rotation == 0.),
         "glyph lowering does not support label strokes",
+    )?;
+    ensure(
+        !scene.typography.writing_mode.is_vertical()
+            || !scene
+                .labels
+                .iter()
+                .any(|label| !options.rotated_only || label.rotation != 0.)
+            || fonts.supports_scene_vertical_text(
+                scene.typography.writing_mode,
+                scene.typography.text_orientation,
+            ),
+        "glyph lowering requires a vertical FontRegistry matching the Scene writing-mode and text-orientation",
     )?;
     let mut result = OutlinedLabels::default();
     for (index, label) in scene.labels.iter().enumerate() {
