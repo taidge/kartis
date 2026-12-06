@@ -339,6 +339,59 @@ pub(crate) fn mark_blend_bounds(mark: &Mark) -> Option<BlendBounds> {
     (bounds.min[0] < bounds.max[0] && bounds.min[1] < bounds.max[1]).then_some(bounds)
 }
 
+#[cfg_attr(not(all(feature = "web", target_arch = "wasm32")), allow(dead_code))]
+pub(crate) fn scene_readback_region(
+    scene: &Scene,
+    size: [u32; 2],
+    dpr: f64,
+    view: crate::ZoomTransform,
+) -> Option<[u32; 4]> {
+    if size[0] == 0 || size[1] == 0 {
+        return None;
+    }
+    let has_visible_labels = scene.labels.iter().enumerate().any(|(i, label)| {
+        let drawable = scene.typography.drawable_label(i, label);
+        let has_stroke = scene
+            .typography
+            .label_strokes
+            .get(&i)
+            .is_some_and(|s| s.color.3 > 0 && s.width > 0.);
+        !drawable.text.is_empty() && (drawable.color.3 > 0 || has_stroke)
+    });
+    if has_visible_labels {
+        return Some([0, 0, size[0], size[1]]);
+    }
+    let groups = scene.mark_group_opacities();
+    let total = scene
+        .marks
+        .iter()
+        .filter(|m| groups.get(&m.id).copied().unwrap_or(1.) > 0.)
+        .filter_map(mark_blend_bounds)
+        .reduce(|a, b| BlendBounds {
+            min: [a.min[0].min(b.min[0]), a.min[1].min(b.min[1])],
+            max: [a.max[0].max(b.max[0]), a.max[1].max(b.max[1])],
+        })?;
+    let shifts = [view.translate_x, view.translate_y];
+    let project = |v, i: usize| (v * view.scale + shifts[i]) * dpr;
+    let mut start = [0u32; 2];
+    let mut end = [0u32; 2];
+    for i in 0..2 {
+        let lo = project(total.min[i], i);
+        let hi = project(total.max[i], i);
+        if lo >= f64::from(size[i]) || hi <= 0. {
+            return None;
+        }
+        start[i] = (lo.floor() - 2.).clamp(0., f64::from(size[i])) as u32;
+        end[i] = (hi.ceil() + 2.).clamp(0., f64::from(size[i])) as u32;
+    }
+    (start[0] < end[0] && start[1] < end[1]).then_some([
+        start[0],
+        start[1],
+        end[0] - start[0],
+        end[1] - start[1],
+    ])
+}
+
 #[cfg(any(feature = "raster", all(feature = "canvas", target_arch = "wasm32")))]
 mod physical {
     use super::*;
@@ -449,3 +502,73 @@ mod physical {
 
 #[cfg(any(feature = "raster", all(feature = "canvas", target_arch = "wasm32")))]
 pub(crate) use physical::{BlendPlan, BlendRegion};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ChartConfig, Color, Label, MarkOpacityGroup, TextAnchor, ZoomTransform};
+
+    #[test]
+    fn scene_readback_region_bounds_localized_marks_and_skips_transparent_planes() {
+        let mut scene = ChartConfig {
+            width: 360.,
+            height: 260.,
+            ..Default::default()
+        }
+        .scene()
+        .unwrap();
+        assert_eq!(
+            scene_readback_region(&scene, [720, 520], 2., ZoomTransform::default()),
+            None
+        );
+
+        let mut mark = Mark::new(
+            "blue",
+            Geometry::Rect {
+                x: 120.,
+                y: 70.,
+                width: 80.,
+                height: 60.,
+            },
+            Color(0, 0, 255, 255),
+        );
+        scene.marks.push(mark.clone());
+        assert_eq!(
+            scene_readback_region(&scene, [720, 520], 2., ZoomTransform::default()),
+            Some([238, 138, 164, 124])
+        );
+
+        mark.fill = Some(Color(0, 0, 255, 0));
+        scene.marks[0] = mark;
+        assert_eq!(
+            scene_readback_region(&scene, [720, 520], 2., ZoomTransform::default()),
+            None
+        );
+
+        scene.marks[0].fill = Some(Color(0, 0, 255, 255));
+        scene.opacity_groups.push(MarkOpacityGroup {
+            id: "g".into(),
+            opacity: 0.,
+            members: vec!["blue".into()],
+        });
+        assert_eq!(
+            scene_readback_region(&scene, [720, 520], 2., ZoomTransform::default()),
+            None
+        );
+
+        scene.opacity_groups.clear();
+        scene.labels.push(Label {
+            x: 124.,
+            y: 110.,
+            text: "MMMM".into(),
+            color: Color(0, 0, 255, 255),
+            size: 32.,
+            anchor: TextAnchor::Start,
+            rotation: 0.,
+        });
+        assert_eq!(
+            scene_readback_region(&scene, [720, 520], 2., ZoomTransform::default()),
+            Some([0, 0, 720, 520])
+        );
+    }
+}
