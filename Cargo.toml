@@ -13,7 +13,7 @@ readme = "README.md"
 publish = ["crates-io"]
 include = [
     "/src/**",
-    "/docs/**",
+    "/docs/third-party-notices.md",
     "/examples/*.rs",
     "/examples/gallery/**",
     "/examples/shared/**",

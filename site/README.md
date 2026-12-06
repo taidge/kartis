@@ -64,7 +64,11 @@ user locations. It changes tool lookup through PATH, not HOME, CARGO_HOME, targe
 or temporary directories. A provisioned CI runner can use `python3 site/build.py`.
 
 No site tokens, bindings, API server or environment secrets are required. Pages
-Git deployment and custom-domain registration are separate. Serve `.wasm` as
+Git deployment and custom-domain registration are separate. In Cloudflare Pages
+**Settings → Build → Build watch paths**, set Include paths to `site/*` (or
+`site/*`, `src/*`, `Cargo.toml`, `Cargo.lock` when library changes should also
+redeploy) so commits that only touch tests, docs, examples, or CI skip Pages
+deployments. Serve `.wasm` as
 `application/wasm`. `_headers` uses `no-transform` to prohibit edge analytics
 injection. Runtime JavaScript, CSS, WASM and binding snippets are published together
 under `assets/<asset_revision>/`; HTML entry URLs use that same revision. The
