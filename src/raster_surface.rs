@@ -124,9 +124,9 @@ struct Data {
     options: RasterSurfaceOptions,
     fonts: FontRegistry,
     image: Rc<RenderedImage>,
-    base_visual: Scene,
+    base_visual: Rc<Scene>,
     base_pixmap: Rc<CachedRasterBase>,
-    visual: Scene,
+    visual: Rc<Scene>,
     revision: u64,
 }
 struct Engine {
@@ -182,7 +182,7 @@ impl RasterSurface {
         fonts: FontRegistry,
         options: RasterSurfaceOptions,
     ) -> Result<Self> {
-        Self::mount_published(scope, scene, fonts, options, |image| image.data_url())
+        Self::mount_published(scope, scene, fonts, options, |image| image.data_url_fast())
     }
     /// Explicit native provider integration. It receives complete PNG-capable
     /// RGBA frames and returns an application-owned image source. The publisher
@@ -206,7 +206,7 @@ impl RasterSurface {
         fonts: FontRegistry,
         options: RasterSurfaceOptions,
     ) -> Result<Self> {
-        Self::mount_layout_published(scope, layout, fonts, options, |image| image.data_url())
+        Self::mount_layout_published(scope, layout, fonts, options, |image| image.data_url_fast())
     }
     /// Publish a typed layout through an application-owned image provider.
     /// Layout validation and initial painting finish before publication.
@@ -247,7 +247,7 @@ impl RasterSurface {
         )?;
         plot_pointer::admit(&scope, &model, &options)?;
         model.configure_editable_brush(options.editable_brush, BrushReconfigure::Preserve)?;
-        let (base_visual, visual, has_overlay) = split_visual(&model, options.highlight)?;
+        let (base_visual, visual, has_overlay) = split_visual(&model, options.highlight, None)?;
         let mut initial_raster = options.raster.clone();
         initial_raster.view = model.paint_transform();
         let (base_img, raw_base) =
@@ -373,32 +373,64 @@ fn validate_source(source: &str) -> Result<()> {
         "raster surface image source budget exceeded",
     )
 }
-fn split_visual(model: &SurfaceModel, highlight: bool) -> Result<(Scene, Scene, bool)> {
-    let mut base = model.visible_scene().into_owned();
+fn active_highlight_id(model: &SurfaceModel, highlight: bool) -> Option<&str> {
     if highlight {
-        let active = model
+        model
             .hovered()
             .first()
             .map(String::as_str)
-            .or(model.selected());
-        if let Some(id) = active {
+            .or(model.selected())
+    } else {
+        None
+    }
+}
+fn split_visual(
+    model: &SurfaceModel,
+    highlight: bool,
+    previous: Option<(&SurfaceModel, bool, &Rc<Scene>, &Rc<Scene>)>,
+) -> Result<(Rc<Scene>, Rc<Scene>, bool)> {
+    let has_brush = model
+        .editable_brush()
+        .is_some_and(|brush| brush.selection().is_some());
+    let base = if let Some((old_model, old_highlight, old_base, old_visual)) = previous
+        && std::ptr::eq(old_model.scene(), model.scene())
+        && old_model.hidden() == model.hidden()
+        && active_highlight_id(old_model, old_highlight) == active_highlight_id(model, highlight)
+    {
+        let old_has_brush = old_model
+            .editable_brush()
+            .is_some_and(|brush| brush.selection().is_some());
+        if !has_brush && !old_has_brush {
+            return Ok((Rc::clone(old_base), Rc::clone(old_visual), false));
+        }
+        if has_brush
+            && old_has_brush
+            && old_model.editable_brush().and_then(|b| b.selection())
+                == model.editable_brush().and_then(|b| b.selection())
+            && old_model.editable_brush().map(|b| *b.options())
+                == model.editable_brush().map(|b| *b.options())
+            && old_model.paint_transform() == model.paint_transform()
+        {
+            return Ok((Rc::clone(old_base), Rc::clone(old_visual), true));
+        }
+        Rc::clone(old_base)
+    } else {
+        let mut base = model.visible_scene().into_owned();
+        if let Some(id) = active_highlight_id(model, highlight) {
             for mark in &mut base.marks {
                 if !mark.label.is_empty() && mark.id != id {
                     mark.opacity *= 0.35;
                 }
             }
         }
-    }
-    let has_brush = model
-        .editable_brush()
-        .is_some_and(|brush| brush.selection().is_some());
+        Rc::new(base)
+    };
     if !has_brush {
-        let visual = base.clone();
-        return Ok((base, visual, false));
+        return Ok((Rc::clone(&base), base, false));
     }
-    let mut visual = base.clone();
+    let mut visual = (*base).clone();
     editable_brush::append_visual(&mut visual, model)?;
-    Ok((base, visual, true))
+    Ok((base, Rc::new(visual), true))
 }
 impl Engine {
     fn check(&self) -> Result<()> {
@@ -491,6 +523,8 @@ impl Engine {
     ) -> Result<Vec<SurfaceEvent>> {
         self.check()?;
         let (
+            old_model,
+            old_highlight,
             mut model,
             mut options,
             fonts,
@@ -507,12 +541,14 @@ impl Engine {
                 .ok_or_else(|| ChartError("raster surface stopped".into()))?;
             (
                 data.model.clone(),
+                data.options.highlight,
+                data.model.clone(),
                 data.options.clone(),
                 data.fonts.clone(),
-                data.image.clone(),
-                data.base_visual.clone(),
-                data.base_pixmap.clone(),
-                data.visual.clone(),
+                Rc::clone(&data.image),
+                Rc::clone(&data.base_visual),
+                Rc::clone(&data.base_pixmap),
+                Rc::clone(&data.visual),
                 data.revision,
                 {
                     let mut raster = data.options.raster.clone();
@@ -528,13 +564,20 @@ impl Engine {
         for item in &model.scene().legend {
             legend_label(item, &options.legend)?;
         }
-        let (base_visual, visual, has_overlay) = split_visual(&model, options.highlight)?;
+        let (base_visual, visual, has_overlay) = split_visual(
+            &model,
+            options.highlight,
+            Some((&old_model, old_highlight, &old_base_visual, &old_visual)),
+        )?;
         let mut raster = options.raster.clone();
         raster.view = model.paint_transform();
-        let needs_render = visual != old_visual || raster != old_raster;
+        let same_visual = Rc::ptr_eq(&visual, &old_visual) || *visual == *old_visual;
+        let needs_render = !same_visual || raster != old_raster;
         let (image, base_visual, base_pixmap, source) = if needs_render {
+            let same_base =
+                Rc::ptr_eq(&base_visual, &old_base_visual) || *base_visual == *old_base_visual;
             let (rendered, next_base_visual, next_base_pixmap) =
-                if base_visual == old_base_visual && raster == old_raster {
+                if same_base && raster == old_raster {
                     let img = render_raster_over_base(
                         &visual,
                         base_visual.marks.len(),
