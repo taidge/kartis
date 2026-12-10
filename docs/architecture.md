@@ -68,7 +68,7 @@ Kartis 是 Glory 的下游图表库，保持独立 Cargo workspace。Glory 无�
 | 地理/日期/力模拟 | `src/geodata.rs`、`src/geo.rs`、`src/calendar.rs`、`src/network.rs` | 可选解码、球面投影/裁剪、多年日期、Barnes–Hut |
 | 笛卡尔布局 | `src/cartesian.rs` | 折线、面积、柱、散点、热力、流、bump |
 | 独立 typed Scatter | `src/scatter_layout.rs`、`src/scatter_layout/axes.rs` | 业务node身份、typed XY、连续/UTC/双Point与四侧轴、尺寸单位、实际glyph/anchors、全源metadata及导航 |
-| 图表样式适配 | `src/line_styles.rs`、`src/pie_styles.rs`、`src/radar_styles.rs`、`src/sankey_styles.rs` | 复用布局和比例尺，生成真实圆角/闭合曲线/点/标签/渐变；显式角色、ID和归属 |
+| 图表样式适配 | `src/line_styles.rs`、`src/radial/pie_styles.rs`、`src/radial/radar_styles.rs`、`src/sankey_styles.rs` | 复用布局和比例尺，生成真实圆角/闭合曲线/点/标签/渐变；显式角色、ID和归属 |
 | 显式饼图几何 | `src/pie_layout.rs`、`src/pie_layout/pie_arc.rs` | D3/Nivo pad 分配与 asin 补偿、sector fit、带签名的测量引线候选与事务放置 |
 | 当前数据定位 | `src/crosshair.rs`、`src/radar_interaction.rs` | Line/Radar typed site bindings、11种crosshair、真实半径/角度扇区与多行tooltip |
 | 图关系集合 | `src/relations.rs`、`src/relations/charts.rs` | 显式raw identity/邻接/归属、Tree/Network/Chord/Sankey关系集合与受控paint |
@@ -84,13 +84,13 @@ Kartis 是 Glory 的下游图表库，保持独立 Cargo workspace。Glory 无�
 | 地理线流与采样 | `src/geo/path.rs`、`src/geo/stream.rs` | 有界投影弦误差细分、minor great-circle线流、major/minor经纬网与原context图层追加 |
 | 混合笛卡尔 | `src/combo.rs` | 统一 x/双值轴、柱线面积散点、堆叠/槽位、稳定系列及点身份 |
 | 属性动画 | `src/motion/tracks.rs` | 独立物理属性轨道、速度保持、进入/退出/拓扑淡入淡出及有界临时场景 |
-| 地图符号 | `src/geo_symbols.rs` | 共用底图投影上下文、非负量面积/半径映射、实际绘制颜色/大小图例 |
+| 地图符号 | `src/geo/symbols.rs` | 共用底图投影上下文、非负量面积/半径映射、实际绘制颜色/大小图例 |
 | 扩展布局 | `src/advanced.rs` | 保留旧面积守恒Marimekko、SwarmPlot、PolarBar |
 | 径向/层次/流程 | `src/radial.rs` | pie、radar、waffle、层次、DAG Sankey 等 |
 | 其他布局 | `src/specialized.rs` | 网络、弦图、地图、箱线、bullet、平行坐标、日历 |
 | 渲染 | `src/render.rs`、`src/render/browser.rs` | 独立 SVG、Canvas trait 回放、Rust/WASM Canvas 适配器、安全脚本回放 |
 | Glory 接入 | `src/widget.rs` | 唯一 Widget 契约、Cage/Bond/Vary、逐帧准入、keyed 标记、图例和可访问数据控件 |
-| 交互与注释 | `src/interaction.rs`、`src/annotations.rs` | renderer 无关选择/隐藏、坐标转换、注释、缩放/平移/框选 |
+| 交互与注释 | `src/surface.rs`、`src/coordinates.rs`、`src/annotations.rs` | renderer 无关选择/隐藏、坐标转换、注释、缩放/平移/框选 |
 | Plot 模型 | `src/surface.rs` | SurfaceModel 事务式拾取、选择、视图变换、拖动/框选、索引和输入校验 |
 | 数据视口 | `src/viewport.rs`、`src/category_viewport.rs`、`src/browser/viewport.rs` | 连续/分类窗口、独立X/Y、锚点限幅、固定轴和动态plot、事务式浏览器回调 |
 | 图例 / tooltip | `src/presentation.rs`、`src/presentation_layout.rs` | 安全文本模板、测量布局、八方禁区避让、优先级label、当前数据Bond驱动的自定义Widget |

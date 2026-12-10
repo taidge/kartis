@@ -16,7 +16,7 @@ await mkdir(out,{recursive:true});
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const protectedFiles=[
  'scripts/tree-functions-acceptance.mjs','scripts/acceptance-viewport.mjs','scripts/acceptance-png.mjs',
- 'src/radial.rs','src/tree_styles.rs','src/tree_layout.rs','src/tree_layout/factories.rs',
+ 'src/radial.rs','src/radial/tree_styles.rs','src/radial/tree_layout.rs','src/radial/tree_layout/factories.rs',
  'examples/shared/tree_functions.rs','examples/browser-host/src/browser/tree_functions.rs',
  'examples/browser-host/src/lib.rs','examples/browser-host/pkg/host.js','examples/browser-host/pkg/host_bg.wasm',
 ];
