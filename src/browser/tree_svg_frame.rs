@@ -286,25 +286,20 @@ impl Engine {
             .is_some_and(|e| stage.root().contains(Some(&e)))
     }
     pub(super) fn reserve_tree_svg_publication(&self) -> Result<u64> {
-        let next = self
-            .tree_svg_publication
-            .get()
-            .checked_add(1)
-            .ok_or_else(|| ChartError("Tree SVG publication exhausted".into()))?;
-        self.tree_svg_publication.set(next);
-        Ok(next)
+        self.tree.next_svg_publication()
     }
     pub(super) fn tree_svg_stage(&self) -> Option<Rc<Stage>> {
         self.state
             .try_borrow()
             .ok()
-            .and_then(|s| s.as_ref().and_then(|s| s.tree_svg.clone()))
+            .and_then(|s| s.as_ref().and_then(|s| s.tree.svg.clone()))
     }
     pub(super) fn tree_svg_packet(&self) -> Option<PlotWidgetsPacket> {
         self.tree_svg_stage().and_then(|s| s.packet.clone())
     }
     pub(super) fn tree_svg_layer_frame(&self, key: &str) -> Option<BrowserTreeSvgLayerFrame> {
-        self.tree_svg_host
+        self.tree
+            .svg_host
             .borrow()
             .as_ref()
             .and_then(|h| h.current_frame(key))
@@ -408,7 +403,7 @@ impl Engine {
             }
             policy(&policy_options)?;
             scene::ensure(
-                s.tree_canvas.is_none()
+                s.tree.canvas.is_none()
                     && s.motion.is_none()
                     && s.current_blends().is_empty()
                     && s.blends.is_empty(),
@@ -416,7 +411,7 @@ impl Engine {
             )?;
             (s.model.clone(), s.surface.clone())
         };
-        if let Some(candidate) = self.tree_svg_retarget_model.borrow().as_ref() {
+        if let Some(candidate) = self.tree.svg_retarget_model.borrow().as_ref() {
             model = candidate.clone();
         }
         scene::ensure(
@@ -458,15 +453,15 @@ impl Engine {
         } else {
             Vec::new()
         };
-        if prior.is_none() || motion.is_some() && self.tree_svg_retarget_model.borrow().is_none() {
+        if prior.is_none() || motion.is_some() && self.tree.svg_retarget_model.borrow().is_none() {
             model.set_projected_layout(layout.clone(), projection.clone())?;
         } else {
             model.set_widget_replacements(BTreeSet::new())?;
             model.set_source_paint_order(projection.clone())?;
         }
         let ratio = blends::ratio(self.window.device_pixel_ratio(), model.scene());
-        let source = self.tree_svg_sources.borrow().clone();
-        let animated_host = self.tree_animated_widgets.borrow().clone();
+        let source = self.tree.svg_sources.borrow().clone();
+        let animated_host = self.tree.animated_widgets.borrow().clone();
         let estimate = if let (Some(host), Some(motion)) = (&animated_host, &motion) {
             host.estimate(
                 &motion.paint,
@@ -491,12 +486,12 @@ impl Engine {
                 }
             }
         };
-        let existing = self.tree_svg_host.borrow().clone();
+        let existing = self.tree.svg_host.borrow().clone();
         let host = if let Some(host) = existing {
             host
         } else {
             let host = Host::new(surface.clone().into())?;
-            *self.tree_svg_host.borrow_mut() = Some(host.clone());
+            *self.tree.svg_host.borrow_mut() = Some(host.clone());
             host
         };
         let layer_prior =
@@ -684,11 +679,13 @@ impl Engine {
             }
             tooltip.validate(&tooltip_model)?;
         }
-        self.try_enqueue(Input::TreeTooltip(Box::new(tree_tooltip_host::Candidate {
-            input: Some(Box::new(Input::TreeSvg(stage))),
-            stage: tooltip,
-            source_stage: None,
-        })))
+        self.try_enqueue(Input::Tree(TreeCommand::Tooltip(Box::new(
+            tree_tooltip_host::Candidate {
+                input: Some(Box::new(Input::Tree(TreeCommand::Svg(stage)))),
+                stage: tooltip,
+                source_stage: None,
+            },
+        ))))
     }
     pub(super) fn repaint_tree_svg_if_needed(
         &self,
@@ -699,7 +696,7 @@ impl Engine {
             let Some(s) = state.as_ref() else {
                 return Ok(None);
             };
-            let Some(stage) = &s.tree_svg else {
+            let Some(stage) = &s.tree.svg else {
                 return Ok(None);
             };
             let ratio = blends::ratio(self.window.device_pixel_ratio(), s.model.scene());
@@ -728,7 +725,7 @@ impl Engine {
                 .ok_or_else(|| ChartError("Tree SVG chart stopped".into()))?;
             s.restore_gesture(candidate);
             s.focused = focus;
-            s.tree_svg = Some(next.clone());
+            s.tree.svg = Some(next.clone());
         }
         Ok(Some(next))
     }
@@ -736,7 +733,7 @@ impl Engine {
         // prepare_svg_inner gets its authoritative candidate model through a
         // temporary override, not by publishing it to State observers.
         let publication = self.reserve_tree_svg_publication()?;
-        self.tree_svg_retarget_model.replace(Some(model.clone()));
+        self.tree.svg_retarget_model.replace(Some(model.clone()));
         let result = self.prepare_svg_inner(
             stage.target_layout.clone(),
             stage.plan.clone(),
@@ -753,7 +750,7 @@ impl Engine {
                 m
             }),
         );
-        self.tree_svg_retarget_model.borrow_mut().take();
+        self.tree.svg_retarget_model.borrow_mut().take();
         result
     }
     pub(super) fn place_tree_svg(&self) -> Result<Option<Rc<Stage>>> {
@@ -762,7 +759,7 @@ impl Engine {
             let s = state
                 .as_ref()
                 .ok_or_else(|| ChartError("Tree SVG chart stopped".into()))?;
-            (s.tree_svg.clone(), s.model.clone())
+            (s.tree.svg.clone(), s.model.clone())
         };
         if let Some(stage) = &stage
             && !stage.was_adopted()
@@ -775,7 +772,7 @@ impl Engine {
 impl State {
     pub(super) fn tree_tooltip_model(&self) -> Result<SurfaceModel> {
         let mut model = self.model.clone();
-        if let Some(stage) = &self.tree_svg
+        if let Some(stage) = &self.tree.svg
             && stage.motion.is_some()
         {
             model.set_layout(stage.target_layout.clone())?;
@@ -796,8 +793,8 @@ impl State {
         let changes = model.set_projected_layout(stage.layout.clone(), stage.projection.clone())?;
         stage.validate(&model)?;
         self.model = model;
-        self.tree_svg = Some(stage);
-        self.tree_canvas = None;
+        self.tree.svg = Some(stage);
+        self.tree.canvas = None;
         self.motion = None;
         self.last_time = None;
         self.blends = Rc::default();

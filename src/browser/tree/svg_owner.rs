@@ -390,7 +390,7 @@ impl Driver {
                 target == self.surface.clone().unchecked_into::<EventTarget>()
             })
         {
-            let mesh = core.tree_svg_mesh_contacts.borrow().contains(&token.id);
+            let mesh = core.tree.has_mesh_contact(token.id);
             return PointerIntent::SvgMove(client, event.is_trusted(), mesh);
         }
         let root = stage.root();

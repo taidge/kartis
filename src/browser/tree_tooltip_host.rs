@@ -121,7 +121,7 @@ pub struct BrowserTreeLinkTooltipComponentContext {
     pub frame: Bond<Option<TreeLinkTooltipFrame>>,
 }
 
-use super::tree_tooltip_panel::{PanelComponent, PanelContent, PanelHost, PanelStage, Payload};
+use super::tooltip_panel::{PanelComponent, PanelContent, PanelHost, PanelStage, Payload};
 pub(super) type Component = PanelComponent<TreeTooltipFrame>;
 pub(super) type Content = PanelContent<TreeTooltipFrame>;
 pub(super) type LinkComponent = PanelComponent<TreeLinkTooltipFrame>;
@@ -379,11 +379,11 @@ pub(super) struct Candidate {
 impl Engine {
     fn tooltip_host(&self) -> Result<Rc<Host>> {
         scene::ensure(self.alive.get(), "Tree tooltip chart stopped")?;
-        if let Some(host) = self.tree_tooltips.borrow().as_ref() {
+        if let Some(host) = self.tree.tooltips.borrow().as_ref() {
             return Ok(host.clone());
         }
         let host = Host::mount(&self.outer)?;
-        *self.tree_tooltips.borrow_mut() = Some(host.clone());
+        *self.tree.tooltips.borrow_mut() = Some(host.clone());
         Ok(host)
     }
     pub(super) fn prepare_tree_tooltips(&self, request: Request) -> Result<Rc<Stage>> {
@@ -402,7 +402,8 @@ impl Engine {
         if !self.alive.get() {
             return None;
         }
-        self.tree_tooltips
+        self.tree
+            .tooltips
             .borrow()
             .as_ref()
             .and_then(|host| host.frame())
@@ -411,7 +412,8 @@ impl Engine {
         if !self.alive.get() {
             return None;
         }
-        self.tree_tooltips
+        self.tree
+            .tooltips
             .borrow()
             .as_ref()
             .and_then(|host| host.link_frame())
@@ -473,13 +475,13 @@ impl Engine {
                         source_stage.as_ref().expect("source stage").clone(),
                     )
                 });
-                Some(Box::new(Input::TreeCanvas(Box::new(
+                Some(Box::new(Input::Tree(TreeCommand::Canvas(Box::new(
                     tree_canvas_frame::Candidate {
                         layout,
                         bitmap,
                         composition,
                     },
-                ))))
+                )))))
             } else if let Some(packet) = packet {
                 Some(Box::new(Input::PlotWidgetComposition(Box::new((
                     Some(layout),
@@ -505,7 +507,8 @@ impl Engine {
                 .as_ref()
                 .ok_or_else(|| ChartError("Tree tooltip chart stopped".into()))?;
             scene::ensure(
-                s.tree_tooltip
+                s.tree
+                    .tooltip
                     .as_ref()
                     .is_none_or(|old| old.source_generation == stage.source_generation),
                 "Tree tooltip-only source generation is stale",
@@ -513,11 +516,11 @@ impl Engine {
             stage.validate(&s.tree_tooltip_model()?)?;
             None
         };
-        self.try_enqueue(Input::TreeTooltip(Box::new(Candidate {
+        self.try_enqueue(Input::Tree(TreeCommand::Tooltip(Box::new(Candidate {
             input,
             stage,
             source_stage: source_stage.clone(),
-        })))?;
+        }))))?;
         Ok(source_stage)
     }
     pub(super) fn tooltip_stage_for_paint(&self) -> Result<Option<Rc<Stage>>> {
@@ -526,7 +529,7 @@ impl Engine {
             let s = state
                 .as_ref()
                 .ok_or_else(|| ChartError("Tree tooltip chart stopped".into()))?;
-            (s.tree_tooltip.clone(), s.options.tooltip_options.clone())
+            (s.tree.tooltip.clone(), s.options.tooltip_options.clone())
         };
         match stage {
             Some(stage) if !stage.was_adopted() => Ok(Some(stage)),
@@ -535,7 +538,7 @@ impl Engine {
                 Ok(Some(host.prepare(stage.request(), appearance)?))
             }
             None => {
-                let host = self.tree_tooltips.borrow().clone();
+                let host = self.tree.tooltips.borrow().clone();
                 if let Some(host) = host.filter(|h| h.accepted.borrow().is_some()) {
                     Ok(Some(host.prepare(
                         Request {
@@ -561,14 +564,14 @@ impl Engine {
                 s.tree_tooltip_model()?,
                 s.surface.clone(),
                 s.options.tooltip,
-                s.tree_svg.clone(),
+                s.tree.svg.clone(),
             )
         };
         stage.sync_occurrence(svg.as_deref());
         stage.place(&model, &surface, enabled)
     }
     pub(super) fn pump_tree_tooltip(&self) -> Vec<ChartError> {
-        let host = self.tree_tooltips.borrow().clone();
+        let host = self.tree.tooltips.borrow().clone();
         host.map_or_else(Vec::new, |host| host.pump())
     }
 }
