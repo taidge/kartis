@@ -326,11 +326,16 @@ fn noncircular_symbols_and_size_legends_preserve_equal_area_and_identity() {
         reordered.add_symbols(&data, &options).unwrap();
         assert_eq!(layout.scene, reordered.scene);
         let center = layout.projection.project([-20., 0.]).unwrap().unwrap();
-        let mut interaction = interaction::Interaction::default();
-        assert_eq!(
-            interaction.pointer(&layout.scene, center[0], center[1]),
-            Some("geo-symbol:3:one")
-        );
+        let mut surface =
+            surface::SurfaceModel::new(layout.scene.clone(), surface::SurfaceOptions::default())
+                .unwrap();
+        surface
+            .apply(surface::SurfaceInput::Move {
+                id: 0,
+                point: (center[0], center[1]),
+            })
+            .unwrap();
+        assert_eq!(surface.hovered(), ["geo-symbol:3:one"]);
         render::to_svg(&layout.scene).unwrap();
         render::to_canvas_script(&layout.scene, "symbols").unwrap();
     }
@@ -357,16 +362,24 @@ fn cross_and_triangle_hits_follow_shape_interior_and_not_bounding_boxes() {
                 },
             )
             .unwrap();
-        let mut interaction = interaction::Interaction::default();
+        let mut surface =
+            surface::SurfaceModel::new(layout.scene.clone(), surface::SurfaceOptions::default())
+                .unwrap();
+        surface
+            .apply(surface::SurfaceInput::Move {
+                id: 0,
+                point: (center[0], center[1]),
+            })
+            .unwrap();
+        assert!(!surface.hovered().is_empty());
+        surface
+            .apply(surface::SurfaceInput::Move {
+                id: 0,
+                point: (center[0] + offset[0], center[1] + offset[1]),
+            })
+            .unwrap();
         assert!(
-            interaction
-                .pointer(&layout.scene, center[0], center[1])
-                .is_some()
-        );
-        assert!(
-            interaction
-                .pointer(&layout.scene, center[0] + offset[0], center[1] + offset[1])
-                .is_none(),
+            surface.hovered().is_empty(),
             "{shape:?} must not pick its empty corner"
         );
     }

@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use glory::render::{GraphicPoint as P, PathCommand as C};
-use kartis::interaction::Interaction;
 use kartis::render::raster::*;
+use kartis::surface::{SurfaceInput, SurfaceModel, SurfaceOptions};
 use kartis::*;
 
 const FONT: &[u8] = include_bytes!("fonts/KartisFixtureColrV0.ttf");
@@ -239,10 +239,13 @@ fn mixed_order_business_metadata_owner_hiding_and_residual_label_indices_survive
             .unwrap()
             .rgba
     );
-    let mut interaction = Interaction::default();
-    assert_eq!(interaction.step(&converted, true), Some("one"));
-    assert_eq!(interaction.step(&converted, true), Some("two"));
-    assert_eq!(interaction.step(&converted, true), Some("one"));
+    let mut surface = SurfaceModel::new(converted, SurfaceOptions::default()).unwrap();
+    surface.apply(SurfaceInput::Next).unwrap();
+    assert_eq!(surface.selected(), Some("one"));
+    surface.apply(SurfaceInput::Next).unwrap();
+    assert_eq!(surface.selected(), Some("two"));
+    surface.apply(SurfaceInput::Next).unwrap();
+    assert_eq!(surface.selected(), Some("one"));
 }
 
 #[test]
