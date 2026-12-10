@@ -864,7 +864,7 @@ pub(crate) fn retheme_pickers(
 ) -> Result<(), JsValue> {
     CONFIGURATION.with(|slot| {
         let slot = slot.borrow();
-        let (spring, _, _) = slot
+        let (spring, ..) = slot
             .as_ref()
             .ok_or_else(|| err("Showcase settings are not mounted"))?;
         spring.app().clear().map_err(err)?;
