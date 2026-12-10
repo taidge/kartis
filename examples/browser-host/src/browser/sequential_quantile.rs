@@ -285,9 +285,7 @@ fn source(consumer: u8, s: &Settings, width: f64, height: f64) -> Result<Source>
                     }
                 })
                 .collect::<Vec<_>>();
-            let layout = choropleth_with_color_profile(
-                &config(width, height),
-                &features,
+            let layout = ChoroplethConfig::with_color_profile(
                 &GeoMapOptions {
                     fit: GeoFit::Data,
                     border: None,
@@ -295,7 +293,8 @@ fn source(consumer: u8, s: &Settings, width: f64, height: f64) -> Result<Source>
                 },
                 &colors,
                 profile,
-            )?;
+            )
+            .build(&config(width, height), &features)?;
             let mut sites = Vec::new();
             let mut anchors = BTreeMap::new();
             for mark in &layout.scene.marks {

@@ -297,8 +297,9 @@ fn heatmap_calendar_and_choropleth_share_real_discrete_paint_and_missing_data() 
                 ]]],
             })
             .collect::<Vec<_>>();
-        let map =
-            choropleth_with_color_scale(&c, &features, &GeoMapOptions::default(), &colors).unwrap();
+        let map = ChoroplethConfig::with_color_scale(&GeoMapOptions::default(), &colors)
+            .build(&c, &features)
+            .unwrap();
         assert_eq!(
             map.color_scale.thresholds(),
             layout.color_scale.thresholds()

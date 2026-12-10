@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 
 use glory::render::{GraphicPoint as Point, GraphicStroke, PathCommand as Command, StrokeCap};
+use kartis::tree_motion_paint::*;
 use kartis::*;
 
 fn source() -> Vec<HierarchyDatum> {

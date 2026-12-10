@@ -235,9 +235,9 @@ fn chart_cells_and_legend_stops_share_the_selected_interpolation() {
         value: Some(50.),
         polygons: vec![vec![vec![[-20., 0.], [-10., 0.], [-10., 10.], [-20., 10.]]]],
     }];
-    let map =
-        choropleth_with_color_profile(&c, &features, &Default::default(), &palette(), profile)
-            .unwrap();
+    let map = ChoroplethConfig::with_color_profile(&Default::default(), &palette(), profile)
+        .build(&c, &features)
+        .unwrap();
     assert_eq!(map.color_scale, scale);
     assert_eq!(
         map.scene

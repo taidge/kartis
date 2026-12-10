@@ -14,7 +14,6 @@ use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 
 use crate::scene::{ensure, *};
 use crate::{NetworkLink, NetworkNode};
-#[path = "network_drag.rs"]
 mod drag;
 pub use drag::*;
 

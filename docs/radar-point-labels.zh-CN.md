@@ -42,36 +42,37 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let prefix = String::from("Team <&> Å café");
     let mut contexts = vec![];
     let mut point_data = vec![];
-    let layout = radar_layout_with_value_scale_and_point_and_label_factories(
-        &config,
-        &axes,
-        &data,
-        &options,
-        &RadarValueScaleOptions {
-            kind: RadarValueScaleKind::SymLog { constant: 1. },
-            ..Default::default()
-        },
-        &Default::default(),
-        |c| {
-            Ok(c.inherit(Geometry::Circle {
-                x: c.position[0],
-                y: c.position[1],
-                radius: 4.,
-            }))
-        },
-        |c| {
-            contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
-            let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
-            let fill = c.point.fill.unwrap();
-            point_data.push(format!(
-                "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
-                json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
-                json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
-                fill.0, fill.1, fill.2, fill.3,
-            ));
-            Ok(text)
-        },
-    )?;
+    let mut point_factory = |c: &RadarPointContext<'_>| {
+        Ok(c.inherit(Geometry::Circle {
+            x: c.position[0],
+            y: c.position[1],
+            radius: 4.,
+        }))
+    };
+    let mut label_factory = |c: &RadarPointLabelContext<'_>| {
+        contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
+        let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
+        let fill = c.point.fill.unwrap();
+        point_data.push(format!(
+            "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
+            json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
+            json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
+            fill.0, fill.1, fill.2, fill.3,
+        ));
+        Ok(text)
+    };
+    let layout = RadarLayoutSpec::new(&options, &Default::default())
+        .with_point_factory(&mut point_factory)
+        .with_point_label_factory(&mut label_factory)
+        .build_with_scale(
+            &config,
+            &axes,
+            &data,
+            &RadarValueScaleOptions {
+                kind: RadarValueScaleKind::SymLog { constant: 1. },
+                ..Default::default()
+            },
+        )?;
     assert_eq!(contexts.len(), 6);
     assert_eq!(layout.layout.interaction_binding().sites.len(), 6);
     let app = glory::App::memory();
@@ -156,7 +157,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 
 `index` 是稳定轴 ID，`key` 是稳定 series ID，`value` 是原始有限数值，`formatted_value` 使用该点既有格式器。`point` 复用已有 `RadarPointContext`，包含原 series、显示轴标题、mark ID、逻辑位置和已解析 paint。`point.color` 保留既有 polygon swatch fallback，不把任意自定义 paint profile 冒称为 Nivo palette 等价。显示标题改名不改身份；不凭空提供 RawDatum 或动态属性 getter。
 
-Scene 入口为 `radar_with_point_label_factory` 和 `radar_with_value_scale_and_point_label_factory`。typed layout 入口为 `radar_layout_with_point_label_factory` 和 `radar_layout_with_value_scale_and_point_label_factory`。组合几何和文字使用 `radar_layout_with_point_and_label_factories` 或 `radar_layout_with_value_scale_and_point_and_label_factories`。
+Scene 入口为 `radar_with_point_label_factory` 和 `radar_with_value_scale_and_point_label_factory`。类型化布局使用 `RadarLayoutSpec` 的 `.with_point_label_factory(...)` 添加文字回调，并用 `.with_point_factory(...)` 添加几何回调。线性半径轴使用 `.build(...)`，指定值比例尺时使用 `.build_with_scale(...)`。
 
 执行顺序保持已有 native series-major paint order，包含逆时针轴顺序。每点先执行并验证 geometry，再按实际 owned label 资格执行文字回调。labels=false 只跳过文字；隐藏 series 或禁用 points 跳过两者。没有 glyph override 时配置 size0 仍然报错；有合法 glyph override 时，未使用的旧 size0 不抑制标签。合法的自定义零墨迹几何也可以拥有标签。透明 fill/stroke/text 或合法 size0 glyph 不会取消本来实际拥有的 label slot。空数据不伪造回调上下文。
 

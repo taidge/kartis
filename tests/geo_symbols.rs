@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use glory::render::{GraphicPoint, PathCommand};
-use kartis::interaction::Interaction;
+use kartis::surface::{SurfaceInput, SurfaceModel, SurfaceOptions};
 use kartis::*;
 
 fn land() -> Vec<GeoFeature> {
@@ -550,7 +550,7 @@ fn ten_thousand_symbols_are_bounded_and_legend_samples_are_not_interactive_data(
     };
     layout.add_symbols(&data, &options).unwrap();
     assert_eq!(symbols(&layout.scene).len(), MAX_GEO_SYMBOLS);
-    let mut interaction = Interaction::default();
+    let mut surface = SurfaceModel::new(layout.scene.clone(), SurfaceOptions::default()).unwrap();
     for mark in layout
         .scene
         .marks
@@ -562,14 +562,22 @@ fn ten_thousand_symbols_are_bounded_and_legend_samples_are_not_interactive_data(
             Geometry::Circle { x, y, .. } | Geometry::Rect { x, y, .. } => (x + 1., y + 1.),
             _ => panic!(),
         };
-        assert_eq!(interaction.pointer(&layout.scene, x, y), None);
+        surface
+            .apply(SurfaceInput::Move {
+                id: 0,
+                point: (x, y),
+            })
+            .unwrap();
+        assert!(surface.hovered().is_empty());
     }
     let projected = layout.projection.project([0., 0.]).unwrap().unwrap();
-    assert!(
-        interaction
-            .pointer(&layout.scene, projected[0], projected[1])
-            .is_some()
-    );
+    surface
+        .apply(SurfaceInput::Move {
+            id: 0,
+            point: (projected[0], projected[1]),
+        })
+        .unwrap();
+    assert!(!surface.hovered().is_empty());
 }
 
 #[test]

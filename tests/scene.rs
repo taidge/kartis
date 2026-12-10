@@ -124,16 +124,32 @@ fn interaction_handles_scaling_hiding_and_stale_selection() {
     );
     mark.series = "s".into();
     s.marks.push(mark);
-    let mut i = interaction::Interaction::default();
-    assert_eq!(i.pointer(&s, 100., 100.), Some("a"));
-    i.activate();
-    assert_eq!(i.selected.as_deref(), Some("a"));
-    i.toggle_series("s");
-    assert!(i.pointer(&s, 100., 100.).is_none());
-    i.reconcile(&s);
-    assert!(i.selected.is_none());
+    let mut surface =
+        surface::SurfaceModel::new(s.clone(), surface::SurfaceOptions::default()).unwrap();
+    surface
+        .apply(surface::SurfaceInput::Move {
+            id: 0,
+            point: (100., 100.),
+        })
+        .unwrap();
+    assert_eq!(surface.hovered(), ["a"]);
+    surface
+        .set_selected(surface.hovered().first().cloned())
+        .unwrap();
+    assert_eq!(surface.selected(), Some("a"));
+    surface
+        .set_hidden(std::collections::BTreeSet::from(["s".into()]))
+        .unwrap();
+    surface
+        .apply(surface::SurfaceInput::Move {
+            id: 0,
+            point: (100., 100.),
+        })
+        .unwrap();
+    assert!(surface.hovered().is_empty());
+    assert!(surface.selected().is_none());
     assert_eq!(
-        interaction::pointer_coordinates(&s, (210., 120.), (10., 10., 1600., 880.)).unwrap(),
+        coordinates::pointer_coordinates(&s, (210., 120.), (10., 10., 1600., 880.)).unwrap(),
         (100., 55.)
     );
 }

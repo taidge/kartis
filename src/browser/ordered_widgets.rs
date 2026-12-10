@@ -6,6 +6,7 @@ use glory::{Scope, Widget};
 use super::*;
 use crate::widget::plot_widgets::composition::{CompositionPlacement, CompositionRetirement};
 use crate::widget_hit_mask::{AlphaRect, alpha_rectangles};
+use crate::widget_paint_plan::{WidgetPaintNode, scene_widget_paint_plan};
 
 const MAX_PIXELS: u64 = 67_108_864;
 const MAX_HIT_RECTS: usize = 200_000;
@@ -921,7 +922,7 @@ impl State {
             self.model.paint_transform(),
         )?;
         let source_hit_ids =
-            if self.tree_labels_passive && self.options.renderer == BrowserRenderer::Svg {
+            if self.tree.labels_passive && self.options.renderer == BrowserRenderer::Svg {
                 let mut projected = self.model.clone();
                 let order = self
                     .model
@@ -947,7 +948,7 @@ impl State {
             hidden: self.model.hidden().clone(),
             view: self.model.paint_transform(),
             renderer: self.options.renderer,
-            tree_labels_passive: self.tree_labels_passive,
+            tree_labels_passive: self.tree.labels_passive,
             helpers,
             language: inherited(&self.surface, "lang"),
             source_hit_ids,

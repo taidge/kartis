@@ -2,13 +2,7 @@ use kartis::*;
 
 pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
     let axes = ["Response", "Capacity", "Noise", "Throughput"].map(str::to_owned);
-    let log = radar_layout_with_value_scale(
-        c,
-        &axes,
-        &[
-            RadarSeries::new("Measured", vec![10., 100., 1., 1000.]),
-            RadarSeries::new("Expected", vec![100., 25., 50., 250.]),
-        ],
+    let log = RadarLayoutSpec::new(
         &RadarLayoutOptions {
             domain: Some([1., 1000.]),
             grid: RadarGridOptions {
@@ -19,19 +13,21 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
             },
             ..Default::default()
         },
+        &RadarInteractionOptions::default(),
+    )
+    .build_with_scale(
+        c,
+        &axes,
+        &[
+            RadarSeries::new("Measured", vec![10., 100., 1., 1000.]),
+            RadarSeries::new("Expected", vec![100., 25., 50., 250.]),
+        ],
         &RadarValueScaleOptions {
             kind: RadarValueScaleKind::Log { base: 10. },
             ..Default::default()
         },
-        &RadarInteractionOptions::default(),
     )?;
-    let signed = radar_layout_with_value_scale(
-        c,
-        &axes,
-        &[
-            RadarSeries::new("Primary", vec![-40., 0., 10., 40.]),
-            RadarSeries::new("Secondary", vec![0., -10., 10., 30.]),
-        ],
+    let signed = RadarLayoutSpec::new(
         &RadarLayoutOptions {
             domain: Some([-40., 40.]),
             grid: RadarGridOptions {
@@ -43,12 +39,20 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
             },
             ..Default::default()
         },
-        &RadarValueScaleOptions {
-            kind: RadarValueScaleKind::SymLog { constant: 2. },
-            ..Default::default()
-        },
         &RadarInteractionOptions {
             direction: PolarSliceDirection::CounterClockwise,
+            ..Default::default()
+        },
+    )
+    .build_with_scale(
+        c,
+        &axes,
+        &[
+            RadarSeries::new("Primary", vec![-40., 0., 10., 40.]),
+            RadarSeries::new("Secondary", vec![0., -10., 10., 30.]),
+        ],
+        &RadarValueScaleOptions {
+            kind: RadarValueScaleKind::SymLog { constant: 2. },
             ..Default::default()
         },
     )?;

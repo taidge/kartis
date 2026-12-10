@@ -328,7 +328,7 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                 if rendered.fault.get() == 3 {
                     Err(ChartError("authored motion renderer rejection".into()))
                 } else {
-                    tree_motion_paint(frame)
+                    kartis::tree_motion_paint::tree_motion_paint(frame)
                 }
             },
         )

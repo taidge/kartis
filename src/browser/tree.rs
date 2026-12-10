@@ -5,29 +5,22 @@ use std::sync::Arc;
 use super::*;
 use crate::widget::plot_widgets::composition::CompositionStage;
 
-#[path = "tree_input.rs"]
 mod input;
-#[path = "tree_widgets.rs"]
 mod widgets;
 use input::{PressState, PressToken};
 pub use widgets::BrowserTreeWidgetOptions;
 use widgets::{ComponentMount, Components};
-#[path = "tree_canvas_owner.rs"]
 mod canvas_owner;
 pub use canvas_owner::BrowserTreeCanvasProgram;
 use canvas_owner::admit_canvas_policy;
-#[path = "tree_tooltip.rs"]
 mod tooltip;
 use tooltip::{TooltipConfig, TooltipController};
-#[path = "tree_events.rs"]
 mod mouse_events;
 use mouse_events::MouseController;
 pub use mouse_events::*;
-#[path = "tree_svg_owner.rs"]
 mod svg_owner;
 pub use svg_owner::{BrowserTreeSvgBuildContext, BrowserTreeSvgCurrentNode};
 use svg_owner::{SvgController, SvgMount, admit_svg_policy};
-#[path = "tree_motion_owner.rs"]
 mod motion_owner;
 pub use motion_owner::{BrowserTreeMotionClock, BrowserTreeMotionFrame};
 use motion_owner::{MotionCandidate, MotionController, MotionMount};

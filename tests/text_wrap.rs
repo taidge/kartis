@@ -1,3 +1,4 @@
+use kartis::text_wrap::*;
 use kartis::*;
 
 fn label(text: &str) -> Label {

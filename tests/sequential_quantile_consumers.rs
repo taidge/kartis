@@ -109,7 +109,9 @@ fn three_consumers_use_duplicate_ranks_without_replacing_original_values() {
     let h = heatmap_layout(&config(), &heat_data(), &heat_options()).unwrap();
     let c = calendar_layout(&config(), &calendar_data(), &calendar_options()).unwrap();
     let input = features();
-    let g = choropleth_with_color_scale(&config(), &input, &map_options(), &colors()).unwrap();
+    let g = ChoroplethConfig::with_color_scale(&map_options(), &colors())
+        .build(&config(), &input)
+        .unwrap();
     for scale in [&h.color_scale, &c.color_scale, &g.color_scale] {
         assert_eq!(
             scale.sample_domain(),
@@ -272,7 +274,9 @@ fn projection_clipping_changes_ink_without_changing_supplied_feature_distributio
         border: None,
         ..Default::default()
     };
-    let front = choropleth_with_color_scale(&config(), &data, &options, &colors()).unwrap();
+    let front = ChoroplethConfig::with_color_scale(&options, &colors())
+        .build(&config(), &data)
+        .unwrap();
     assert_eq!(
         front.color_scale.sample_domain(),
         Some([0., 0., 5., 10., 10., 100.].as_slice())
@@ -289,7 +293,9 @@ fn projection_clipping_changes_ink_without_changing_supplied_feature_distributio
         Some(Color(102, 102, 102, 255))
     );
     options.center = [165., 0.];
-    let back = choropleth_with_color_scale(&config(), &data, &options, &colors()).unwrap();
+    let back = ChoroplethConfig::with_color_scale(&options, &colors())
+        .build(&config(), &data)
+        .unwrap();
     assert!(back.scene.marks.iter().any(|m| m.series == "behind"));
     assert_eq!(front.color_scale, back.color_scale);
 }
@@ -392,7 +398,9 @@ fn actual_three_consumer_cpu_pixels_have_original_rank_colors_at_both_dprs() {
     use render::raster::*;
     let h = heatmap_layout(&config(), &heat_data(), &heat_options()).unwrap();
     let c = calendar_layout(&config(), &calendar_data(), &calendar_options()).unwrap();
-    let g = choropleth_with_color_scale(&config(), &features(), &map_options(), &colors()).unwrap();
+    let g = ChoroplethConfig::with_color_scale(&map_options(), &colors())
+        .build(&config(), &features())
+        .unwrap();
     let hp = (0..6)
         .map(|i| {
             h.cell(&HeatmapCellKey::new(

@@ -39,36 +39,37 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let prefix = String::from("Team <&> Å café");
     let mut contexts = vec![];
     let mut point_data = vec![];
-    let layout = radar_layout_with_value_scale_and_point_and_label_factories(
-        &config,
-        &axes,
-        &data,
-        &options,
-        &RadarValueScaleOptions {
-            kind: RadarValueScaleKind::SymLog { constant: 1. },
-            ..Default::default()
-        },
-        &Default::default(),
-        |c| {
-            Ok(c.inherit(Geometry::Circle {
-                x: c.position[0],
-                y: c.position[1],
-                radius: 4.,
-            }))
-        },
-        |c| {
-            contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
-            let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
-            let fill = c.point.fill.unwrap();
-            point_data.push(format!(
-                "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
-                json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
-                json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
-                fill.0, fill.1, fill.2, fill.3,
-            ));
-            Ok(text)
-        },
-    )?;
+    let mut point_factory = |c: &RadarPointContext<'_>| {
+        Ok(c.inherit(Geometry::Circle {
+            x: c.position[0],
+            y: c.position[1],
+            radius: 4.,
+        }))
+    };
+    let mut label_factory = |c: &RadarPointLabelContext<'_>| {
+        contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
+        let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
+        let fill = c.point.fill.unwrap();
+        point_data.push(format!(
+            "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
+            json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
+            json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
+            fill.0, fill.1, fill.2, fill.3,
+        ));
+        Ok(text)
+    };
+    let layout = RadarLayoutSpec::new(&options, &Default::default())
+        .with_point_factory(&mut point_factory)
+        .with_point_label_factory(&mut label_factory)
+        .build_with_scale(
+            &config,
+            &axes,
+            &data,
+            &RadarValueScaleOptions {
+                kind: RadarValueScaleKind::SymLog { constant: 1. },
+                ..Default::default()
+            },
+        )?;
     assert_eq!(contexts.len(), 6);
     assert_eq!(layout.layout.interaction_binding().sites.len(), 6);
     let app = glory::App::memory();

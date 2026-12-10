@@ -101,10 +101,26 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
     )?;
 
     let axes = ["Range", "Focus", "Clarity", "Reach"].map(str::to_string);
-    let radar = radar_layout_with_point_factory(
-        c,
-        &axes,
-        &[RadarSeries::new("Measured", vec![70., 96., 56., 80.])],
+    let mut radar_point = |point: &RadarPointContext<'_>| {
+        let [x, y] = point.position;
+        let offset = if point.axis_index == 1 { 24. } else { 7. };
+        let x = x + offset;
+        let mut ink = point.inherit(Geometry::Path(vec![
+            C::Move(P::new(x, y - 9.)),
+            C::Line(P::new(x + 12., y)),
+            C::Line(P::new(x, y + 9.)),
+            C::Line(P::new(x - 12., y)),
+            C::Close,
+        ]));
+        ink.fill = None;
+        ink.stroke = Some(GraphicStroke {
+            color: Color(171, 38, 91, 255),
+            width: 2.5,
+            cap: StrokeCap::Round,
+        });
+        Ok(ink)
+    };
+    let radar = RadarLayoutSpec::new(
         &RadarLayoutOptions {
             domain: Some([0., 100.]),
             points: RadarPointOptions {
@@ -118,25 +134,12 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
             slices: false,
             ..Default::default()
         },
-        |point| {
-            let [x, y] = point.position;
-            let offset = if point.axis_index == 1 { 24. } else { 7. };
-            let x = x + offset;
-            let mut ink = point.inherit(Geometry::Path(vec![
-                C::Move(P::new(x, y - 9.)),
-                C::Line(P::new(x + 12., y)),
-                C::Line(P::new(x, y + 9.)),
-                C::Line(P::new(x - 12., y)),
-                C::Close,
-            ]));
-            ink.fill = None;
-            ink.stroke = Some(GraphicStroke {
-                color: Color(171, 38, 91, 255),
-                width: 2.5,
-                cap: StrokeCap::Round,
-            });
-            Ok(ink)
-        },
+    )
+    .with_point_factory(&mut radar_point)
+    .build(
+        c,
+        &axes,
+        &[RadarSeries::new("Measured", vec![70., 96., 56., 80.])],
     )?;
 
     let bullet = bullet_layout_with_scale_options(

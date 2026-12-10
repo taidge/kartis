@@ -110,7 +110,7 @@ Each polygon streams through three continuous conic children before rectangle
 postclipping. One source feature retains one compound `map:{id}` mark, its
 series, label and value, including disconnected pieces and holes. Native contour
 winding is retained. `choropleth_usa_layout` supplies the default value ramp;
-`choropleth_usa_with_color_scale` and `_with_color_profile` resolve a shared color
+`ChoroplethUsaConfig::with_color_scale` and `ChoroplethUsaConfig::with_color_profile` resolve a shared color
 domain from all source values, including clipped features and missing values.
 
 Sampling emissions, postclip output and work share the caller's `path` budget

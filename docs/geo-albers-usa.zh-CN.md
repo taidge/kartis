@@ -90,8 +90,8 @@ D3 原点还须计入 `fitted_raw_center()`。覆盖层复用保留的 context�
 
 每个源多边形均经三个连续圆锥子投影再矩形 postclip。一个源 feature 保留一个复合
 `map:{id}` mark、series、label 和 value，包含断开的片段与洞，保留原生轮廓 winding。
-`choropleth_usa_layout` 使用默认色阶；`choropleth_usa_with_color_scale` 与
-`_with_color_profile` 从全部源值解析共同颜色域，包含不可见 feature 与缺失值。
+`choropleth_usa_layout` 使用默认色阶；`ChoroplethUsaConfig::with_color_scale` 与
+`ChoroplethUsaConfig::with_color_profile` 从全部源值解析共同颜色域，包含不可见 feature 与缺失值。
 
 采样输出、postclip 输出与工作量在三个分区及 Data 预拟合／最终两轮间共享 `path`
 预算。`usa_map_stats()` 返回累计点数、工作量、深度和轮数。准备／拓扑工作保守预检，

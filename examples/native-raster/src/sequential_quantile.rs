@@ -191,16 +191,15 @@ fn fixture(kind: u8, width: f64, updated: bool, hidden: bool) -> AnyResult<Fixtu
                     }
                 })
                 .collect::<Vec<_>>();
-            let layout = choropleth_with_color_scale(
-                &config,
-                &features,
+            let layout = ChoroplethConfig::with_color_scale(
                 &GeoMapOptions {
                     fit: GeoFit::Data,
                     border: None,
                     ..Default::default()
                 },
                 &options(),
-            )?;
+            )
+            .build(&config, &features)?;
             let mut sites = Vec::new();
             let mut anchors = BTreeMap::new();
             for mark in &layout.scene.marks {

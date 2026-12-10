@@ -1,6 +1,7 @@
 //! Automatic Tree motion is an owner capability, not generic Scene animation.
 use super::*;
 use crate::browser::tree_animated_widgets::AnimatedFactory;
+use crate::tree_motion_paint::{TreeMotionPaintFrame, tree_motion_paint};
 
 /// One actually adopted source and numeric presentation certificate.
 #[derive(Clone, Debug, PartialEq)]

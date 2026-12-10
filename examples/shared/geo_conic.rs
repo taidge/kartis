@@ -129,9 +129,7 @@ pub fn build(s: &Settings) -> Result<Source> {
     .into_iter()
     .filter(|f| !s.hidden || f.id != "region-1")
     .collect::<Vec<_>>();
-    let mut map = choropleth_with_color_profile(
-        &config,
-        &features,
+    let mut map = ChoroplethConfig::with_color_profile(
         &options,
         &ColorScaleOptions {
             domain: Some([0., 100.]),
@@ -140,7 +138,8 @@ pub fn build(s: &Settings) -> Result<Source> {
             ..Default::default()
         },
         ColorInterpolation::Srgb,
-    )?;
+    )
+    .build(&config, &features)?;
     if s.diagnostic {
         let mut reference = geographic_map_layout_with_path_options(
             &config,

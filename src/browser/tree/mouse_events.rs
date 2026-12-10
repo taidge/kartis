@@ -633,7 +633,7 @@ impl Driver {
             || event.dyn_ref::<PointerEvent>().is_some_and(|p| {
                 self.core
                     .upgrade()
-                    .is_some_and(|c| c.tree_svg_mesh_contacts.borrow().contains(&p.pointer_id()))
+                    .is_some_and(|c| c.tree.svg_mesh_contacts.borrow().contains(&p.pointer_id()))
             });
         if self.svg.is_some() {
             let Some(stage) = self
@@ -1099,7 +1099,8 @@ impl Driver {
                     == BrowserTreeDoubleClickBehavior::CallbacksOnlyOnHandledTarget
             {
                 self.core()?
-                    .tree_mouse_double_click
+                    .tree
+                    .mouse_double_click
                     .replace(Some(event.clone()));
             }
         }
@@ -1279,7 +1280,7 @@ impl Driver {
         let ticket = self.mouse.cleanup.borrow_mut().take();
         self.mouse.envelopes.borrow_mut().clear();
         if let Some(core) = self.core.upgrade() {
-            core.tree_mouse_double_click.borrow_mut().take();
+            core.tree.mouse_double_click.borrow_mut().take();
         }
         drop(ticket);
     }

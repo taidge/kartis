@@ -1,8 +1,7 @@
 use std::collections::BTreeSet;
 
 use glory::render::GraphicStroke;
-use kartis::interaction::Interaction;
-use kartis::surface::{SurfaceModel, SurfaceOptions};
+use kartis::surface::{SurfaceInput, SurfaceModel, SurfaceOptions};
 use kartis::{render, *};
 
 #[derive(Default)]
@@ -185,10 +184,14 @@ fn groups_validate_actual_mixed_order_and_disjoint_membership() {
 fn transparent_group_is_not_pointer_ink_or_default_keyboard_data() -> Result<()> {
     let s = source(0.);
     assert!(s.hit_test(20., 20.).is_none());
-    let mut interaction = Interaction::default();
-    assert!(interaction.pointer(&s, 20., 20.).is_none());
-    assert!(interaction.step(&s, true).is_none());
-    let surface = SurfaceModel::new(s, SurfaceOptions::default())?;
+    let mut surface = SurfaceModel::new(s, SurfaceOptions::default())?;
+    surface.apply(SurfaceInput::Move {
+        id: 0,
+        point: (20., 20.),
+    })?;
+    assert!(surface.hovered().is_empty());
+    surface.apply(SurfaceInput::Next)?;
+    assert!(surface.selected().is_none());
     assert!(surface.datum("body").is_none());
     Ok(())
 }
@@ -223,10 +226,11 @@ fn picking_and_navigation_accept_the_full_disjoint_group_budget() -> Result<()> 
         s.hit_test(15., 15.).unwrap().id,
         format!("node-{}", MAX_MARKS - 1)
     );
-    let mut interaction = Interaction::default();
-    assert_eq!(interaction.step(&s, true), Some("node-1"));
-    assert_eq!(interaction.step(&s, true), Some("node-3"));
     let mut surface = SurfaceModel::new(s.clone(), SurfaceOptions::default())?;
+    surface.apply(SurfaceInput::Next)?;
+    assert_eq!(surface.selected(), Some("node-1"));
+    surface.apply(SurfaceInput::Next)?;
+    assert_eq!(surface.selected(), Some("node-3"));
     assert!(surface.datum("node-0").is_none());
     assert!(surface.datum("node-1").is_some());
     s.opacity_groups[0].opacity = 0.5;

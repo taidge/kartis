@@ -149,8 +149,15 @@ fn labels_formats_skips_leaders_ownership_and_active_radii_are_real() {
     let C::Move(first) = p[0] else { panic!() };
     close((first.x - 200.).hypot(first.y - 200.), 180.);
     let C::Line(last) = p[2] else { panic!() };
-    let mut interaction = interaction::Interaction::default();
-    assert!(interaction.pointer(&scene, last.x, last.y).is_none());
+    let mut surface =
+        surface::SurfaceModel::new(scene.clone(), surface::SurfaceOptions::default()).unwrap();
+    surface
+        .apply(surface::SurfaceInput::Move {
+            id: 0,
+            point: (last.x, last.y),
+        })
+        .unwrap();
+    assert!(surface.hovered().is_empty());
     assert!(
         scene
             .hit_test(200. + 170. / 2_f64.sqrt(), 200. - 170. / 2_f64.sqrt())

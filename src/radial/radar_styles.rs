@@ -16,7 +16,6 @@ use crate::{
     glyph_mark,
 };
 
-#[path = "radar_value_scale.rs"]
 mod radar_value_scale;
 pub use radar_value_scale::*;
 

@@ -6,13 +6,10 @@ use glory::render::GraphicPoint as Point;
 
 use super::*;
 use crate::*;
-#[path = "tree_layout/factories.rs"]
 mod factories;
 pub use factories::*;
-#[path = "tree_layout/activity.rs"]
 mod activity;
 pub use activity::*;
-#[path = "tree_layout/components.rs"]
 mod components;
 pub use components::*;
 

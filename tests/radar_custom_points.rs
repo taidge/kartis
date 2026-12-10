@@ -49,43 +49,46 @@ fn paint() -> Color {
 }
 
 fn offsets(north_value: f64) -> RadarLayout {
-    radar_layout_with_point_factory(
-        &config(),
-        &axes(),
-        &[RadarSeries::new("radar", vec![north_value, 10., 0., 5.])],
+    let mut factory = |ctx: &RadarPointContext<'_>| {
+        let [x, y] = ctx.position;
+        let mut point = match ctx.axis_id {
+            "north" => {
+                let mut point = ctx.inherit(rect(x + 16., y - 6., 12., 12.));
+                point.fill = None;
+                point.stroke = Some(GraphicStroke {
+                    color: paint(),
+                    width: 2.,
+                    cap: StrokeCap::Butt,
+                });
+                point
+            }
+            "east" => ctx.inherit(rect(x - 6., y - 5., 18., 10.)),
+            _ => ctx.inherit(Geometry::Circle { x, y, radius: 0. }),
+        };
+        if ctx.axis_id == "east" {
+            point.fill_paint = Some(FillPaint::Linear {
+                start: [x - 6., y],
+                end: [x + 12., y],
+                stops: vec![
+                    GradientStop::new(0., paint()),
+                    GradientStop::new(1., paint()),
+                ],
+            });
+        }
+        Ok(point)
+    };
+    RadarLayoutSpec::new(
         &options(),
         &RadarInteractionOptions {
             slices: false,
             ..Default::default()
         },
-        |ctx| {
-            let [x, y] = ctx.position;
-            let mut point = match ctx.axis_id {
-                "north" => {
-                    let mut point = ctx.inherit(rect(x + 16., y - 6., 12., 12.));
-                    point.fill = None;
-                    point.stroke = Some(GraphicStroke {
-                        color: paint(),
-                        width: 2.,
-                        cap: StrokeCap::Butt,
-                    });
-                    point
-                }
-                "east" => ctx.inherit(rect(x - 6., y - 5., 18., 10.)),
-                _ => ctx.inherit(Geometry::Circle { x, y, radius: 0. }),
-            };
-            if ctx.axis_id == "east" {
-                point.fill_paint = Some(FillPaint::Linear {
-                    start: [x - 6., y],
-                    end: [x + 12., y],
-                    stops: vec![
-                        GradientStop::new(0., paint()),
-                        GradientStop::new(1., paint()),
-                    ],
-                });
-            }
-            Ok(point)
-        },
+    )
+    .with_point_factory(&mut factory)
+    .build(
+        &config(),
+        &axes(),
+        &[RadarSeries::new("radar", vec![north_value, 10., 0., 5.])],
     )
     .unwrap()
 }
@@ -198,45 +201,41 @@ fn factory_keeps_scale_axes_identity_and_labels_with_hidden_and_disabled_points(
         ..Default::default()
     };
     let mut calls = Vec::new();
-    let result = radar_layout_with_value_scale_and_point_factory(
-        &c,
-        &axis_ids,
-        &data,
-        &o,
-        &scale,
-        &interaction,
-        |ctx| {
-            assert_eq!(ctx.series, &data[1]);
-            assert_eq!(ctx.series_index, 1);
-            assert_eq!(ctx.axis_id, axis_ids[ctx.axis_index]);
-            assert_eq!(ctx.value, data[1].values[ctx.axis_index]);
-            assert_eq!(ctx.formatted_value, format!("{:.1}", ctx.value));
-            assert_eq!(ctx.color, c.theme.color(1));
-            assert_eq!(ctx.fill, Some(paint()));
-            assert_eq!(ctx.stroke.unwrap().color, Color(60, 130, 170, 90));
-            assert_eq!(ctx.plot, ClipRect::plot(&c));
-            if ctx.axis_id == "east" {
-                assert_eq!(ctx.axis_label, "East label");
-                assert!((ctx.position[0] - 46.66666666666667).abs() < 1e-12);
-                assert_eq!(ctx.position[1], 60.);
-            }
-            calls.push((ctx.axis_index, ctx.mark_id.to_owned()));
-            Ok(ctx.inherit(Geometry::Rect {
-                x: ctx.position[0] - 1.7,
-                y: ctx.position[1] - 1.8,
-                width: 3.4,
-                height: 3.6,
-            }))
-        },
-    )
-    .unwrap();
+    let mut point_factory = |ctx: &RadarPointContext<'_>| {
+        assert_eq!(ctx.series, &data[1]);
+        assert_eq!(ctx.series_index, 1);
+        assert_eq!(ctx.axis_id, axis_ids[ctx.axis_index]);
+        assert_eq!(ctx.value, data[1].values[ctx.axis_index]);
+        assert_eq!(ctx.formatted_value, format!("{:.1}", ctx.value));
+        assert_eq!(ctx.color, c.theme.color(1));
+        assert_eq!(ctx.fill, Some(paint()));
+        assert_eq!(ctx.stroke.unwrap().color, Color(60, 130, 170, 90));
+        assert_eq!(ctx.plot, ClipRect::plot(&c));
+        if ctx.axis_id == "east" {
+            assert_eq!(ctx.axis_label, "East label");
+            assert!((ctx.position[0] - 46.66666666666667).abs() < 1e-12);
+            assert_eq!(ctx.position[1], 60.);
+        }
+        calls.push((ctx.axis_index, ctx.mark_id.to_owned()));
+        Ok(ctx.inherit(Geometry::Rect {
+            x: ctx.position[0] - 1.7,
+            y: ctx.position[1] - 1.8,
+            width: 3.4,
+            height: 3.6,
+        }))
+    };
+    let result = RadarLayoutSpec::new(&o, &interaction)
+        .with_point_factory(&mut point_factory)
+        .build_with_scale(&c, &axis_ids, &data, &scale)
+        .unwrap();
     assert_eq!(result.value_scale.source_domain(), [1., 1000.]);
     assert_eq!(
         calls.iter().map(|call| call.0).collect::<Vec<_>>(),
         [0, 3, 2, 1]
     );
-    let legacy =
-        radar_layout_with_value_scale(&c, &axis_ids, &data, &o, &scale, &interaction).unwrap();
+    let legacy = RadarLayoutSpec::new(&o, &interaction)
+        .build_with_scale(&c, &axis_ids, &data, &scale)
+        .unwrap();
     assert_eq!(result.layout.scene.labels, legacy.layout.scene.labels);
     assert_eq!(
         result.layout.scene.label_series,
@@ -309,31 +308,39 @@ fn bad_geometry_and_factory_errors_reject_the_complete_layout() {
     let data = [RadarSeries::new("radar", vec![5.; 4])];
     let o = options();
     let interaction = RadarInteractionOptions::default();
-    let displaced =
-        radar_layout_with_point_factory(&c, &axis_ids, &data, &o, &interaction, |ctx| {
-            Ok(ctx.inherit(Geometry::Circle {
-                x: ctx.position[0] + 5.,
-                y: ctx.position[1],
-                radius: 4.,
-            }))
-        });
+    let mut displaced_factory = |ctx: &RadarPointContext<'_>| {
+        Ok(ctx.inherit(Geometry::Circle {
+            x: ctx.position[0] + 5.,
+            y: ctx.position[1],
+            radius: 4.,
+        }))
+    };
+    let displaced = RadarLayoutSpec::new(&o, &interaction)
+        .with_point_factory(&mut displaced_factory)
+        .build(&c, &axis_ids, &data);
     assert!(displaced.is_err());
-    let duplicate =
-        radar_layout_with_point_factory(&c, &axis_ids, &data, &o, &interaction, |ctx| {
-            let mut point = ctx.inherit(rect(40., 40., 12., 12.));
-            point.anchor_commands = Some(vec![0, 0]);
-            Ok(point)
-        });
+    let mut duplicate_factory = |ctx: &RadarPointContext<'_>| {
+        let mut point = ctx.inherit(rect(40., 40., 12., 12.));
+        point.anchor_commands = Some(vec![0, 0]);
+        Ok(point)
+    };
+    let duplicate = RadarLayoutSpec::new(&o, &interaction)
+        .with_point_factory(&mut duplicate_factory)
+        .build(&c, &axis_ids, &data);
     assert!(duplicate.is_err());
-    let refused = radar_layout_with_point_factory(&c, &axis_ids, &data, &o, &interaction, |_| {
-        Err(ChartError("factory refused".into()))
-    });
+    let mut refused_factory = |_: &RadarPointContext<'_>| Err(ChartError("factory refused".into()));
+    let refused = RadarLayoutSpec::new(&o, &interaction)
+        .with_point_factory(&mut refused_factory)
+        .build(&c, &axis_ids, &data);
     assert!(refused.is_err_and(|error| error.to_string() == "factory refused"));
     let mut calls = 0;
-    let over = radar_layout_with_point_factory(&c, &axis_ids, &data, &o, &interaction, |ctx| {
+    let mut over_factory = |ctx: &RadarPointContext<'_>| {
         calls += 1;
         Ok(ctx.inherit(Geometry::Path(vec![C::Move(P::new(30., 40.)); 200_000])))
-    });
+    };
+    let over = RadarLayoutSpec::new(&o, &interaction)
+        .with_point_factory(&mut over_factory)
+        .build(&c, &axis_ids, &data);
     assert!(over.is_err());
     assert_eq!(calls, 1);
     assert!(radar_layout(&c, &axis_ids, &data, &o, &interaction).is_ok());

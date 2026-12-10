@@ -9,79 +9,132 @@ pub struct ColorMappedGeoLayout {
     pub projection: GeoProjectionContext,
     pub color_scale: ColorScale,
 }
+/// Mutually exclusive color source for choropleth layouts.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ChoroplethColorSource<'a> {
+    /// Continuous or discrete color scale using default sRGB interpolation.
+    Scale(&'a ColorScaleOptions),
+    /// Color scale evaluated in an explicit color interpolation profile.
+    ScaleWithProfile {
+        options: &'a ColorScaleOptions,
+        profile: ColorScaleProfile,
+    },
+}
+
+impl<'a> ChoroplethColorSource<'a> {
+    fn resolve<I: IntoIterator<Item = Option<f64>>>(&self, values: I) -> Result<ColorScale> {
+        match self {
+            Self::Scale(options) => options.resolve_with_profile(values, ColorInterpolation::Srgb),
+            Self::ScaleWithProfile { options, profile } => {
+                options.resolve_with_profile(values, *profile)
+            }
+        }
+    }
+}
+
+fn apply_choropleth_colors(
+    scene: &mut Scene,
+    features: &[GeoFeature],
+    scale: &ColorScale,
+) -> Result<()> {
+    let values = features
+        .iter()
+        .map(|f| (f.id.as_str(), f.value))
+        .collect::<BTreeMap<_, _>>();
+    for mark in &mut scene.marks {
+        if let Some(value) = values.get(mark.series.as_str()) {
+            mark.fill = Some(scale.map(*value));
+        }
+    }
+    scene.validate()
+}
+
+/// Typed configuration for a general geographic choropleth map.
 /// All supplied feature values establish the scale before projection clipping.
-/// Missing feature values use scale.unknown, including when map.fill is set.
-pub fn choropleth_with_color_scale(
-    c: &ChartConfig,
-    features: &[GeoFeature],
-    map: &GeoMapOptions,
-    colors: &ColorScaleOptions,
-) -> Result<ColorMappedGeoLayout> {
-    choropleth_with_color_profile(c, features, map, colors, ColorInterpolation::Srgb)
+/// Missing feature values use `scale.unknown`, including when `map.fill` is set.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChoroplethConfig<'a> {
+    pub map: &'a GeoMapOptions,
+    pub colors: ChoroplethColorSource<'a>,
 }
 
-/// Use the selected color space across geographic ink and legend stops.
-pub fn choropleth_with_color_profile(
-    c: &ChartConfig,
-    features: &[GeoFeature],
-    map: &GeoMapOptions,
-    colors: &ColorScaleOptions,
-    profile: impl Into<ColorScaleProfile>,
-) -> Result<ColorMappedGeoLayout> {
-    let scale = colors.resolve_with_profile(features.iter().map(|f| f.value), profile)?;
-    let mut layout = geographic_map_layout(c, features, map)?;
-    let values = features
-        .iter()
-        .map(|f| (f.id.as_str(), f.value))
-        .collect::<BTreeMap<_, _>>();
-    for mark in &mut layout.scene.marks {
-        if let Some(value) = values.get(mark.series.as_str()) {
-            mark.fill = Some(scale.map(*value));
-        }
+impl<'a> ChoroplethConfig<'a> {
+    pub fn new(map: &'a GeoMapOptions, colors: ChoroplethColorSource<'a>) -> Self {
+        Self { map, colors }
     }
-    layout.scene.validate()?;
-    Ok(ColorMappedGeoLayout {
-        scene: layout.scene,
-        projection: layout.projection,
-        color_scale: scale,
-    })
-}
 
-/// Albers USA counterpart with a common color domain across all source
-/// features, including those outside the three visible component windows.
-pub fn choropleth_usa_with_color_scale(
-    c: &ChartConfig,
-    features: &[GeoFeature],
-    map: &GeoUsaMapOptions,
-    colors: &ColorScaleOptions,
-) -> Result<ColorMappedGeoLayout> {
-    choropleth_usa_with_color_profile(c, features, map, colors, ColorInterpolation::Srgb)
-}
-
-pub fn choropleth_usa_with_color_profile(
-    c: &ChartConfig,
-    features: &[GeoFeature],
-    map: &GeoUsaMapOptions,
-    colors: &ColorScaleOptions,
-    profile: impl Into<ColorScaleProfile>,
-) -> Result<ColorMappedGeoLayout> {
-    let scale = colors.resolve_with_profile(features.iter().map(|f| f.value), profile)?;
-    let mut layout = geographic_usa_map_layout(c, features, map)?;
-    let values = features
-        .iter()
-        .map(|f| (f.id.as_str(), f.value))
-        .collect::<BTreeMap<_, _>>();
-    for mark in &mut layout.scene.marks {
-        if let Some(value) = values.get(mark.series.as_str()) {
-            mark.fill = Some(scale.map(*value));
-        }
+    pub fn with_color_scale(map: &'a GeoMapOptions, colors: &'a ColorScaleOptions) -> Self {
+        Self::new(map, ChoroplethColorSource::Scale(colors))
     }
-    layout.scene.validate()?;
-    Ok(ColorMappedGeoLayout {
-        scene: layout.scene,
-        projection: layout.projection,
-        color_scale: scale,
-    })
+
+    pub fn with_color_profile(
+        map: &'a GeoMapOptions,
+        colors: &'a ColorScaleOptions,
+        profile: impl Into<ColorScaleProfile>,
+    ) -> Self {
+        Self::new(
+            map,
+            ChoroplethColorSource::ScaleWithProfile {
+                options: colors,
+                profile: profile.into(),
+            },
+        )
+    }
+
+    pub fn build(&self, c: &ChartConfig, features: &[GeoFeature]) -> Result<ColorMappedGeoLayout> {
+        let scale = self.colors.resolve(features.iter().map(|f| f.value))?;
+        let mut layout = geographic_map_layout(c, features, self.map)?;
+        apply_choropleth_colors(&mut layout.scene, features, &scale)?;
+        Ok(ColorMappedGeoLayout {
+            scene: layout.scene,
+            projection: layout.projection,
+            color_scale: scale,
+        })
+    }
+}
+
+/// Typed configuration for an Albers USA choropleth map with a common color
+/// domain across all source features, including those outside the three visible
+/// component windows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChoroplethUsaConfig<'a> {
+    pub map: &'a GeoUsaMapOptions,
+    pub colors: ChoroplethColorSource<'a>,
+}
+
+impl<'a> ChoroplethUsaConfig<'a> {
+    pub fn new(map: &'a GeoUsaMapOptions, colors: ChoroplethColorSource<'a>) -> Self {
+        Self { map, colors }
+    }
+
+    pub fn with_color_scale(map: &'a GeoUsaMapOptions, colors: &'a ColorScaleOptions) -> Self {
+        Self::new(map, ChoroplethColorSource::Scale(colors))
+    }
+
+    pub fn with_color_profile(
+        map: &'a GeoUsaMapOptions,
+        colors: &'a ColorScaleOptions,
+        profile: impl Into<ColorScaleProfile>,
+    ) -> Self {
+        Self::new(
+            map,
+            ChoroplethColorSource::ScaleWithProfile {
+                options: colors,
+                profile: profile.into(),
+            },
+        )
+    }
+
+    pub fn build(&self, c: &ChartConfig, features: &[GeoFeature]) -> Result<ColorMappedGeoLayout> {
+        let scale = self.colors.resolve(features.iter().map(|f| f.value))?;
+        let mut layout = geographic_usa_map_layout(c, features, self.map)?;
+        apply_choropleth_colors(&mut layout.scene, features, &scale)?;
+        Ok(ColorMappedGeoLayout {
+            scene: layout.scene,
+            projection: layout.projection,
+            color_scale: scale,
+        })
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorMappedCalendarLayout {
