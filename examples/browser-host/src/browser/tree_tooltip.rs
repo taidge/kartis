@@ -468,40 +468,18 @@ pub fn tree_tooltip_mount(
         replace_ink: false,
         source_ordered: ordered,
     };
-    let owner = if raw_canvas && components {
-        BrowserTree::mount_with_factory_canvas_and_components(
-            root.clone(),
-            raw(0),
-            config(),
-            options,
-            build,
-            program(m.clone()),
+    let mut mount = BrowserTree::builder(raw(0), config(), options).with_factory(build);
+    if components {
+        mount = mount.with_components(
             widgets,
             placement,
             source_widget_factory(m.clone(), root.clone(), empty_text),
-        )
-    } else if raw_canvas {
-        BrowserTree::mount_with_factory_and_canvas(
-            root.clone(),
-            raw(0),
-            config(),
-            options,
-            build,
-            program(m.clone()),
-        )
-    } else if components {
-        BrowserTree::mount_with_factory_and_components(
-            root.clone(),
-            raw(0),
-            config(),
-            options,
-            build,
-            widgets,
-            placement,
-            source_widget_factory(m.clone(), root.clone(), empty_text),
-        )
+        );
+    }
+    let owner = if raw_canvas {
+        mount.canvas(program(m.clone())).mount(root.clone())
     } else {
-        BrowserTree::mount_with_factory(root.clone(), raw(0), config(), options, build)
+        mount.mount(root.clone())
     }
     .map_err(js)?;
     *m.owner.borrow_mut() = Some(owner.handle());

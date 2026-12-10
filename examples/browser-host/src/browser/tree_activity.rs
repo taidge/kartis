@@ -380,20 +380,19 @@ fn mount(
             }
         },
     };
-    let owner = match BrowserTree::mount_with_factory_and_widgets(
-        root.clone(),
-        model::data(0),
-        model::config(720.),
-        options,
-        build,
-        BrowserTreeWidgetOptions {
-            revision: 0,
-            replace_ink: profile == 1,
-            source_ordered: ordered,
-        },
-        placement,
-        factory,
-    ) {
+    let owner = match BrowserTree::builder(model::data(0), model::config(720.), options)
+        .with_factory(build)
+        .with_widgets(
+            BrowserTreeWidgetOptions {
+                revision: 0,
+                replace_ink: profile == 1,
+                source_ordered: ordered,
+            },
+            placement,
+            factory,
+        )
+        .mount(root.clone())
+    {
         Ok(o) => o,
         Err(e) => {
             root.remove();

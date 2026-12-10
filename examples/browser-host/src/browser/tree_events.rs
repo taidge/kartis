@@ -587,29 +587,23 @@ pub fn tree_events_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
         )
     };
     let mounted = match profile {
-        2 | 3 => BrowserTree::mount_with_factory_and_svg_layers(
-            root.clone(),
-            raw(0),
-            config(),
-            options,
-            program(0).map_err(js)?,
-            svg_build,
-        ),
-        7 => BrowserTree::mount_with_factory_and_svg_layers_and_components(
-            root.clone(),
-            raw(0),
-            config(),
-            options,
-            program(0).map_err(js)?,
-            svg_build,
-            BrowserTreeWidgetOptions {
-                source_ordered: true,
-                revision: 0,
-                replace_ink: false,
-            },
-            placement(m.clone()),
-            source_factory(m.clone()),
-        ),
+        2 | 3 => BrowserTree::builder(raw(0), config(), options)
+            .svg_layers(program(0).map_err(js)?)
+            .with_factory(svg_build)
+            .mount(root.clone()),
+        7 => BrowserTree::builder(raw(0), config(), options)
+            .svg_layers(program(0).map_err(js)?)
+            .with_factory(svg_build)
+            .with_components(
+                BrowserTreeWidgetOptions {
+                    source_ordered: true,
+                    revision: 0,
+                    replace_ink: false,
+                },
+                placement(m.clone()),
+                source_factory(m.clone()),
+            )
+            .mount(root.clone()),
         6 => {
             let mut p = BrowserTreeCanvasProgram::default();
             let count = m.clone();
@@ -623,16 +617,14 @@ pub fn tree_events_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                 }),
             );
             p.layers.push(TreeCanvasLayer::Custom("probe".into()));
-            BrowserTree::mount_with_factory_and_canvas(
-                root.clone(),
-                raw(0),
-                config(),
-                options,
-                normal_build,
-                p,
-            )
+            BrowserTree::builder(raw(0), config(), options)
+                .canvas(p)
+                .with_factory(normal_build)
+                .mount(root.clone())
         }
-        _ => BrowserTree::mount_with_factory(root.clone(), raw(0), config(), options, normal_build),
+        _ => BrowserTree::builder(raw(0), config(), options)
+            .with_factory(normal_build)
+            .mount(root.clone()),
     };
     let owner = match mounted {
         Ok(o) => o,

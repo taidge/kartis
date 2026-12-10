@@ -719,23 +719,11 @@ pub fn tree_svg_layers_mount(
         },
     };
     let p = program(0, 0, None, false, m.clone(), root.clone()).map_err(js)?;
-    let owner = if components == 0 {
-        BrowserTree::mount_with_factory_and_svg_layers(
-            root.clone(),
-            raw(0),
-            config(480., 320., false),
-            opts,
-            p,
-            build,
-        )
-    } else {
-        BrowserTree::mount_with_factory_and_svg_layers_and_components(
-            root.clone(),
-            raw(0),
-            config(480., 320., false),
-            opts,
-            p,
-            build,
+    let mut mount = BrowserTree::builder(raw(0), config(480., 320., false), opts)
+        .svg_layers(p)
+        .with_factory(build);
+    if components != 0 {
+        mount = mount.with_components(
             BrowserTreeWidgetOptions {
                 revision: 0,
                 replace_ink: components == 2,
@@ -743,9 +731,9 @@ pub fn tree_svg_layers_mount(
             },
             placement,
             source_factory(m.clone(), root.clone()),
-        )
+        );
     }
-    .map_err(js)?;
+    let owner = mount.mount(root.clone()).map_err(js)?;
     *m.owner.borrow_mut() = Some(owner.handle());
     let events = Rc::new(RefCell::new(vec![]));
     let ev = events.clone();

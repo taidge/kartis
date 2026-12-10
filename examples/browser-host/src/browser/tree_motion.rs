@@ -274,23 +274,15 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
     options.chart.renderer = BrowserRenderer::Svg;
     options.picking = kartis::browser::BrowserTreePicking::Geometry;
     let owner = if profile == 0 {
-        BrowserTree::mount_with_factory_and_motion(
-            root.clone(),
-            raw(0),
-            config(0),
-            options,
-            move |c| build(&authored, c.config, c.source, c.tree, c.activity, None),
-            TreeMotionOptions::default(),
-        )
+        BrowserTree::builder(raw(0), config(0), options)
+            .motion(TreeMotionOptions::default())
+            .with_factory(move |c| build(&authored, c.config, c.source, c.tree, c.activity, None))
+            .mount(root.clone())
     } else if profile == 1 {
         let factory = m.clone();
-        BrowserTree::mount_with_factory_svg_layers_motion_and_animated_components(
-            root.clone(),
-            raw(0),
-            config(0),
-            options,
-            BrowserTreeSvgProgram::defaults(),
-            move |c: &BrowserTreeSvgBuildContext<'_>| {
+        BrowserTree::builder(raw(0), config(0), options)
+            .svg_layers(BrowserTreeSvgProgram::defaults())
+            .with_factory(move |c: &BrowserTreeSvgBuildContext<'_>| {
                 build(
                     &authored,
                     c.config,
@@ -299,20 +291,17 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                     c.activity,
                     Some(c.layers),
                 )
-            },
-            TreeMotionOptions::default(),
-            BrowserTreeWidgetOptions::default(),
-            move |c| construct(factory.clone(), c),
-        )
+            })
+            .with_motion(TreeMotionOptions::default())
+            .with_animated_components(BrowserTreeWidgetOptions::default(), move |c| {
+                construct(factory.clone(), c)
+            })
+            .mount(root.clone())
     } else {
         let rendered = m.clone();
-        BrowserTree::mount_with_motion_renderer(
-            root.clone(),
-            raw(0),
-            config(0),
-            options,
-            BrowserTreeSvgProgram::defaults(),
-            move |c| {
+        BrowserTree::builder(raw(0), config(0), options)
+            .svg_layers(BrowserTreeSvgProgram::defaults())
+            .with_factory(move |c| {
                 build(
                     &authored,
                     c.config,
@@ -321,17 +310,17 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                     c.activity,
                     Some(c.layers),
                 )
-            },
-            TreeMotionOptions::default(),
-            move |frame| {
+            })
+            .with_motion(TreeMotionOptions::default())
+            .with_renderer(move |frame| {
                 rendered.renders.set(rendered.renders.get() + 1);
                 if rendered.fault.get() == 3 {
                     Err(ChartError("authored motion renderer rejection".into()))
                 } else {
                     kartis::tree_motion_paint::tree_motion_paint(frame)
                 }
-            },
-        )
+            })
+            .mount(root.clone())
     }
     .map_err(js)?;
     *m.owner.borrow_mut() = Some(owner.handle());

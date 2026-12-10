@@ -24,6 +24,10 @@ use svg_owner::{SvgController, SvgMount, admit_svg_policy};
 mod motion_owner;
 pub use motion_owner::{BrowserTreeMotionClock, BrowserTreeMotionFrame};
 use motion_owner::{MotionCandidate, MotionController, MotionMount};
+mod mount;
+pub use mount::{
+    BrowserTreeCanvasMount, BrowserTreeMotionMount, BrowserTreeMount, BrowserTreeSvgMount,
+};
 
 use super::tree_tooltip_host::Stage as TooltipStage;
 
@@ -282,112 +286,15 @@ impl BrowserTree {
         config: ChartConfig,
         options: BrowserTreeOptions,
     ) -> Result<Self> {
-        Self::mount_inner(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            None,
-        )
-    }
-    pub fn mount_with_factory(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-    ) -> Result<Self> {
-        Self::mount_inner(root, source, config, options, Box::new(build), None)
-    }
-    /// Retain typed components in the same strict candidate as activity/paint.
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_widgets<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        widgets: BrowserTreeWidgetOptions,
-        placement: impl FnMut(&TreeActivityWidgetContext<'_>) -> Result<Option<PlotWidgetPlacement>>
-        + 'static,
-        factory: impl FnMut(PlotWidgetCompositionContext<TreeActivityWidgetData>) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        Self::mount_inner(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            Some(ComponentMount::new(widgets, placement, factory)),
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_factory_and_widgets<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        widgets: BrowserTreeWidgetOptions,
-        placement: impl FnMut(&TreeActivityWidgetContext<'_>) -> Result<Option<PlotWidgetPlacement>>
-        + 'static,
-        factory: impl FnMut(PlotWidgetCompositionContext<TreeActivityWidgetData>) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        Self::mount_inner(
-            root,
-            source,
-            config,
-            options,
-            Box::new(build),
-            Some(ComponentMount::new(widgets, placement, factory)),
-        )
-    }
-    /// Retain node, link and real label components in one accepted owner
-    /// packet. Label AtDatum placements rotate their measured local subtree;
-    /// selected source ink is replaced only after strict child preparation.
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_components<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        widgets: BrowserTreeWidgetOptions,
-        placement: impl FnMut(&TreeActivityComponentContext<'_>) -> Result<Option<PlotWidgetPlacement>>
-        + 'static,
-        factory: impl FnMut(SceneWidgetCompositionContext<TreeActivityComponentData>) -> Result<W>
-        + 'static,
-    ) -> Result<Self> {
-        Self::mount_inner(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            Some(ComponentMount::components(widgets, placement, factory)),
-        )
+        BrowserTreeMount::new(source, config, options).mount(root)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_factory_and_components<W: glory::Widget + 'static>(
-        root: Element,
+    pub fn builder(
         source: Vec<HierarchyDatum>,
         config: ChartConfig,
         options: BrowserTreeOptions,
-        build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        widgets: BrowserTreeWidgetOptions,
-        placement: impl FnMut(&TreeActivityComponentContext<'_>) -> Result<Option<PlotWidgetPlacement>>
-        + 'static,
-        factory: impl FnMut(SceneWidgetCompositionContext<TreeActivityComponentData>) -> Result<W>
-        + 'static,
-    ) -> Result<Self> {
-        Self::mount_inner(
-            root,
-            source,
-            config,
-            options,
-            Box::new(build),
-            Some(ComponentMount::components(widgets, placement, factory)),
-        )
+    ) -> BrowserTreeMount {
+        BrowserTreeMount::new(source, config, options)
     }
 
     fn mount_inner(

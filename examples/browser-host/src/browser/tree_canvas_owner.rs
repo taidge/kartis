@@ -223,14 +223,11 @@ pub fn tree_canvas_owner_mount(key: &str, picking: u8) -> std::result::Result<()
             &mut TreeActivityFactories::default(),
         )
     };
-    let owner = match BrowserTree::mount_with_factory_and_canvas(
-        root.clone(),
-        raw(0),
-        config(),
-        options,
-        build,
-        program(metrics.clone(), 0),
-    ) {
+    let owner = match BrowserTree::builder(raw(0), config(), options)
+        .canvas(program(metrics.clone(), 0))
+        .with_factory(build)
+        .mount(root.clone())
+    {
         Ok(owner) => owner,
         Err(e) => {
             root.remove();

@@ -377,21 +377,20 @@ pub fn tree_canvas_widgets_mount(key: &str) -> std::result::Result<(), JsValue> 
             ..Default::default()
         },
     };
-    let owner = match BrowserTree::mount_with_factory_canvas_and_components(
-        root.clone(),
-        raw(0),
-        config(),
-        options,
-        build,
-        program(m.clone(), 0),
-        BrowserTreeWidgetOptions {
-            revision: 0,
-            replace_ink: false,
-            source_ordered: false,
-        },
-        placement,
-        factory,
-    ) {
+    let owner = match BrowserTree::builder(raw(0), config(), options)
+        .canvas(program(m.clone(), 0))
+        .with_factory(build)
+        .with_components(
+            BrowserTreeWidgetOptions {
+                revision: 0,
+                replace_ink: false,
+                source_ordered: false,
+            },
+            placement,
+            factory,
+        )
+        .mount(root.clone())
+    {
         Ok(owner) => owner,
         Err(e) => {
             root.remove();

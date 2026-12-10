@@ -228,7 +228,9 @@ pub(super) fn source_roles<'a>(layers: impl Iterator<Item = &'a TreeSvgLayer>) -
     }
     roles
 }
-fn default_svg_layout(context: &BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> {
+pub(super) fn default_svg_layout(
+    context: &BrowserTreeSvgBuildContext<'_>,
+) -> Result<TreeActivityLayout> {
     tree_svg_layout_with_activity(
         context.config,
         context.source,
@@ -262,71 +264,6 @@ pub(super) fn admit_svg_policy(
         widgets.is_none_or(|widgets| widgets.source_ordered),
         "Tree SVG layer components require source-ordered composition",
     )
-}
-
-impl BrowserTree {
-    pub fn mount_with_svg_layers(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-    ) -> Result<Self> {
-        Self::mount_program(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            None,
-            None,
-            Some(SvgMount::new(program, Box::new(default_svg_layout))?),
-        )
-    }
-    pub fn mount_with_factory_and_svg_layers(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        build: impl FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-    ) -> Result<Self> {
-        Self::mount_program(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            None,
-            None,
-            Some(SvgMount::new(program, Box::new(build))?),
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_factory_and_svg_layers_and_components<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        build: impl FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        widgets: BrowserTreeWidgetOptions,
-        placement: impl FnMut(&TreeActivityComponentContext<'_>) -> Result<Option<PlotWidgetPlacement>>
-        + 'static,
-        factory: impl FnMut(SceneWidgetCompositionContext<TreeActivityComponentData>) -> Result<W>
-        + 'static,
-    ) -> Result<Self> {
-        Self::mount_program(
-            root,
-            source,
-            config,
-            options,
-            Box::new(default_layout),
-            Some(ComponentMount::components(widgets, placement, factory)),
-            None,
-            Some(SvgMount::new(program, Box::new(build))?),
-        )
-    }
 }
 
 impl BrowserTreeHandle {
