@@ -1402,13 +1402,13 @@ mod tests {
         );
         assert!(!frame.interactive);
         let clip = clip_style(&generic_frame, row.relative_to);
-        assert_eq!(clip.left, Some(Length::Percent(37.5)));
-        assert_eq!(clip.width, Some(Length::Percent(9.375)));
-        assert_eq!(clip.overflow_x, Some(Overflow::Hidden));
+        assert_eq!(clip.get_left(), Some(Length::Percent(37.5)));
+        assert_eq!(clip.get_width(), Some(Length::Percent(9.375)));
+        assert_eq!(clip.get_overflow_x(), Some(Overflow::Hidden));
         let content = content_style(&generic_frame, true);
-        assert_eq!(content.left, Some(Length::Percent(-10. / 30. * 100.)));
-        assert_eq!(content.width, Some(Length::Percent(40. / 30. * 100.)));
-        assert_eq!(content.pointer_events, Some(PointerEvents::None));
+        assert_eq!(content.get_left(), Some(Length::Percent(-10. / 30. * 100.)));
+        assert_eq!(content.get_width(), Some(Length::Percent(40. / 30. * 100.)));
+        assert_eq!(content.get_pointer_events(), Some(PointerEvents::None));
     }
 }
 

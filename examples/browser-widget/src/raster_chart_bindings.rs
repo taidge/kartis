@@ -151,7 +151,7 @@ pub fn raster_bindings_mount(dpr: f64) -> std::result::Result<(), JsValue> {
                 Ok(glory::ui::widget(move|scope|{let retired=retired.clone();let probe=probe.clone();scope.on_cleanup(move||{retired.cleanups.set(retired.cleanups.get()+1);probe.borrow_mut().take();})?;
                     let count=scope.cage(0u32);let focus=scope.cage(false);
                     glory::ui::button().class("bound-raster-widget")
-                        .style(Style{background:Some(Color(235,200,30,255)),..Style::new().width(Length::Percent(100.)).height(Length::Percent(100.))})
+                        .style(Style::new().width(Length::Percent(100.)).height(Length::Percent(100.)).background(Color(235,200,30,255)))
                         .label(scope.bond(move||frame.with(|f|format!("raw={:?}|note={}|live={}|count={}|focus={}",f.data.value,f.data.note,f.frame.mark.value,count.get(),focus.get()))))
                         .on(EventKind::Activate,move|_|count.revise(|v|*v+=1)).on(EventKind::FocusChanged,move|event|{if let Event::FocusChanged(value)=event{focus.revise(|v|*v=value);}}).show_in(scope)
                 }))

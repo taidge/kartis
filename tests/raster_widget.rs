@@ -156,8 +156,8 @@ fn reactive_scene_dimensions_and_dpr_change_encoded_pixels_and_logical_image_siz
     assert_eq!(nodes(&app, "kartis-raster-image")[0], node);
     let tree = app.tree();
     let style = tree.node(node).unwrap().descriptor.view().style;
-    assert_eq!(style.width, Some(Length::Px(240.)));
-    assert_eq!(style.height, Some(Length::Px(120.)));
+    assert_eq!(style.get_width(), Some(Length::Px(240.)));
+    assert_eq!(style.get_height(), Some(Length::Px(120.)));
     let data = tree
         .node(nodes(&app, "kartis-datum")[0])
         .unwrap()

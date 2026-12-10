@@ -180,18 +180,18 @@ fn ordinary_text_uses_real_caller_baseline_and_three_advance_anchors() {
     assert_eq!(labels.len(), 3);
     for (index, left) in [100., 190., 280.].into_iter().enumerate() {
         let outer = style(&app, labels[index]);
-        assert_eq!(outer.left, Some(Length::Px(left)));
-        assert_eq!(outer.top, Some(Length::Px(66.75)));
-        assert_eq!(outer.width, Some(Length::Px(60.)));
-        assert_eq!(outer.height, Some(Length::Px(124.984375)));
+        assert_eq!(outer.get_left(), Some(Length::Px(left)));
+        assert_eq!(outer.get_top(), Some(Length::Px(66.75)));
+        assert_eq!(outer.get_width(), Some(Length::Px(60.)));
+        assert_eq!(outer.get_height(), Some(Length::Px(124.984375)));
         let children = text_children(&app, labels[index]);
         assert_eq!(children.len(), 1);
         assert_eq!(content(&app, children[0]), "B");
         let text = style(&app, children[0]);
-        assert_eq!(text.display, Some(Display::Block));
-        assert_eq!(text.font_size, Some(100.));
-        assert_eq!(text.line_height, Some(125.));
-        assert_eq!(text.letter_spacing, Some(0.));
+        assert_eq!(text.get_display(), Some(Display::Block));
+        assert_eq!(text.get_font_size(), Some(100.));
+        assert_eq!(text.get_line_height(), Some(125.));
+        assert_eq!(text.get_letter_spacing(), Some(0.));
         text.validate().unwrap();
     }
     assert!(nodes(&app, "kartis-outline-glyph").is_empty());
@@ -221,8 +221,8 @@ fn cache_reuses_position_anchor_and_paint_but_remeasures_each_resource_input() {
     });
     app.flush().unwrap();
     assert_eq!(calls.borrow().len(), 1);
-    assert_eq!(style(&app, outer).left, Some(Length::Px(47.)));
-    assert_eq!(style(&app, outer).top, Some(Length::Px(71.75)));
+    assert_eq!(style(&app, outer).get_left(), Some(Length::Px(47.)));
+    assert_eq!(style(&app, outer).get_top(), Some(Length::Px(71.75)));
     source.revise(|scene| scene.typography.default.family = Some(vec![FontFamily::Mono]));
     app.flush().unwrap();
     assert_eq!(calls.borrow().len(), 2);
@@ -246,7 +246,7 @@ fn cache_reuses_position_anchor_and_paint_but_remeasures_each_resource_input() {
     assert_eq!(nodes(&app, "kartis-label"), vec![outer]);
     assert_eq!(text_children(&app, outer), vec![text]);
     assert_eq!(content(&app, text), "AB");
-    assert_eq!(style(&app, text).font_weight, Some(700.));
+    assert_eq!(style(&app, text).get_font_weight(), Some(700.));
     source.revise(|scene| scene.labels[0].color.3 = 0);
     app.flush().unwrap();
     assert_eq!(calls.borrow().len(), 7);
@@ -309,8 +309,8 @@ fn stale_revision_rejects_complete_scene_profile_and_layout_until_correct_retry(
     app.flush().unwrap();
     assert_eq!(nodes(&app, "kartis-label"), vec![outer]);
     assert_eq!(text_children(&app, outer), vec![text]);
-    assert_eq!(style(&app, outer).left, Some(Length::Px(130.)));
-    assert_eq!(style(&app, text).line_height, Some(150.));
+    assert_eq!(style(&app, outer).get_left(), Some(Length::Px(130.)));
+    assert_eq!(style(&app, text).get_line_height(), Some(150.));
     assert_ne!(snapshot(&app), accepted);
     assert_eq!(seed.borrow().as_ref().unwrap().request().revision, 2);
 }
@@ -340,19 +340,19 @@ fn collision_translates_line_box_using_negative_bearing_and_descender_ink() {
     .unwrap();
     let outer = nodes(&app, "kartis-label")[0];
     let value = style(&app, outer);
-    assert_eq!(value.display, Some(Display::Flex));
-    assert_eq!(value.left, Some(Length::Px(100.)));
+    assert_eq!(value.get_display(), Some(Display::Flex));
+    assert_eq!(value.get_left(), Some(Length::Px(100.)));
     // The upward option would leave the viewport. The accepted downward ink
     // shift is the ink height 90 + padding 2 + clearance 2; line-box baseline
     // stays 73.25 below its own top, independently of its measured height.
-    assert_eq!(value.top, Some(Length::Px(160.75)));
-    assert_eq!(value.width, Some(Length::Px(60.)));
-    assert_eq!(value.height, Some(Length::Px(124.984375)));
+    assert_eq!(value.get_top(), Some(Length::Px(160.75)));
+    assert_eq!(value.get_width(), Some(Length::Px(60.)));
+    assert_eq!(value.get_height(), Some(Length::Px(124.984375)));
     let world_baseline = 160.75 + 73.25;
     assert_eq!(world_baseline - 70., 164.);
     assert_eq!(world_baseline + 20., 254.);
-    assert_ne!(value.top, Some(Length::Px(164.)));
-    assert_ne!(value.width, Some(Length::Px(50.)));
+    assert_ne!(value.get_top(), Some(Length::Px(164.)));
+    assert_ne!(value.get_width(), Some(Length::Px(50.)));
 }
 
 #[test]
@@ -399,18 +399,18 @@ fn broad_obstacle_retains_the_original_line_box_alternative_for_shorter_ink() {
     let outer = nodes(&app, "kartis-label")[0];
     let child = text_children(&app, outer)[0];
     let placed = style(&app, outer);
-    assert_eq!(placed.display, Some(Display::Flex));
-    assert_eq!(placed.left, Some(Length::Px(180.)));
+    assert_eq!(placed.get_display(), Some(Display::Flex));
+    assert_eq!(placed.get_left(), Some(Length::Px(180.)));
     // ±76px ink offsets fail: the upper ink leaves the viewport and the lower
     // padded ink still intersects the exact original obstacle. The host-line
     // alternative moves by 100 + padding 2 + clearance 2, preserving its box.
-    assert_eq!(placed.top, Some(Length::Px(149.)));
-    assert_eq!(placed.width, Some(Length::Px(60.)));
-    assert_eq!(placed.height, Some(Length::Px(100.)));
+    assert_eq!(placed.get_top(), Some(Length::Px(149.)));
+    assert_eq!(placed.get_width(), Some(Length::Px(60.)));
+    assert_eq!(placed.get_height(), Some(Length::Px(100.)));
     assert_eq!(content(&app, child), "B");
-    assert_eq!(style(&app, child).font_size, Some(100.));
-    assert_eq!(style(&app, child).line_height, Some(100.));
-    assert_eq!(style(&app, child).display, Some(Display::Block));
+    assert_eq!(style(&app, child).get_font_size(), Some(100.));
+    assert_eq!(style(&app, child).get_line_height(), Some(100.));
+    assert_eq!(style(&app, child).get_display(), Some(Display::Block));
     assert!(nodes(&app, "kartis-outline-glyph").is_empty());
 }
 
@@ -501,7 +501,7 @@ fn controlled_show_failure_keeps_hidden_scene_and_measurement_state_atomic() {
     let legend = nodes(&app, "kartis-legend-item")[0];
     let outer = nodes(&app, "kartis-label")[0];
     assert_eq!(calls.get(), 0);
-    assert_eq!(style(&app, outer).display, Some(Display::None));
+    assert_eq!(style(&app, outer).get_display(), Some(Display::None));
     app.dispatch(legend, Event::Activate).unwrap();
     assert_eq!(proposals.borrow().as_slice(), &[BTreeSet::new()]);
     assert!(!pressed(&app, legend));
@@ -519,7 +519,7 @@ fn controlled_show_failure_keeps_hidden_scene_and_measurement_state_atomic() {
     app.flush().unwrap();
     assert_eq!(calls.get(), 2);
     assert!(pressed(&app, legend));
-    assert_eq!(style(&app, outer).display, Some(Display::Flex));
+    assert_eq!(style(&app, outer).get_display(), Some(Display::Flex));
     assert_eq!(nodes(&app, "kartis-label"), vec![outer]);
 }
 
@@ -566,7 +566,7 @@ fn uncontrolled_legend_hiding_skips_metrics_and_show_retries_without_losing_node
     assert_eq!(calls.get(), 3);
     assert_eq!(nodes(&app, "kartis-label"), vec![outer]);
     assert_eq!(text_children(&app, outer), vec![text]);
-    assert_eq!(style(&app, outer).left, Some(Length::Px(110.)));
+    assert_eq!(style(&app, outer).get_left(), Some(Length::Px(110.)));
 }
 
 #[test]
@@ -604,10 +604,10 @@ fn zero_ink_empty_text_and_whitespace_keep_positive_requested_css_line_height() 
     let labels = nodes(&app, "kartis-label");
     assert_eq!(labels.len(), 2);
     for (index, id) in labels.into_iter().enumerate() {
-        assert_eq!(style(&app, id).height, Some(Length::Px(0.)));
+        assert_eq!(style(&app, id).get_height(), Some(Length::Px(0.)));
         let child = text_children(&app, id)[0];
         assert_eq!(content(&app, child), if index == 0 { "" } else { " " });
-        assert_eq!(style(&app, child).line_height, Some(125.));
+        assert_eq!(style(&app, child).get_line_height(), Some(125.));
         style(&app, child).validate().unwrap();
     }
 }
@@ -695,13 +695,13 @@ fn rotated_outline_and_ordinary_fallback_use_separate_metrics_without_losing_cac
     assert_eq!(calls.borrow().as_slice(), &["B"]);
     let glyphs = nodes(&app, "kartis-outline-glyph");
     assert_eq!(glyphs.len(), 1);
-    assert_eq!(style(&app, outer[0]).top, Some(Length::Px(66.75)));
+    assert_eq!(style(&app, outer[0]).get_top(), Some(Length::Px(66.75)));
     assert_eq!(
-        style(&app, text_children(&app, outer[0])[0]).line_height,
+        style(&app, text_children(&app, outer[0])[0]).get_line_height(),
         Some(125.)
     );
     let rotated_safe_text = text_children(&app, outer[1])[0];
-    assert_eq!(style(&app, rotated_safe_text).font_size, Some(1.));
+    assert_eq!(style(&app, rotated_safe_text).get_font_size(), Some(1.));
     source.revise(|scene| scene.labels[1].x += 10.);
     app.flush().unwrap();
     assert_eq!(calls.borrow().as_slice(), &["B"]);
@@ -714,6 +714,6 @@ fn rotated_outline_and_ordinary_fallback_use_separate_metrics_without_losing_cac
     assert_eq!(calls.borrow().as_slice(), &["B", "B", "j"]);
     assert!(nodes(&app, "kartis-outline-glyph").is_empty());
     assert_eq!(text_children(&app, outer[1]), vec![rotated_safe_text]);
-    assert_eq!(style(&app, rotated_safe_text).font_size, Some(100.));
-    assert_eq!(style(&app, rotated_safe_text).line_height, Some(125.));
+    assert_eq!(style(&app, rotated_safe_text).get_font_size(), Some(100.));
+    assert_eq!(style(&app, rotated_safe_text).get_line_height(), Some(125.));
 }

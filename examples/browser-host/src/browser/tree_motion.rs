@@ -213,7 +213,7 @@ fn construct(m: Rc<Metrics>, context: BrowserTreeAnimatedWidgetContext) -> Resul
                     Some(TreeMotionWidgetProps::Label(p))=>(p.x+20.,p.y-6.,12.,12.,Color(180,100,40,255)),
                     None=>(0.,0.,0.,0.,Color(0,0,0,0)),
                 };
-                Style{background:Some(color),..Style::new().position(Position::Absolute).left(Length::Px(x)).top(Length::Px(y)).width(Length::Px(w)).height(Length::Px(h))}
+                Style::new().position(Position::Absolute).left(Length::Px(x)).top(Length::Px(y)).width(Length::Px(w)).height(Length::Px(h)).background(color)
             }))
             .label(scope.bond(move||json!({"ctor":ctor,"count":count.get(),"frame":frame.get().map(|f|widget_frame(&f))}).to_string()))
             .on(EventKind::Activate,move|_|count.revise(|v|*v+=1)).show_in(scope)

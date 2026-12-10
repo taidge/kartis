@@ -132,7 +132,7 @@ fn semantic_rows_share_canonical_hidden_restore_and_report_distinct_row_identity
                 .descriptor
                 .view()
                 .style
-                .opacity,
+                .get_opacity(),
             Some(opacity)
         );
     }
@@ -241,7 +241,7 @@ fn empty_raw_category_is_static_without_handler_and_actionable_without_pressed_w
                 .descriptor
                 .view()
                 .style
-                .opacity,
+                .get_opacity(),
             Some(1.)
         );
         app.dispatch(row, Event::Activate).unwrap();

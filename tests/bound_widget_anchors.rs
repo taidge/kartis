@@ -149,8 +149,8 @@ fn typed_path_anchor_positions_overlay_and_strict_children_and_updates_atomicall
         let clip = nodes(&app, "kartis-plot-widget-clip")[0];
         let tree = app.tree();
         let style = &tree.node(clip).unwrap().descriptor.view().style;
-        assert_eq!(style.left, Some(Length::Px(32.)));
-        assert_eq!(style.top, Some(Length::Px(39.)));
+        assert_eq!(style.get_left(), Some(Length::Px(32.)));
+        assert_eq!(style.get_top(), Some(Length::Px(39.)));
         drop(tree);
         assert!(
             label(&app, child).contains("live=13 x=32"),

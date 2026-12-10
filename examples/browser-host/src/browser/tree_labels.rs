@@ -371,9 +371,9 @@ pub fn tree_labels_mount(
                 };observed.borrow_mut().push(record);
             });
             glory::ui::button().class("tree-label-component").style(scope.bond(move || {
-                f.with(|value| {let color=if value.data.is_active==Some(true) {Color(0,100,255,255)} else {Color(100,20,180,255)};Style{background:Some(color),color:Some(color),..Style::new().position(Position::Relative).width(Length::Percent(100.)).height(Length::Percent(100.))}})
+                f.with(|value| {let color=if value.data.is_active==Some(true) {Color(0,100,255,255)} else {Color(100,20,180,255)};Style::new().position(Position::Relative).width(Length::Percent(100.)).height(Length::Percent(100.)).background(color).color(color)})
             })).label(scope.bond(move ||f.with(|value|format!("{}|count={}|focus={}|born={}",json!({"key":key_for_text,"frame":frame(&value.frame),"data":data(&value.data)}),count.get(),focused.get(),born))))
-            .fill(glory::ui::text().content("").class("tree-label-component-dot").style(Style{background:Some(Color(255,220,0,255)),..Style::new().position(Position::Absolute).left(Length::Px(6.)).top(Length::Px(3.)).width(Length::Px(4.)).height(Length::Px(4.))}))
+            .fill(glory::ui::text().content("").class("tree-label-component-dot").style(Style::new().position(Position::Absolute).left(Length::Px(6.)).top(Length::Px(3.)).width(Length::Px(4.)).height(Length::Px(4.)).background(Color(255,220,0,255))))
             .on(EventKind::Activate,move |_|count.revise(|v|*v+=1)).on(EventKind::FocusChanged,move |e|if let UiEvent::FocusChanged(v)=e {focused.revise(|old|*old=v);}).show_in(scope)?;
             if reject {
                 return Err(glory::render::Error::InvalidProps("Tree label child rejected").into());

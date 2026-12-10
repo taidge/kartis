@@ -160,7 +160,7 @@ pub fn network_link_widgets_mount(key_name: &str) -> std::result::Result<(), JsV
                 glory::ui::button().class("network-component")
                     .style(scope.bond(move || frame.with(|f| {
                         let data=datum(&f.data); let color=if data["ticks"].as_u64().unwrap().is_multiple_of(2) { Color(0,100,255,255) } else { Color(0,200,0,255) };
-                        Style { background:Some(color),color:Some(color),..Style::new().width(Length::Percent(100.)).height(Length::Percent(100.)) }
+                        Style::new().width(Length::Percent(100.)).height(Length::Percent(100.)).background(color).color(color)
                     })))
                     .label(scope.bond(move ||frame.with(|f| {
                         let d=datum(&f.data);

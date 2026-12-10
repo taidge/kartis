@@ -284,7 +284,7 @@ fn layer_factory(
                 .style(scope.bond(move || {
                     let f=frame.get().unwrap_or_else(||styled_initial.clone());
                     let p=f.data.inner_position(f.data.parts()[0].center).unwrap();
-                    Style {background:Some(Color(130,40,170,255)),..Style::new().position(Position::Absolute).left(Length::Px(p[0]-10.)).top(Length::Px(p[1]-10.)).width(Length::Px(if styled.fault.get()==5 { f64::NAN } else {20.})).height(Length::Px(20.))}
+                    Style::new().position(Position::Absolute).left(Length::Px(p[0]-10.)).top(Length::Px(p[1]-10.)).width(Length::Px(if styled.fault.get()==5 { f64::NAN } else {20.})).height(Length::Px(20.)).background(Color(130,40,170,255))
                 }))
                 .label(scope.bond(move ||json!({"key":label_key,"ctor":ctor,"revision":revision,"count":count.get(),"initial":layer_json(&label_initial),"frame":frame.get().as_ref().map(layer_json)}).to_string()))
                 .on(EventKind::Activate,move |_| {

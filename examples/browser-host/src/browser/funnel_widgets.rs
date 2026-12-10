@@ -109,13 +109,11 @@ pub fn funnel_widgets_mount(name: &str) -> std::result::Result<(), JsValue> {
                 .style(scope.bond(move || {
                     frame.with(|f| {
                         let c = model::color(&f.data);
-                        Style {
-                            background: Some(c),
-                            color: Some(c),
-                            ..Style::new()
-                                .width(Length::Percent(100.))
-                                .height(Length::Percent(100.))
-                        }
+                        Style::new()
+                            .width(Length::Percent(100.))
+                            .height(Length::Percent(100.))
+                            .background(c)
+                            .color(c)
                     })
                 }))
                 .label(

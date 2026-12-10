@@ -105,7 +105,7 @@ fn painted_semantic_labels_retain_graphics_and_safe_text_through_updates_and_hid
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     hidden.revise(BTreeSet::clear);

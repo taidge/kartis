@@ -532,7 +532,7 @@ fn verify_semantic_outline(output: &Path) -> AnyResult<(usize, usize)> {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(glory::style::Display::None)
     );
     app.app().clear()?;

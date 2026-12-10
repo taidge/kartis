@@ -11,7 +11,7 @@ use glory::render::{
     Orientation, PointerPhase, Semantics,
 };
 use glory::style::{
-    Display, Justify, Length, Overflow, PointerEvents, Position, Style, WhiteSpace,
+    Display, Justify, Length, Overflow, PointerEvents, Position, Style, StylePatch, WhiteSpace,
 };
 use glory::{Bond, Cage, Scope, Vary, Widget};
 
@@ -2502,13 +2502,13 @@ impl Widget for Chart {
                         glory::ui::view()
                             .class("kartis-raster-plot")
                             .style(scope.bond(move || {
-                                frame.with(|frame| Style {
-                                    overflow_x: Some(Overflow::Hidden),
-                                    overflow_y: Some(Overflow::Hidden),
-                                    ..Style::new()
+                                frame.with(|frame| {
+                                    Style::new()
                                         .position(Position::Relative)
                                         .width(Length::Px(frame.width))
                                         .height(Length::Px(frame.height))
+                                        .overflow_x(Overflow::Hidden)
+                                        .overflow_y(Overflow::Hidden)
                                 })
                             }))
                             .on(EventKind::PlotPointer, move |event| {
@@ -2737,22 +2737,20 @@ fn clip_style(mark: &Mark, scene: &Scene, hidden: &BTreeSet<String>) -> Style {
         width: scene.width,
         height: scene.height,
     });
-    Style {
-        display: Some(if hidden.contains(&mark.series) {
+    Style::new()
+        .position(Position::Absolute)
+        .left(Length::Px(clip.x))
+        .top(Length::Px(clip.y))
+        .width(Length::Px(clip.width))
+        .height(Length::Px(clip.height))
+        .pointer_events(PointerEvents::None)
+        .display(if hidden.contains(&mark.series) {
             Display::None
         } else {
             Display::Block
-        }),
-        overflow_x: Some(Overflow::Hidden),
-        overflow_y: Some(Overflow::Hidden),
-        ..Style::new()
-            .position(Position::Absolute)
-            .left(Length::Px(clip.x))
-            .top(Length::Px(clip.y))
-            .width(Length::Px(clip.width))
-            .height(Length::Px(clip.height))
-            .pointer_events(PointerEvents::None)
-    }
+        })
+        .overflow_x(Overflow::Hidden)
+        .overflow_y(Overflow::Hidden)
 }
 fn label_container(label: &Label, scene: &Scene) -> Style {
     let (left, justify) = match label.anchor {
@@ -2760,16 +2758,14 @@ fn label_container(label: &Label, scene: &Scene) -> Style {
         TextAnchor::Middle => (label.x - scene.width / 2., Justify::Center),
         TextAnchor::End => (label.x - scene.width, Justify::End),
     };
-    Style {
-        justify: Some(justify),
-        ..Style::new()
-            .position(Position::Absolute)
-            .left(Length::Px(left))
-            .top(Length::Px(label.y - label.size * 0.8))
-            .width(Length::Px(scene.width))
-            .display(Display::Flex)
-            .pointer_events(PointerEvents::None)
-    }
+    Style::new()
+        .position(Position::Absolute)
+        .left(Length::Px(left))
+        .top(Length::Px(label.y - label.size * 0.8))
+        .width(Length::Px(scene.width))
+        .display(Display::Flex)
+        .pointer_events(PointerEvents::None)
+        .justify(justify)
 }
 #[derive(Clone, Debug, PartialEq)]
 enum PaintRow {
@@ -2897,14 +2893,14 @@ fn build_plot(scope: &Scope, state: State) -> glory::ui::Result {
     let plot = glory::ui::view()
         .class("kartis-plot")
         .style(scope.bond(move || {
-            scene.with(|s| Style {
-                background: Some(s.background),
-                overflow_x: Some(Overflow::Hidden),
-                overflow_y: Some(Overflow::Hidden),
-                ..Style::new()
+            scene.with(|s| {
+                Style::new()
                     .position(Position::Relative)
                     .width(Length::Px(s.width))
                     .height(Length::Px(s.height))
+                    .background(s.background)
+                    .overflow_x(Overflow::Hidden)
+                    .overflow_y(Overflow::Hidden)
             })
         }));
     let plot = if state.bound_plot.is_some() {
@@ -3004,7 +3000,7 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
                                 None => mark_style(m, s, None),
                             };
                             if drawings.with(|parts| parts.contains_key(&m.id)) {
-                                style.display = Some(Display::None);
+                                style.apply_patch(StylePatch::Display(Some(Display::None)));
                             }
                             style
                         })
@@ -3029,12 +3025,13 @@ fn build_mark(scope: &Scope, mark: Bond<Mark>, state: State) -> glory::ui::Resul
                                 }),
                                 None => mark_style(m, s, None),
                             };
-                            style.display =
-                                Some(if drawings.with(|parts| parts.contains_key(&m.id)) {
+                            style.apply_patch(StylePatch::Display(Some(
+                                if drawings.with(|parts| parts.contains_key(&m.id)) {
                                     Display::Block
                                 } else {
                                     Display::None
-                                });
+                                },
+                            )));
                             style
                         })
                     })
@@ -3107,8 +3104,14 @@ fn build_label(
                         width: scene.width,
                         height: scene.height,
                     });
-                    Style {
-                        display: Some(
+                    Style::new()
+                        .position(Position::Absolute)
+                        .left(Length::Px(rect.x))
+                        .top(Length::Px(rect.y))
+                        .width(Length::Px(rect.width))
+                        .height(Length::Px(rect.height))
+                        .pointer_events(PointerEvents::None)
+                        .display(
                             if series
                                 .as_ref()
                                 .is_some_and(|id| hidden.with(|h| h.contains(id)))
@@ -3117,17 +3120,9 @@ fn build_label(
                             } else {
                                 Display::Block
                             },
-                        ),
-                        overflow_x: Some(Overflow::Hidden),
-                        overflow_y: Some(Overflow::Hidden),
-                        ..Style::new()
-                            .position(Position::Absolute)
-                            .left(Length::Px(rect.x))
-                            .top(Length::Px(rect.y))
-                            .width(Length::Px(rect.width))
-                            .height(Length::Px(rect.height))
-                            .pointer_events(PointerEvents::None)
-                    }
+                        )
+                        .overflow_x(Overflow::Hidden)
+                        .overflow_y(Overflow::Hidden)
                 })
             })
         }))
@@ -3167,7 +3162,7 @@ fn build_label_contents(
                     .as_ref()
                     .is_some_and(|id| hidden.with(|h| h.contains(id)))
                 {
-                    style.display = Some(Display::None);
+                    style.apply_patch(StylePatch::Display(Some(Display::None)));
                 }
                 style
             })
@@ -3271,7 +3266,7 @@ fn build_outline_label(
                     .as_ref()
                     .is_some_and(|id| hidden.with(|h| h.contains(id)))
                 {
-                    style.display = Some(Display::None);
+                    style.apply_patch(StylePatch::Display(Some(Display::None)));
                 }
                 style
             })
@@ -3289,17 +3284,15 @@ fn build_outline_label(
                         } else {
                             outlines.with(|cache| cache.labels.contains_key(index))
                         } {
-                            Style {
-                                color: Some(glory::style::Color(0, 0, 0, 0)),
-                                font_size: Some(1.),
-                                line_height: Some(1.),
-                                overflow_x: Some(Overflow::Hidden),
-                                overflow_y: Some(Overflow::Hidden),
-                                ..Style::new()
-                                    .position(Position::Absolute)
-                                    .width(Length::Px(1.))
-                                    .height(Length::Px(1.))
-                            }
+                            Style::new()
+                                .position(Position::Absolute)
+                                .width(Length::Px(1.))
+                                .height(Length::Px(1.))
+                                .color(glory::style::Color(0, 0, 0, 0))
+                                .font_size(1.)
+                                .line_height(1.)
+                                .overflow_x(Overflow::Hidden)
+                                .overflow_y(Overflow::Hidden)
                         } else {
                             ordinary_text_style(*index, label, &text_state)
                         }
@@ -3430,18 +3423,18 @@ fn build_legend(scope: &Scope, state: State) -> glory::ui::Result {
                                     placed.legend_options.text.weight,
                                 )
                             });
-                            style.font_family = Some(font.family);
-                            style.font_weight = Some(font.weight);
+                            style.apply_patch(StylePatch::FontFamily(Some(font.family)));
+                            style.apply_patch(StylePatch::FontWeight(Some(font.weight)));
                             if let Some(options) = &placed.legend_layout
                                 && let Some(rect) = placed
                                     .layout
                                     .with(|l| item.with(|i| l.legend.get(&i.id).copied()))
                             {
-                                style.position = Some(Position::Absolute);
-                                style.left = Some(Length::Px(rect.x - options.bounds.x));
-                                style.top = Some(Length::Px(rect.y - options.bounds.y));
-                                style.width = Some(Length::Px(rect.width));
-                                style.height = Some(Length::Px(rect.height));
+                                style.apply_patch(StylePatch::Position(Some(Position::Absolute)));
+                                style.apply_patch(StylePatch::Left(Some(Length::Px(rect.x - options.bounds.x))));
+                                style.apply_patch(StylePatch::Top(Some(Length::Px(rect.y - options.bounds.y))));
+                                style.apply_patch(StylePatch::Width(Some(Length::Px(rect.width))));
+                                style.apply_patch(StylePatch::Height(Some(Length::Px(rect.height))));
                             }
                             style
                         });
@@ -3574,16 +3567,16 @@ fn tooltip_position_style(state: &State) -> Style {
             state.tooltip_options.text.weight,
         )
     });
-    style.font_family = Some(font.family);
-    style.font_weight = Some(font.weight);
+    style.apply_patch(StylePatch::FontFamily(Some(font.family)));
+    style.apply_patch(StylePatch::FontWeight(Some(font.weight)));
     if let Some(rect) = state.tooltip_rect.get() {
-        style.position = Some(Position::Absolute);
-        style.left = Some(Length::Px(rect.x));
-        style.top = Some(Length::Px(rect.y));
-        style.width = Some(Length::Px(rect.width));
-        style.height = Some(Length::Px(rect.height));
-        style.overflow_x = Some(Overflow::Auto);
-        style.overflow_y = Some(Overflow::Auto);
+        style.apply_patch(StylePatch::Position(Some(Position::Absolute)));
+        style.apply_patch(StylePatch::Left(Some(Length::Px(rect.x))));
+        style.apply_patch(StylePatch::Top(Some(Length::Px(rect.y))));
+        style.apply_patch(StylePatch::Width(Some(Length::Px(rect.width))));
+        style.apply_patch(StylePatch::Height(Some(Length::Px(rect.height))));
+        style.apply_patch(StylePatch::OverflowX(Some(Overflow::Auto)));
+        style.apply_patch(StylePatch::OverflowY(Some(Overflow::Auto)));
     }
     style
 }

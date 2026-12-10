@@ -126,13 +126,11 @@ pub fn heatmap_widgets_mount(renderer: &str, initial_mode: u8) -> std::result::R
                     .style(scope.bond(move || {
                         frame.with(|f| {
                             let c = color(f.data.datum.value);
-                            Style {
-                                background: Some(c),
-                                color: Some(c),
-                                ..Style::new()
-                                    .width(Length::Percent(100.))
-                                    .height(Length::Percent(100.))
-                            }
+                            Style::new()
+                                .width(Length::Percent(100.))
+                                .height(Length::Percent(100.))
+                                .background(c)
+                                .color(c)
                         })
                     }))
                     .label(

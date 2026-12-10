@@ -116,7 +116,7 @@ pub fn waffle_widgets_mount(renderer: &str, initial_mode: u8) -> std::result::Re
                 };
                 glory::ui::button()
                 .class(frame.with(|f|format!("waffle-widget waffle-widget-{}-{}",f.data.cell.cell.row,f.data.cell.cell.column)))
-                .style(scope.bond(move||Style{background:Some(color()),color:Some(color()),..Style::new().width(Length::Percent(100.)).height(Length::Percent(100.))}))
+                .style(scope.bond(move||Style::new().width(Length::Percent(100.)).height(Length::Percent(100.)).background(color()).color(color())))
                 .label(scope.bond(move||frame.with(|f|format!("{}:{}|owner={}|raw={:?}|source={:?}|formatted={:?}|index={}|note={}|ink={}|count={}|focus={}",f.data.cell.cell.row,f.data.cell.cell.column,f.data.cell.group.as_ref().map_or("empty",|g|g.source.id.as_str()),f.data.cell.group.as_ref().map(|g|g.source.value),f.data.cell.group.as_ref().map(|g|g.source_index),f.data.cell.group.as_ref().map(|g|g.formatted_value.as_str()),f.data.cell.cell.index,f.data.note,if matches!(f.frame.mark.geometry,Geometry::Circle{..}){"circle"}else{"rect"},count.get(),focus.get()))))
                 .on(EventKind::Activate,move|_|count.revise(|v|*v+=1)).on(EventKind::FocusChanged,move|event|{if let Event::FocusChanged(value)=event{focus.revise(|v|*v=value);}}).show_in(scope)?;
                 if build_failure {

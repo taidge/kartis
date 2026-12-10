@@ -9,7 +9,7 @@ use kartis::*;
 
 fn font(name: &str, weight: f64) -> FontOptions {
     FontOptions {
-        family: Some(vec![FontFamily::Named(name.into())]),
+            family: Some(vec![FontFamily::Named(name.into())]),
         weight: Some(weight),
     }
 }
@@ -97,8 +97,8 @@ fn semantic_font_only_updates_keep_nodes_and_resolve_role_overrides_and_default_
     let text = text_node(&app, "AB");
     let legend = class_node(&app, "kartis-legend-item");
     let tooltip = class_node(&app, "kartis-tooltip");
-    assert_eq!(style(&app, text).font_weight, Some(400.));
-    assert_eq!(style(&app, legend).font_weight, Some(600.));
+    assert_eq!(style(&app, text).get_font_weight(), Some(400.));
+    assert_eq!(style(&app, legend).get_font_weight(), Some(600.));
     source.revise(|scene| {
         scene.typography.default = font("Next face", 700.);
         scene.typography.tooltip = FontOptions {
@@ -110,20 +110,20 @@ fn semantic_font_only_updates_keep_nodes_and_resolve_role_overrides_and_default_
     assert_eq!(text_node(&app, "AB"), text);
     assert_eq!(class_node(&app, "kartis-legend-item"), legend);
     assert_eq!(
-        style(&app, text).font_family,
-        Some(vec![FontFamily::Named("Next face".into())])
+        style(&app, text).get_font_family(),
+        Some(&[FontFamily::Named("Next face".into())][..])
     );
-    assert_eq!(style(&app, text).font_weight, Some(700.));
-    assert_eq!(style(&app, legend).font_weight, Some(600.));
+    assert_eq!(style(&app, text).get_font_weight(), Some(700.));
+    assert_eq!(style(&app, legend).get_font_weight(), Some(600.));
     assert_eq!(
-        style(&app, legend).font_family,
-        style(&app, text).font_family
+        style(&app, legend).get_font_family(),
+        style(&app, text).get_font_family()
     );
     assert_eq!(
-        style(&app, tooltip).font_family,
-        Some(vec![FontFamily::Mono])
+        style(&app, tooltip).get_font_family(),
+        Some(&[FontFamily::Mono][..])
     );
-    assert_eq!(style(&app, tooltip).font_weight, Some(700.));
+    assert_eq!(style(&app, tooltip).get_font_weight(), Some(700.));
     let accepted = style(&app, text);
     source.revise(|scene| scene.typography.default.weight = Some(f64::NAN));
     app.flush().unwrap();
@@ -131,8 +131,11 @@ fn semantic_font_only_updates_keep_nodes_and_resolve_role_overrides_and_default_
     assert_eq!(style(&app, text), accepted);
     source.revise(|scene| scene.typography = SceneTypography::default());
     app.flush().unwrap();
-    assert_eq!(style(&app, text).font_family, Some(vec![FontFamily::Sans]));
-    assert_eq!(style(&app, text).font_weight, Some(400.));
+    assert_eq!(
+        style(&app, text).get_font_family(),
+        Some(&[FontFamily::Sans][..])
+    );
+    assert_eq!(style(&app, text).get_font_weight(), Some(400.));
     assert_eq!(text_node(&app, "AB"), text);
     app.clear().unwrap();
     assert_eq!(app.stats().nodes, 0);
@@ -183,12 +186,12 @@ fn actual_measurement_receives_resolved_role_font_and_rejection_keeps_the_whole_
     app.flush().unwrap();
     assert!(!errors.borrow().is_empty());
     assert_eq!(style(&app, legend), before);
-    assert_eq!(style(&app, text).font_weight, Some(400.));
+    assert_eq!(style(&app, text).get_font_weight(), Some(400.));
     source.revise(|scene| scene.typography.default.weight = Some(700.));
     app.flush().unwrap();
     assert_eq!(text_node(&app, "AB"), text);
-    assert_eq!(style(&app, text).font_weight, Some(700.));
-    assert_ne!(style(&app, legend).width, before.width);
+    assert_eq!(style(&app, text).get_font_weight(), Some(700.));
+    assert_ne!(style(&app, legend).get_width(), before.get_width());
     assert!(calls.borrow().iter().any(|(_, font)| font.weight == 700.
         && font.family == vec![FontFamily::Named("Chart face".into())]));
 }

@@ -125,10 +125,10 @@ impl PaintStage {
         self.scope
             .patch(
                 self.root_id,
-                Patch::Style(Change::Set(Box::new(root_style(
+                Patch::Style(Change::Set(root_style(
                     self.request.scene.background,
                     active,
-                )))),
+                ))),
             )
             .map_err(host)?;
         self.scope
@@ -466,13 +466,11 @@ impl OrderedPaint {
 }
 
 fn root_style(background: Color, active: bool) -> Style {
-    Style {
-        background: Some(background),
-        opacity: Some(if active { 1. } else { 0. }),
-        overflow_x: Some(Overflow::Hidden),
-        overflow_y: Some(Overflow::Hidden),
-        ..full_style()
-    }
+    full_style()
+        .background(background)
+        .opacity(if active { 1. } else { 0. })
+        .overflow_x(Overflow::Hidden)
+        .overflow_y(Overflow::Hidden)
 }
 fn full_style() -> Style {
     Style::new()
@@ -532,10 +530,7 @@ fn build_tree(
                 let targets = targets.clone();
                 glory::ui::view()
                     .class("kartis-ordered-opacity-group")
-                    .style(Style {
-                        opacity: Some(*opacity),
-                        ..full_style()
-                    })
+                    .style(full_style().opacity(*opacity))
                     .semantics(Some(Box::new(Semantics {
                         inert: *opacity == 0.,
                         hidden: *opacity == 0.,

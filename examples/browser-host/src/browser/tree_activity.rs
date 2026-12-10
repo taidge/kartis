@@ -313,11 +313,11 @@ fn mount(
                         } else {
                             Length::Percent(100.)
                         };
-                        Style {
-                            background: Some(color),
-                            color: Some(color),
-                            ..Style::new().width(width).height(Length::Percent(100.))
-                        }
+                        Style::new()
+                            .width(width)
+                            .height(Length::Percent(100.))
+                            .background(color)
+                            .color(color)
                     })
                 }))
                 .label(scope.bond(move || {

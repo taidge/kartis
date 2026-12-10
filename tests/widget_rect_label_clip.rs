@@ -99,13 +99,13 @@ fn snapshot(app: &App) -> Vec<(NodeId, String)> {
 fn clipped_style(app: &App, id: NodeId, expected: [f64; 4]) {
     let s = style(app, id);
     assert_eq!(
-        [s.left, s.top, s.width, s.height],
+        [s.get_left(), s.get_top(), s.get_width(), s.get_height()],
         expected.map(|v| Some(Length::Px(v)))
     );
-    assert_eq!(s.overflow_x, Some(Overflow::Hidden));
-    assert_eq!(s.overflow_y, Some(Overflow::Hidden));
-    assert_eq!(s.pointer_events, Some(PointerEvents::None));
-    assert!(s.opacity.is_none());
+    assert_eq!(s.get_overflow_x(), Some(Overflow::Hidden));
+    assert_eq!(s.get_overflow_y(), Some(Overflow::Hidden));
+    assert_eq!(s.get_pointer_events(), Some(PointerEvents::None));
+    assert!(s.get_opacity().is_none());
 }
 
 #[test]
@@ -145,22 +145,22 @@ fn measured_three_anchors_keep_real_text_font_and_baseline_inside_actual_clip_bo
     for i in 0..3 {
         clipped_style(&app, clips[i], [70., 60., 90., 50.]);
         let s = style(&app, local[i]);
-        assert_eq!(s.left, Some(Length::Px([30., 0., -30.][i])));
-        assert_eq!(s.top, Some(Length::Px(6.75)));
-        assert_eq!(s.width, Some(Length::Px(60.)));
-        assert_eq!(s.height, Some(Length::Px(124.984375)));
-        assert_eq!(s.pointer_events, Some(PointerEvents::None));
+        assert_eq!(s.get_left(), Some(Length::Px([30., 0., -30.][i])));
+        assert_eq!(s.get_top(), Some(Length::Px(6.75)));
+        assert_eq!(s.get_width(), Some(Length::Px(60.)));
+        assert_eq!(s.get_height(), Some(Length::Px(124.984375)));
+        assert_eq!(s.get_pointer_events(), Some(PointerEvents::None));
         let tree = app.tree();
         let child = tree.node(local[i]).unwrap().children[0];
         let child = tree.node(child).unwrap().descriptor.view();
         assert!(matches!(child.props, Props::Text(_)));
-        assert_eq!(child.style.color, Some(labels[i].color));
+        assert_eq!(child.style.get_color(), Some(labels[i].color));
         assert_eq!(
-            child.style.font_family,
-            Some(vec![FontFamily::Named("Lato".into())])
+            child.style.get_font_family(),
+            Some(&[FontFamily::Named("Lato".into())][..])
         );
-        assert_eq!(child.style.font_weight, Some(700.));
-        assert_eq!(child.style.font_size, Some(100.));
+        assert_eq!(child.style.get_font_weight(), Some(700.));
+        assert_eq!(child.style.get_font_size(), Some(100.));
     }
     assert!(nodes(&app, "kartis-mark").is_empty());
 }
@@ -204,16 +204,16 @@ fn clip_map_only_updates_keep_label_nodes_and_measurement_then_hidden_owned_labe
     assert_eq!(nodes(&app, "kartis-label"), [label]);
     assert_eq!(count.get(), 1);
     clipped_style(&app, clip, [80., 50., 70., 40.]);
-    assert_eq!(style(&app, label).left, Some(Length::Px(20.)));
-    assert_eq!(style(&app, label).top, Some(Length::Px(16.75)));
+    assert_eq!(style(&app, label).get_left(), Some(Length::Px(20.)));
+    assert_eq!(style(&app, label).get_top(), Some(Length::Px(16.75)));
     hidden.revise(|h| {
         h.insert("alpha".into());
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     hidden.revise(|h| h.clear());
     app.flush().unwrap();
-    assert_ne!(style(&app, clip).display, Some(Display::None));
+    assert_ne!(style(&app, clip).get_display(), Some(Display::None));
     assert_eq!(text(&app), ["B"]);
     assert_eq!(source.get_untracked().labels, originals);
     // Ownership alone changes; a hidden unrelated row must not hide this label.
@@ -224,10 +224,10 @@ fn clip_map_only_updates_keep_label_nodes_and_measurement_then_hidden_owned_labe
         s.label_series.insert(0, "beta".into());
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     source.revise(|s| s.label_series.clear());
     app.flush().unwrap();
-    assert_ne!(style(&app, clip).display, Some(Display::None));
+    assert_ne!(style(&app, clip).get_display(), Some(Display::None));
 }
 
 #[test]
@@ -246,8 +246,8 @@ fn adding_and_removing_only_the_clip_map_rebuilds_the_wrapper_without_changing_p
     assert_eq!(nodes(&app, "kartis-label-clip").len(), 1);
     assert_eq!(text(&app), plain_text);
     let local = style(&app, nodes(&app, "kartis-label")[0]);
-    assert_eq!(local.left, Some(Length::Px(93.)));
-    assert_eq!(local.top, Some(Length::Px(49.)));
+    assert_eq!(local.get_left(), Some(Length::Px(93.)));
+    assert_eq!(local.get_top(), Some(Length::Px(49.)));
     source.revise(|s| s.label_clips.clear());
     app.flush().unwrap();
     assert!(nodes(&app, "kartis-label-clip").is_empty());
@@ -277,8 +277,8 @@ fn zero_and_negative_origin_rectangles_keep_source_text_and_exact_overflow_geome
         let clip = nodes(&app, "kartis-label-clip")[0];
         clipped_style(&app, clip, bounds);
         let label = style(&app, nodes(&app, "kartis-label")[0]);
-        assert_eq!(label.left, Some(Length::Px(100. - bounds[0])));
-        assert_eq!(label.top, Some(Length::Px(60. - bounds[1])));
+        assert_eq!(label.get_left(), Some(Length::Px(100. - bounds[0])));
+        assert_eq!(label.get_top(), Some(Length::Px(60. - bounds[1])));
         assert_eq!(text(&app), ["B"]);
         assert_eq!(s.labels, original);
         let html = glory::ssr::render(chart(s).legend(false).data_controls(false)).unwrap();
@@ -433,8 +433,8 @@ fn rotated_outlined_and_painted_glyphs_keep_original_commands_under_the_same_rec
             [70., 60., 90., 50.],
         );
         let label = style(&app, nodes(&app, "kartis-label")[0]);
-        assert_eq!(label.left, Some(Length::Px(-70.)));
-        assert_eq!(label.top, Some(Length::Px(-60.)));
+        assert_eq!(label.get_left(), Some(Length::Px(-70.)));
+        assert_eq!(label.get_top(), Some(Length::Px(-60.)));
         assert_eq!(text(&app), ["B"]);
         let after = nodes(&app, "kartis-outline-glyph")
             .iter()
@@ -447,8 +447,8 @@ fn rotated_outlined_and_painted_glyphs_keep_original_commands_under_the_same_rec
             .collect::<Vec<_>>();
         assert_eq!(after, drawings);
         for glyph in nodes(&app, "kartis-outline-glyph") {
-            assert_eq!(style(&app, glyph).left, Some(Length::Px(0.)));
-            assert_eq!(style(&app, glyph).top, Some(Length::Px(0.)));
+            assert_eq!(style(&app, glyph).get_left(), Some(Length::Px(0.)));
+            assert_eq!(style(&app, glyph).get_top(), Some(Length::Px(0.)));
         }
     }
 }

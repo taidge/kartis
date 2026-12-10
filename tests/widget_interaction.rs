@@ -98,7 +98,7 @@ fn uncontrolled_legend_filters_marks_and_data_and_updates_toggle_semantics() {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     app.dispatch(legends[0], Event::Activate).unwrap();
@@ -153,7 +153,7 @@ fn hover_focus_tooltips_highlights_and_callbacks_follow_the_current_datum() {
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(0.35)
     );
     app.dispatch(data[1], Event::FocusChanged(true)).unwrap();
@@ -309,12 +309,12 @@ fn clipped_graphics_retain_scene_viewbox_with_negative_inner_offsets() {
     let graphics = nodes(&app, "kartis-mark");
     let tree = app.tree();
     let wrapper = tree.node(wrappers[0]).unwrap().descriptor.view();
-    assert_eq!(wrapper.style.left, Some(Length::Px(50.)));
-    assert_eq!(wrapper.style.width, Some(Length::Px(100.)));
+    assert_eq!(wrapper.style.get_left(), Some(Length::Px(50.)));
+    assert_eq!(wrapper.style.get_width(), Some(Length::Px(100.)));
     let graphic = tree.node(graphics[0]).unwrap().descriptor.view();
-    assert_eq!(graphic.style.left, Some(Length::Px(-50.)));
-    assert_eq!(graphic.style.top, Some(Length::Px(-60.)));
-    assert_eq!(graphic.style.width, Some(Length::Px(800.)));
+    assert_eq!(graphic.style.get_left(), Some(Length::Px(-50.)));
+    assert_eq!(graphic.style.get_top(), Some(Length::Px(-60.)));
+    assert_eq!(graphic.style.get_width(), Some(Length::Px(800.)));
 }
 #[test]
 fn invalid_controlled_updates_retain_previous_model_and_report_original_diagnostic() {
@@ -434,7 +434,7 @@ fn widget_paints_mixed_items_in_order_and_reorders_existing_dom_identities() {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     ); // shared axis
     assert_eq!(
@@ -444,7 +444,7 @@ fn widget_paints_mixed_items_in_order_and_reorders_existing_dom_identities() {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     ); // owned alpha
 }
@@ -545,7 +545,7 @@ fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error()
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(1.)
     );
     assert_eq!(
@@ -555,7 +555,7 @@ fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error()
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(0.35)
     );
     let tooltip = nodes(&app, "kartis-tooltip")[0];
@@ -567,7 +567,7 @@ fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error()
             .descriptor
             .view()
             .style
-            .left
+            .get_left()
             .is_some()
     );
     fail_formatter.set(true);
@@ -580,7 +580,7 @@ fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error()
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     assert_eq!(
@@ -590,7 +590,7 @@ fn indexed_active_lookup_handles_large_scenes_and_clears_tooltip_rect_on_error()
             .descriptor
             .view()
             .style
-            .left,
+            .get_left(),
         None
     );
 }

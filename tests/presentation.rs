@@ -173,30 +173,33 @@ fn legend_layout_symbol_and_text_options_reach_real_glory_nodes() {
         .unwrap()
         .descriptor
         .view();
-    assert_eq!(legend.style.flex_direction, Some(FlexDirection::Column));
-    assert_eq!(legend.style.flex_wrap, Some(FlexWrap::NoWrap));
-    assert_eq!(legend.style.gap, Some(9.));
-    assert_eq!(legend.style.justify, Some(Justify::Start));
-    assert_eq!(legend.style.align, Some(glory::style::Align::End));
+    assert_eq!(
+        legend.style.get_flex_direction(),
+        Some(FlexDirection::Column)
+    );
+    assert_eq!(legend.style.get_flex_wrap(), Some(FlexWrap::NoWrap));
+    assert_eq!(legend.style.get_gap(), Some(9.));
+    assert_eq!(legend.style.get_justify(), Some(Justify::Start));
+    assert_eq!(legend.style.get_align(), Some(glory::style::Align::End));
     let item = tree
         .node(nodes(&app, "kartis-legend-item")[0])
         .unwrap()
         .descriptor
         .view();
-    assert_eq!(item.style.width, Some(Length::Px(180.)));
-    assert_eq!(item.style.gap, Some(3.));
-    assert_eq!(item.style.font_size, Some(17.));
-    assert_eq!(item.style.font_weight, Some(650.));
-    assert!((item.style.line_height.unwrap() - 30.6).abs() < 1e-9);
-    assert_eq!(item.style.color, Some(Color(1, 2, 3, 255)));
+    assert_eq!(item.style.get_width(), Some(Length::Px(180.)));
+    assert_eq!(item.style.get_gap(), Some(3.));
+    assert_eq!(item.style.get_font_size(), Some(17.));
+    assert_eq!(item.style.get_font_weight(), Some(650.));
+    assert!((item.style.get_line_height().unwrap() - 30.6).abs() < 1e-9);
+    assert_eq!(item.style.get_color(), Some(Color(1, 2, 3, 255)));
     let symbol = tree
         .node(nodes(&app, "kartis-legend-symbol")[0])
         .unwrap()
         .descriptor
         .view();
-    assert_eq!(symbol.style.width, Some(Length::Px(14.)));
-    assert_eq!(symbol.style.radius, Some(7.));
-    assert_eq!(symbol.style.background, Some(Color(220, 30, 40, 255)));
+    assert_eq!(symbol.style.get_width(), Some(Length::Px(14.)));
+    assert_eq!(symbol.style.get_radius(), Some(7.));
+    assert_eq!(symbol.style.get_background(), Some(Color(220, 30, 40, 255)));
     assert_eq!(text(&app, "kartis-legend-item"), "Hide [Friendly <alpha>]");
     let first = nodes(&app, "kartis-legend-item")[0];
     drop(tree);
@@ -209,7 +212,7 @@ fn legend_layout_symbol_and_text_options_reach_real_glory_nodes() {
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(0.35)
     );
     for (symbol, height, display) in [
@@ -225,8 +228,8 @@ fn legend_layout_symbol_and_text_options_reach_real_glory_nodes() {
             Color(1, 2, 3, 255),
             false,
         );
-        assert_eq!(style.height, Some(Length::Px(height)));
-        assert_eq!(style.display, Some(display));
+        assert_eq!(style.get_height(), Some(Length::Px(height)));
+        assert_eq!(style.get_display(), Some(display));
     }
 }
 
@@ -277,7 +280,7 @@ fn controlled_slice_resolves_current_visible_data_and_retains_valid_inputs() {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     app.clear().unwrap();
@@ -315,10 +318,10 @@ fn tooltip_style_and_plain_text_survive_ssr_without_html_injection() {
         .descriptor
         .view()
         .style;
-    assert_eq!(style.white_space, Some(WhiteSpace::PreWrap));
-    assert_eq!(style.padding, Some(glory::style::Edges::all(8.)));
-    assert_eq!(style.background, Some(Color(240, 241, 242, 255)));
-    assert_eq!(style.font_size, Some(15.));
+    assert_eq!(style.get_white_space(), Some(WhiteSpace::PreWrap));
+    assert_eq!(style.get_padding(), Some(glory::style::Edges::all(8.)));
+    assert_eq!(style.get_background(), Some(Color(240, 241, 242, 255)));
+    assert_eq!(style.get_font_size(), Some(15.));
     let html = glory::ssr::render(
         chart(s)
             .tooltip_marks(vec!["alpha".into()])

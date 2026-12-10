@@ -89,27 +89,27 @@ pub fn scene_label_affine_mount(
         Ok(glory::ui::button()
             .class("scene-label-affine-button")
             .label("affine label")
-            .style(Style {
-                background: Some(Color(100, 20, 180, 255)),
-                color: Some(Color(100, 20, 180, 255)),
-                ..Style::new()
+            .style(
+                Style::new()
                     .position(Position::Relative)
                     .width(Length::Percent(100.))
                     .height(Length::Percent(100.))
-            })
+                    .background(Color(100, 20, 180, 255))
+                    .color(Color(100, 20, 180, 255)),
+            )
             .fill(
                 glory::ui::text()
                     .content("")
                     .class("scene-label-affine-dot")
-                    .style(Style {
-                        background: Some(Color(255, 220, 0, 255)),
-                        ..Style::new()
+                    .style(
+                        Style::new()
                             .position(Position::Absolute)
                             .left(Length::Px(6.))
                             .top(Length::Px(4.))
                             .width(Length::Px(4.))
                             .height(Length::Px(4.))
-                    }),
+                            .background(Color(255, 220, 0, 255)),
+                    ),
             ))
     };
     let options = BrowserOptions {

@@ -111,13 +111,11 @@ pub fn widget_raw_bits_mount(key: &str) -> std::result::Result<(), JsValue> {
                     .style(scope.bond(move || {
                         frame.with(|f| {
                             let c = color(&f.data);
-                            Style {
-                                background: Some(c),
-                                color: Some(c),
-                                ..Style::new()
-                                    .width(Length::Percent(100.))
-                                    .height(Length::Percent(100.))
-                            }
+                            Style::new()
+                                .width(Length::Percent(100.))
+                                .height(Length::Percent(100.))
+                                .background(c)
+                                .color(c)
                         })
                     }))
                     .label(

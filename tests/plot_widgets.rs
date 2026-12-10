@@ -125,7 +125,10 @@ fn measured_widget_is_retained_on_live_geometry_value_and_reorder() {
     let alpha = first(&app, "slot-alpha");
     let beta = first(&app, "slot-beta");
     let initial_clip = nodes(&app, "kartis-plot-widget-clip");
-    assert_eq!(style(&app, initial_clip[0]).left, Some(Length::Px(30.)));
+    assert_eq!(
+        style(&app, initial_clip[0]).get_left(),
+        Some(Length::Px(30.))
+    );
     assert!(app.dispatch(alpha, Event::Activate).unwrap());
     assert_eq!(label(&app, alpha), "10 count 1");
     assert_eq!(selected.get(), 0);
@@ -147,8 +150,14 @@ fn measured_widget_is_retained_on_live_geometry_value_and_reorder() {
         nodes(&app, "kartis-plot-widget-clip"),
         [initial_clip[1], initial_clip[0]]
     );
-    assert_eq!(style(&app, initial_clip[0]).left, Some(Length::Px(60.)));
-    assert_eq!(style(&app, initial_clip[0]).top, Some(Length::Px(52.)));
+    assert_eq!(
+        style(&app, initial_clip[0]).get_left(),
+        Some(Length::Px(60.))
+    );
+    assert_eq!(
+        style(&app, initial_clip[0]).get_top(),
+        Some(Length::Px(52.))
+    );
     assert_eq!(label(&app, alpha), "37 count 1");
     assert_eq!(calls.get(), 2);
 }
@@ -177,11 +186,11 @@ fn partial_clip_is_visible_but_inert_and_hidden_retains_identity() {
     let alpha = first(&app, "slot-alpha");
     let clip = first(&app, "kartis-plot-widget-clip");
     let wrapper = first(&app, "kartis-plot-widget-slot");
-    assert_eq!(style(&app, clip).left, Some(Length::Px(35.)));
-    assert_eq!(style(&app, clip).width, Some(Length::Px(35.)));
-    assert_eq!(style(&app, wrapper).left, Some(Length::Px(-5.)));
+    assert_eq!(style(&app, clip).get_left(), Some(Length::Px(35.)));
+    assert_eq!(style(&app, clip).get_width(), Some(Length::Px(35.)));
+    assert_eq!(style(&app, wrapper).get_left(), Some(Length::Px(-5.)));
     assert_eq!(
-        style(&app, wrapper).pointer_events,
+        style(&app, wrapper).get_pointer_events(),
         Some(PointerEvents::None)
     );
     assert!(is_inert(&app, alpha));
@@ -200,7 +209,7 @@ fn partial_clip_is_visible_but_inert_and_hidden_retains_identity() {
     assert!(app.dispatch(alpha, Event::Activate).unwrap());
     let legend = first(&app, "kartis-legend-item");
     app.dispatch(legend, Event::Activate).unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     assert!(!app.scope().is_active(alpha).unwrap());
     assert!(!app.dispatch(alpha, Event::Activate).unwrap());
     app.dispatch(legend, Event::Activate).unwrap();
@@ -308,7 +317,7 @@ fn invalid_layout_rejects_the_entire_scene_update_and_admission() {
     slots.revise(|layout| layout.slots.push(layout.slots[0].clone()));
     scene.revise(|scene| scene.width = 300.);
     app.flush().unwrap();
-    assert_eq!(style(&app, plot).width, Some(Length::Px(240.)));
+    assert_eq!(style(&app, plot).get_width(), Some(Length::Px(240.)));
     assert_eq!(first(&app, "slot-alpha"), alpha);
     assert!(
         errors
@@ -321,7 +330,7 @@ fn invalid_layout_rejects_the_entire_scene_update_and_admission() {
         layout.slots.pop();
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, plot).width, Some(Length::Px(300.)));
+    assert_eq!(style(&app, plot).get_width(), Some(Length::Px(300.)));
     assert_eq!(first(&app, "slot-alpha"), alpha);
 
     let reject = |scene: Scene, layout: PlotWidgetsLayout, plot: bool| {

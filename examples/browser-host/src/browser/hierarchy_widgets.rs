@@ -128,13 +128,11 @@ pub fn hierarchy_widgets_mount(key: &str) -> std::result::Result<(), JsValue> {
                     .style(scope.bond(move || {
                         frame.with(|f| {
                             let c = color(Some(f.data.source[f.data.source_index].value));
-                            Style {
-                                background: Some(c),
-                                color: Some(c),
-                                ..Style::new()
-                                    .width(Length::Percent(100.))
-                                    .height(Length::Percent(100.))
-                            }
+                            Style::new()
+                                .width(Length::Percent(100.))
+                                .height(Length::Percent(100.))
+                                .background(c)
+                                .color(c)
                         })
                     }))
                     .label(

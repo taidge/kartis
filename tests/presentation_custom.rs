@@ -108,11 +108,11 @@ fn explicit_legend_measurements_drive_actual_multicolumn_widget_positions() {
     let first = tree.node(ids[0]).unwrap().descriptor.view().style;
     let second = tree.node(ids[1]).unwrap().descriptor.view().style;
     let third = tree.node(ids[2]).unwrap().descriptor.view().style;
-    assert_eq!(first.position, Some(Position::Absolute));
-    assert_eq!(first.width, Some(Length::Px(58.)));
-    assert_eq!(second.left, Some(Length::Px(66.)));
-    assert_eq!(third.left, Some(Length::Px(0.)));
-    assert_eq!(third.top, Some(Length::Px(22.)));
+    assert_eq!(first.get_position(), Some(Position::Absolute));
+    assert_eq!(first.get_width(), Some(Length::Px(58.)));
+    assert_eq!(second.get_left(), Some(Length::Px(66.)));
+    assert_eq!(third.get_left(), Some(Length::Px(0.)));
+    assert_eq!(third.get_top(), Some(Length::Px(22.)));
 }
 #[test]
 fn tooltip_avoids_obstacles_and_uses_measured_clamped_style_in_actual_widget() {
@@ -141,10 +141,10 @@ fn tooltip_avoids_obstacles_and_uses_measured_clamped_style_in_actual_widget() {
         .descriptor
         .view()
         .style;
-    assert_eq!(style.position, Some(Position::Absolute));
-    assert_eq!(style.width, Some(Length::Px(70.)));
-    assert_eq!(style.height, Some(Length::Px(30.)));
-    let (Some(Length::Px(x)), Some(Length::Px(y))) = (style.left, style.top) else {
+    assert_eq!(style.get_position(), Some(Position::Absolute));
+    assert_eq!(style.get_width(), Some(Length::Px(70.)));
+    assert_eq!(style.get_height(), Some(Length::Px(30.)));
+    let (Some(Length::Px(x)), Some(Length::Px(y))) = (style.get_left(), style.get_top()) else {
         panic!("placed")
     };
     let r = rect(x, y, 70., 30.);
@@ -173,15 +173,30 @@ fn label_collision_priorities_and_alternatives_change_real_label_nodes() {
     let ids = nodes(&app, "kartis-label");
     let tree = app.tree();
     assert_eq!(
-        tree.node(ids[0]).unwrap().descriptor.view().style.display,
+        tree.node(ids[0])
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .get_display(),
         Some(Display::None)
     );
     assert_ne!(
-        tree.node(ids[1]).unwrap().descriptor.view().style.display,
+        tree.node(ids[1])
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .get_display(),
         Some(Display::None)
     );
     assert_eq!(
-        tree.node(ids[1]).unwrap().descriptor.view().style.width,
+        tree.node(ids[1])
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .get_width(),
         Some(Length::Px(40.))
     );
 }

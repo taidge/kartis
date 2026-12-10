@@ -3,6 +3,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
 use glory::render::NodeId;
+use glory::style::StylePatch;
 
 use super::*;
 
@@ -799,7 +800,7 @@ impl CompositionManager {
                                     snapshot.row.relative_to,
                                 );
                                 if !active.get() {
-                                    style.display = Some(Display::None);
+                                    style.apply_patch(StylePatch::Display(Some(Display::None)));
                                 }
                                 style
                             })
@@ -1383,7 +1384,7 @@ mod tests {
                 .descriptor
                 .view()
                 .style
-                .opacity,
+                .get_opacity(),
             Some(0.5)
         );
         assert_eq!(find(&app, "ordered-a"), a);
@@ -1453,7 +1454,10 @@ mod tests {
         fn style_profile(&self) -> Profile {
             self.0.style_profile()
         }
-        fn apply(&mut self, mutations: &[Mutation]) -> std::result::Result<Receipt, RenderError> {
+        fn apply(
+            &mut self,
+            mutations: &[Mutation],
+        ) -> std::result::Result<Receipt, glory::render::ApplyError> {
             self.0.apply(mutations)
         }
         fn request(

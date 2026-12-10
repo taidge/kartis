@@ -437,15 +437,15 @@ fn program(mode: u8) -> Result<BrowserTreeSvgProgram> {
             Ok(glory::ui::button()
                 .class("te-custom-button")
                 .label("independent custom UI")
-                .style(Style {
-                    background: Some(Color(100, 20, 180, 255)),
-                    ..Style::new()
+                .style(
+                    Style::new()
                         .position(Position::Absolute)
                         .left(Length::Px(354.))
                         .top(Length::Px(46.4))
                         .width(Length::Px(48.))
                         .height(Length::Px(40.))
-                }))
+                        .background(Color(100, 20, 180, 255)),
+                ))
         })
         .map(|p| p.interactive(mode != 6))
 }
@@ -506,7 +506,7 @@ fn source_factory(
             scope.on_cleanup(move || clean.cleanups.set(clean.cleanups.get() + 1))?;
             let count = scope.cage(0u32);
             let label_key = key.clone();
-            glory::ui::button().class(format!("te-source-button te-source-{ctor}")).style(Style{background:Some(Color(100,20,180,255)),..Style::new().width(Length::Percent(100.)).height(Length::Percent(100.))}).label(scope.bond(move||json!({"ctor":ctor,"key":label_key,"count":count.get(),"active":frame.with(|f|f.data.is_active)}).to_string())).on(EventKind::Activate,move |_|count.revise(|v|*v+=1)).show_in(scope)
+            glory::ui::button().class(format!("te-source-button te-source-{ctor}")).style(Style::new().width(Length::Percent(100.)).height(Length::Percent(100.)).background(Color(100,20,180,255))).label(scope.bond(move||json!({"ctor":ctor,"key":label_key,"count":count.get(),"active":frame.with(|f|f.data.is_active)}).to_string())).on(EventKind::Activate,move |_|count.revise(|v|*v+=1)).show_in(scope)
         })) as Box<dyn Widget>)
     }
 }

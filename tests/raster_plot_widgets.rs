@@ -173,15 +173,15 @@ fn cpu_image_and_retained_widgets_follow_geometry_reorder_view_and_logical_dpr()
     assert_eq!(first(&app, "slot-alpha"), alpha);
     assert_eq!(first(&app, "slot-beta"), beta);
     assert_eq!(label(&app, alpha), "37 count 1");
-    assert_eq!(style(&app, clips[0]).left, Some(Length::Px(60.)));
-    assert_eq!(style(&app, clips[0]).top, Some(Length::Px(52.)));
+    assert_eq!(style(&app, clips[0]).get_left(), Some(Length::Px(60.)));
+    assert_eq!(style(&app, clips[0]).get_top(), Some(Length::Px(52.)));
     options.revise(|o| o.view = ZoomTransform::new(1.5, -10., -5.).unwrap());
     app.flush().unwrap();
     let projected = style(&app, clips[0]);
-    assert_eq!(projected.left, Some(Length::Px(80.)));
-    assert_eq!(projected.top, Some(Length::Px(73.)));
-    assert_eq!(projected.width, Some(Length::Px(60.)));
-    assert_eq!(projected.height, Some(Length::Px(30.)));
+    assert_eq!(projected.get_left(), Some(Length::Px(80.)));
+    assert_eq!(projected.get_top(), Some(Length::Px(73.)));
+    assert_eq!(projected.get_width(), Some(Length::Px(60.)));
+    assert_eq!(projected.get_height(), Some(Length::Px(30.)));
     assert_eq!(pixel(&source(&app), 110, 88), [220, 30, 40, 255]);
     let before_dpr = source(&app);
     options.revise(|o| o.pixel_ratio = 2.);
@@ -227,11 +227,11 @@ fn rectangle_clips_are_exact_partial_widgets_inert_and_whole_masks_retain_childr
     let alpha = first(&app, "slot-alpha");
     let clip = first(&app, "kartis-plot-widget-clip");
     let content = first(&app, "kartis-plot-widget-slot");
-    assert_eq!(style(&app, clip).left, Some(Length::Px(35.)));
-    assert_eq!(style(&app, clip).width, Some(Length::Px(35.)));
-    assert_eq!(style(&app, content).left, Some(Length::Px(-5.)));
+    assert_eq!(style(&app, clip).get_left(), Some(Length::Px(35.)));
+    assert_eq!(style(&app, clip).get_width(), Some(Length::Px(35.)));
+    assert_eq!(style(&app, content).get_left(), Some(Length::Px(-5.)));
     assert_eq!(
-        style(&app, content).pointer_events,
+        style(&app, content).get_pointer_events(),
         Some(PointerEvents::None)
     );
     assert!(app.scope().is_inert(alpha).unwrap());
@@ -248,11 +248,11 @@ fn rectangle_clips_are_exact_partial_widgets_inert_and_whole_masks_retain_childr
         }))
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).left, Some(Length::Px(40.)));
-    assert_eq!(style(&app, clip).top, Some(Length::Px(48.)));
-    assert_eq!(style(&app, clip).width, Some(Length::Px(20.)));
-    assert_eq!(style(&app, clip).height, Some(Length::Px(10.)));
-    assert_eq!(style(&app, content).left, Some(Length::Px(-10.)));
+    assert_eq!(style(&app, clip).get_left(), Some(Length::Px(40.)));
+    assert_eq!(style(&app, clip).get_top(), Some(Length::Px(48.)));
+    assert_eq!(style(&app, clip).get_width(), Some(Length::Px(20.)));
+    assert_eq!(style(&app, clip).get_height(), Some(Length::Px(10.)));
+    assert_eq!(style(&app, content).get_left(), Some(Length::Px(-10.)));
     assert!(app.scope().is_inert(alpha).unwrap());
     assert_eq!(pixel(&source(&app), 50, 50), [220, 30, 40, 255]);
     assert_eq!(pixel(&source(&app), 50, 47), [255, 255, 255, 255]);
@@ -277,7 +277,7 @@ fn rectangle_clips_are_exact_partial_widgets_inert_and_whole_masks_retain_childr
     assert!(app.dispatch(alpha, Event::Activate).unwrap());
     scene.revise(|s| s.marks[0].clip_path = Some(Box::new(ClipPath::circle(15., 15., 5.))));
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     assert!(!app.scope().is_active(alpha).unwrap());
     assert!(!app.dispatch(alpha, Event::Activate).unwrap());
     assert_eq!(pixel(&source(&app), 50, 55), [255, 255, 255, 255]);
@@ -292,15 +292,15 @@ fn rectangle_clips_are_exact_partial_widgets_inert_and_whole_masks_retain_childr
         })
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).left, Some(Length::Px(50.)));
-    assert_eq!(style(&app, clip).width, Some(Length::Px(5.)));
+    assert_eq!(style(&app, clip).get_left(), Some(Length::Px(50.)));
+    assert_eq!(style(&app, clip).get_width(), Some(Length::Px(5.)));
     assert!(app.scope().is_inert(alpha).unwrap());
     assert!(!app.dispatch(alpha, Event::Activate).unwrap());
     slots.revise(|s| s.plot = layout().plot);
     app.flush().unwrap();
     let legend = first(&app, "kartis-legend-item");
     app.dispatch(legend, Event::Activate).unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     assert!(!app.dispatch(alpha, Event::Activate).unwrap());
     app.dispatch(legend, Event::Activate).unwrap();
     assert_eq!(first(&app, "slot-alpha"), alpha);
@@ -314,7 +314,7 @@ fn rectangle_clips_are_exact_partial_widgets_inert_and_whole_masks_retain_childr
         })
     });
     app.flush().unwrap();
-    assert_eq!(style(&app, clip).display, Some(Display::None));
+    assert_eq!(style(&app, clip).get_display(), Some(Display::None));
     assert!(!app.dispatch(alpha, Event::Activate).unwrap());
     assert_eq!(presses.get(), 3);
 }
@@ -405,9 +405,9 @@ fn scene_slots_options_and_publisher_rejection_rollback_then_retry_as_one_frame(
     app.flush().unwrap();
     assert_eq!(first(&app, "slot-alpha"), alpha);
     assert_eq!(label(&app, alpha), "37 count 1");
-    assert_eq!(style(&app, clip).left, Some(Length::Px(91.5)));
-    assert_eq!(style(&app, clip).top, Some(Length::Px(70.5)));
-    assert_eq!(style(&app, clip).width, Some(Length::Px(37.5)));
+    assert_eq!(style(&app, clip).get_left(), Some(Length::Px(91.5)));
+    assert_eq!(style(&app, clip).get_top(), Some(Length::Px(70.5)));
+    assert_eq!(style(&app, clip).get_width(), Some(Length::Px(37.5)));
     let accepted = source(&app);
     assert_ne!(accepted, old_image);
     assert_eq!((decode(&accepted).0, decode(&accepted).1), (600, 300));

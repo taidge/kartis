@@ -262,16 +262,14 @@ pub fn waffle_functions_mount(
                 glory::ui::button()
                     .class(format!("wf-widget wf-ctor-{ctor}"))
                     .style(scope.bond(move || {
-                        Style {
-                            background: Some(if frame.with(|f| f.data.data().is_some()) {
+                        Style::new()
+                            .width(Length::Percent(100.))
+                            .height(Length::Percent(100.))
+                            .background(if frame.with(|f| f.data.data().is_some()) {
                                 Color(130, 40, 170, 255)
                             } else {
                                 Color(255, 220, 0, 255)
-                            }),
-                            ..Style::new()
-                                .width(Length::Percent(100.))
-                                .height(Length::Percent(100.))
-                        }
+                            })
                     }))
                     .label(scope.bond(move || {
                         json!({"ctor":ctor,"count":count.get(),"value":frame.with(row_json)})

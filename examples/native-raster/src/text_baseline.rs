@@ -110,30 +110,30 @@ impl HostProbe {
                     .bond(move || input.with(|input| input.text.clone())),
             )
             .style(app.app().scope().bond(move || {
-                input.with(|input| Style {
-                    display: Some(Display::Block),
-                    color: Some(Color(0, 0, 0, 255)),
-                    font_size: Some(input.size),
-                    font_family: Some(input.font.family.clone()),
-                    font_weight: Some(input.font.weight),
-                    line_height: Some(input.line_height),
-                    letter_spacing: Some(0.),
-                    white_space: Some(WhiteSpace::NoWrap),
-                    shrink: Some(0.),
-                    ..Style::new()
+                input.with(|input| {
+                    Style::new()
+                        .display(Display::Block)
+                        .color(Color(0, 0, 0, 255))
+                        .font_size(input.size)
+                        .font_family(input.font.family.clone())
+                        .font_weight(input.font.weight)
+                        .line_height(input.line_height)
+                        .letter_spacing(0.)
+                        .white_space(WhiteSpace::NoWrap)
+                        .shrink(0.)
                 })
             }));
         app.mount(
             glory::ui::view()
-                .style(Style {
-                    align: Some(Align::Start),
-                    ..Style::new()
+                .style(
+                    Style::new()
                         .display(Display::Flex)
                         .position(Position::Absolute)
                         .left(Length::Px(64.))
                         .top(Length::Px(128.))
                         .width(Length::Px(1000.))
-                })
+                        .align(Align::Start),
+                )
                 .fill(text),
         )?;
         settle(&mut app, &provider)?;
@@ -374,7 +374,7 @@ fn verify_collision(output: &Path) -> AnyResult {
                 .descriptor
                 .view()
                 .style
-                .display,
+                .get_display(),
             Some(Display::None),
             "actual collision host measurements: {:?}",
             measured_inputs.borrow()
@@ -698,7 +698,7 @@ pub fn verify(output: &Path) -> AnyResult {
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     hidden.revise(|hidden| hidden.clear());

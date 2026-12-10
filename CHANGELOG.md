@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Chart widgets and demos now require Glory 0.11. Native tests use Apace 0.5.
+
 ## 0.10.1
 
 - Queued brush updates apply in submission order, so a selection can use a configuration submitted earlier in the same frame.

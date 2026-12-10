@@ -517,8 +517,8 @@ fn semantic_group_wrappers_update_once_and_highlight_false_keeps_events_without_
         let t = app.tree();
         let n = t.node(id).unwrap();
         let v = n.descriptor.view();
-        assert!(v.style.opacity == Some(0.4) || v.style.opacity == Some(1.));
-        assert_eq!(v.style.left, Some(Length::Px(-28.)));
+        assert!(v.style.get_opacity() == Some(0.4) || v.style.get_opacity() == Some(1.));
+        assert_eq!(v.style.get_left(), Some(Length::Px(-28.)));
     }
     app.dispatch(button, Event::FocusChanged(true)).unwrap();
     app.dispatch(button, Event::Activate).unwrap();
@@ -529,7 +529,7 @@ fn semantic_group_wrappers_update_once_and_highlight_false_keeps_events_without_
     for id in nodes(&app, "kartis-mark") {
         let t = app.tree();
         assert!(matches!(
-            t.node(id).unwrap().descriptor.view().style.opacity,
+            t.node(id).unwrap().descriptor.view().style.get_opacity(),
             Some(0.4) | Some(1.)
         ));
     }

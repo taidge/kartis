@@ -68,7 +68,7 @@ fn assert_text(app: &App, expected: &str, whitespace: WhiteSpace) {
             .descriptor
             .view()
             .style
-            .white_space,
+            .get_white_space(),
         Some(whitespace)
     );
 }

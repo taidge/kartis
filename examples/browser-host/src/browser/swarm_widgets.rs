@@ -113,13 +113,11 @@ pub fn swarm_widgets_mount(renderer: &str) -> std::result::Result<(), JsValue> {
                     .style(scope.bond(move || {
                         frame.with(|f| {
                             let c = color(Some(f.data.site.raw_value));
-                            Style {
-                                background: Some(c),
-                                color: Some(c),
-                                ..Style::new()
-                                    .width(Length::Percent(100.))
-                                    .height(Length::Percent(100.))
-                            }
+                            Style::new()
+                                .width(Length::Percent(100.))
+                                .height(Length::Percent(100.))
+                                .background(c)
+                                .color(c)
                         })
                     }))
                     .label(

@@ -60,13 +60,16 @@ fn semantic_widget_keeps_one_translucent_cap_and_svg2_dash_endpoint_without_losi
                         let Props::Graphic(props) = &view.props else {
                             panic!("cap must be a real Graphic");
                         };
-                        assert!(view.style.opacity.is_none(), "opacity belongs to the group");
+                        assert!(
+                            view.style.get_opacity().is_none(),
+                            "opacity belongs to the group"
+                        );
                         parts.push(props.clone());
                     } else if class("kartis-mark") {
-                        original_hidden |= view.style.display == Some(Display::None);
+                        original_hidden |= view.style.get_display() == Some(Display::None);
                     }
                     if class("kartis-mark-parts") {
-                        group_opacity = view.style.opacity;
+                        group_opacity = view.style.get_opacity();
                     }
                     if class("kartis-datum") {
                         controls += 1;

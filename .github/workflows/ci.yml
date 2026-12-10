@@ -63,7 +63,7 @@ jobs:
           components: rustfmt
       - run: cargo +nightly fmt --package kartis -- --check
       - run: cargo +nightly fmt --manifest-path site/wasm/Cargo.toml -- --check
-      - run: cargo +nightly fmt --manifest-path tests/native-scroll/Cargo.toml -- --check
+      - run: rustfmt +nightly --edition 2024 --check tests/native-scroll/trackpad.rs
       - name: Format independent example packages
         shell: bash
         run: |
@@ -106,10 +106,10 @@ jobs:
             git -C "$1" fetch --quiet --depth 1 "https://github.com/glory-rs/$1" "$2"
             git -C "$1" -c core.symlinks=true checkout --quiet --detach FETCH_HEAD
           }
-          checkout_engine glory 9b173f98d00b9c5ebed7b3aeb55dfa1d57604d75
-          checkout_engine apace 38de803919aab577edaf04bb3126236718685d1c
-          checkout_engine takia 237b1174e1668998df1afde187ac74c82ae909ae
-          checkout_engine wingy e3570d50929af1a087e77146aa213fdfcbd9d5de
+          checkout_engine glory 841a106ae805099cfb06d0ddbade8bbdde28b997
+          checkout_engine apace 685f873bec264523251c0ad6ede8307927f678e7
+          checkout_engine takia 485e25ff0f030ac4dbefdbe8f06e6be6e25547d6
+          checkout_engine wingy b1a6a3767712eb20d209bd78eff1c0e7ff2ac126
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: '1.99.0'

@@ -207,20 +207,23 @@ fn assert_remaining_semantic_label(app: &App) {
     // Preserve keeps the two spaces and maps a control separator to one space;
     // the source Label and its measurement key retain the original tab.
     assert_eq!(text.content, "KEEP  white space");
-    assert_eq!(descriptor.style.font_weight, Some(700.));
-    assert_eq!(descriptor.style.font_family, Some(vec![FontFamily::Serif]));
-    assert_eq!(descriptor.style.white_space, Some(WhiteSpace::Pre));
+    assert_eq!(descriptor.style.get_font_weight(), Some(700.));
+    assert_eq!(
+        descriptor.style.get_font_family(),
+        Some(&[FontFamily::Serif][..])
+    );
+    assert_eq!(descriptor.style.get_white_space(), Some(WhiteSpace::Pre));
     drop(tree);
     let clips = nodes(app, "kartis-label-clip");
     assert_eq!(clips.len(), 1);
     let tree = app.tree();
     let style = tree.node(clips[0]).unwrap().descriptor.view().style;
-    assert_eq!(style.left, Some(Length::Px(170.)));
-    assert_eq!(style.top, Some(Length::Px(55.)));
-    assert_eq!(style.width, Some(Length::Px(120.)));
-    assert_eq!(style.height, Some(Length::Px(30.)));
-    assert_eq!(style.overflow_x, Some(Overflow::Hidden));
-    assert_eq!(style.overflow_y, Some(Overflow::Hidden));
+    assert_eq!(style.get_left(), Some(Length::Px(170.)));
+    assert_eq!(style.get_top(), Some(Length::Px(55.)));
+    assert_eq!(style.get_width(), Some(Length::Px(120.)));
+    assert_eq!(style.get_height(), Some(Length::Px(30.)));
+    assert_eq!(style.get_overflow_x(), Some(Overflow::Hidden));
+    assert_eq!(style.get_overflow_y(), Some(Overflow::Hidden));
 }
 
 #[test]
@@ -335,7 +338,10 @@ fn native_label_projection_remaps_original_collision_priority_to_actual_remainin
             && matches!(text.content.as_str(), "LOW" | "HIGH")
         {
             let parent = tree.node(node.parent.unwrap()).unwrap();
-            visible.insert(text.content.clone(), parent.descriptor.view().style.display);
+            visible.insert(
+                text.content.clone(),
+                parent.descriptor.view().style.get_display(),
+            );
         }
         pending.extend(node.children.iter().copied());
     }

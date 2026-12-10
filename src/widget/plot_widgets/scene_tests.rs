@@ -146,7 +146,7 @@ fn label_affine_rotates_local_offset_and_whole_measured_box_before_camera() {
     assert!((frame.rect.height - 40.).abs() < 1e-10);
     assert!(frame.interactive); // Transparent source text is still a real custom-component role.
     assert_eq!(
-        content_style(&SceneWidgetFrame::Label(frame.clone()), true).pointer_events,
+        content_style(&SceneWidgetFrame::Label(frame.clone()), true).get_pointer_events(),
         Some(PointerEvents::None)
     );
     assert!(prepare_packet(&scene, &packet, Profile::HTML, view, None).is_err()); // Native cannot fake a rotated subtree.

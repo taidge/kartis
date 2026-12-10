@@ -95,7 +95,7 @@ fn category_is_static_readable_and_not_dimmed_by_same_named_series() {
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(1.)
     );
     app.dispatch(items[0], Event::Activate).unwrap();
@@ -246,7 +246,7 @@ fn measure_plain_category_and_live_role_fonts_before_publication() {
             .descriptor
             .view()
             .style
-            .font_weight,
+            .get_font_weight(),
         Some(650.)
     );
 }

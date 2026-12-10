@@ -308,7 +308,7 @@ fn component(h: &BrowserFunnelHandle, m: Rc<Metrics>, revision: u64) -> Result<(
             let count=scope.cage(0u32);let observed=m.clone();scope.effect(move ||observe(&observed,"tooltip",ctor,frame.get().as_ref().map(tooltip_json).unwrap_or(Value::Null)));
             let styled=m.clone();
             glory::ui::button().class(format!("fie-tooltip-button fie-tooltip-ctor-{ctor}")).label(scope.bond(move ||json!({"revision":revision,"count":count.get(),"frame":frame.get().as_ref().map(tooltip_json)}).to_string()))
-                .style(scope.bond(move || {let _accepted=frame.get();Style{background:Some(Color(170,60,200,255)),..Style::new().width(Length::Px(if styled.fault.get()==3 {f64::NAN}else{90.})).height(Length::Px(32.)).pointer_events(PointerEvents::None)}}))
+                .style(scope.bond(move || {let _accepted=frame.get();Style::new().width(Length::Px(if styled.fault.get()==3 {f64::NAN}else{90.})).height(Length::Px(32.)).pointer_events(PointerEvents::None).background(Color(170,60,200,255))}))
                 .on(EventKind::Activate,move |_|{count.revise(|v|*v+=1);}).show_in(scope)?;
             Ok(())
         }))

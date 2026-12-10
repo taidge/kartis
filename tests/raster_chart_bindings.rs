@@ -56,7 +56,7 @@ impl Render for NoGraphics {
     fn apply(
         &mut self,
         changes: &[render::Mutation],
-    ) -> std::result::Result<render::Receipt, render::Error> {
+    ) -> std::result::Result<render::Receipt, glory::render::ApplyError> {
         self.0.apply(changes)
     }
     fn request(
@@ -301,16 +301,16 @@ fn image_protocol_resolves_aliases_nullable_controls_and_camera_once_without_gra
             );
             let props = app.tree();
             let style = &props.node(image).unwrap().descriptor.view().style;
-            assert_eq!(style.width, Some(Length::Percent(100.)));
-            assert_eq!(style.height, Some(Length::Percent(100.)));
+            assert_eq!(style.get_width(), Some(Length::Percent(100.)));
+            assert_eq!(style.get_height(), Some(Length::Percent(100.)));
             let plot = first(&app, "kartis-raster-plot");
             assert!(
                 !app.scope().contains_node(plot, widget).unwrap(),
                 "live Widget is a sibling of the finite image View"
             );
             let plot_style = &props.node(plot).unwrap().descriptor.view().style;
-            assert_eq!(plot_style.width, Some(Length::Px(240.)));
-            assert_eq!(plot_style.height, Some(Length::Px(160.)));
+            assert_eq!(plot_style.get_width(), Some(Length::Px(240.)));
+            assert_eq!(plot_style.get_height(), Some(Length::Px(160.)));
             drop(props);
             let png = image_source(&app);
             let (width, height, _) = decode(&png);
@@ -323,15 +323,15 @@ fn image_protocol_resolves_aliases_nullable_controls_and_camera_once_without_gra
             let tree = app.tree();
             let style = &tree.node(clip).unwrap().descriptor.view().style;
             assert_eq!(
-                style.left,
+                style.get_left(),
                 Some(Length::Px(24. * view.scale + view.translate_x))
             );
             assert_eq!(
-                style.top,
+                style.get_top(),
                 Some(Length::Px(26. * view.scale + view.translate_y))
             );
-            assert_eq!(style.width, Some(Length::Px(32. * view.scale)));
-            assert_eq!(style.height, Some(Length::Px(24. * view.scale)));
+            assert_eq!(style.get_width(), Some(Length::Px(32. * view.scale)));
+            assert_eq!(style.get_height(), Some(Length::Px(24. * view.scale)));
             drop(tree);
             assert!(label(&app, widget).contains("raw=None|note=0|live=-913"));
             app.dispatch(widget, Event::Activate).unwrap();

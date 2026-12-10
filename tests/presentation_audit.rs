@@ -82,7 +82,7 @@ fn fully_transparent_labels_do_not_block_visible_labels_or_require_measurement()
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None),
         "invisible text must not suppress a visible label"
     );
@@ -100,7 +100,7 @@ fn fully_transparent_labels_do_not_block_visible_labels_or_require_measurement()
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None),
         "a visible higher-priority label must participate again"
     );
@@ -113,7 +113,7 @@ fn fully_transparent_labels_do_not_block_visible_labels_or_require_measurement()
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None),
         "fading to transparent releases the collision footprint"
     );

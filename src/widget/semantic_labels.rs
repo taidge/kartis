@@ -1,3 +1,5 @@
+use glory::style::StylePatch;
+
 use super::*;
 use crate::{SemanticTextMeasurement, SemanticTextProfile, SemanticTextRequest};
 
@@ -36,11 +38,11 @@ pub(super) fn relative_to_clip(
             .paint_scene
             .with(|scene| rectangular_clip(scene, index))
     {
-        if let Some(Length::Px(left)) = style.left {
-            style.left = Some(Length::Px(left - clip.x));
+        if let Some(Length::Px(left)) = style.get_left() {
+            style.apply_patch(StylePatch::Left(Some(Length::Px(left - clip.x))));
         }
-        if let Some(Length::Px(top)) = style.top {
-            style.top = Some(Length::Px(top - clip.y));
+        if let Some(Length::Px(top)) = style.get_top() {
+            style.apply_patch(StylePatch::Top(Some(Length::Px(top - clip.y))));
         }
     }
     style
@@ -198,20 +200,18 @@ pub(super) fn ordinary_container(index: usize, label: &Label, state: &State) -> 
             }
         }
         let rect = placement.line_box;
-        Style {
-            display: Some(if visible {
+        Style::new()
+            .position(Position::Absolute)
+            .left(Length::Px(rect.x))
+            .top(Length::Px(rect.y))
+            .width(Length::Px(rect.width))
+            .height(Length::Px(rect.height))
+            .pointer_events(PointerEvents::None)
+            .display(if visible {
                 Display::Flex
             } else {
                 Display::None
-            }),
-            ..Style::new()
-                .position(Position::Absolute)
-                .left(Length::Px(rect.x))
-                .top(Length::Px(rect.y))
-                .width(Length::Px(rect.width))
-                .height(Length::Px(rect.height))
-                .pointer_events(PointerEvents::None)
-        }
+            })
     } else {
         let mut style = state
             .paint_scene
@@ -221,13 +221,15 @@ pub(super) fn ordinary_container(index: usize, label: &Label, state: &State) -> 
             .with(|layout| layout.labels.get(&index).copied())
         {
             match placement {
-                None => style.display = Some(Display::None),
+                None => {
+                    style.apply_patch(StylePatch::Display(Some(Display::None)));
+                }
                 Some(rect) => {
-                    style.left = Some(Length::Px(rect.x));
-                    style.top = Some(Length::Px(rect.y));
-                    style.width = Some(Length::Px(rect.width));
-                    style.height = Some(Length::Px(rect.height));
-                    style.justify = Some(Justify::Start);
+                    style.apply_patch(StylePatch::Left(Some(Length::Px(rect.x))));
+                    style.apply_patch(StylePatch::Top(Some(Length::Px(rect.y))));
+                    style.apply_patch(StylePatch::Width(Some(Length::Px(rect.width))));
+                    style.apply_patch(StylePatch::Height(Some(Length::Px(rect.height))));
+                    style.apply_patch(StylePatch::Justify(Some(Justify::Start)));
                 }
             }
         }
@@ -247,23 +249,21 @@ pub(super) fn ordinary_text_style(index: usize, label: &Label, state: &State) ->
     let font = state
         .paint_scene
         .with(|scene| scene.resolved_label_font(index));
-    Style {
-        color: Some(label.color),
-        font_size: Some(label.size),
-        font_family: Some(font.family),
-        font_weight: Some(font.weight),
-        line_height: Some(line_height.unwrap_or(1.)),
-        display: line_height.map(|_| Display::Block),
-        letter_spacing: line_height.map(|_| 0.),
-        white_space: Some(state.paint_scene.with(|scene| {
-            match scene.typography.label_whitespace(index) {
+    Style::new()
+        .color(label.color)
+        .font_size(label.size)
+        .font_family(font.family)
+        .font_weight(font.weight)
+        .line_height(line_height.unwrap_or(1.))
+        .with_patch(StylePatch::Display(line_height.map(|_| Display::Block)))
+        .with_patch(StylePatch::LetterSpacing(line_height.map(|_| 0.)))
+        .white_space(state.paint_scene.with(
+            |scene| match scene.typography.label_whitespace(index) {
                 crate::LabelWhitespace::Legacy => WhiteSpace::NoWrap,
                 crate::LabelWhitespace::Preserve => WhiteSpace::Pre,
-            }
-        })),
-        shrink: Some(0.),
-        ..Style::new()
-    }
+            },
+        ))
+        .shrink(0.)
 }
 
 /// Keep raw source data in Scene; normalize only the displayed single-line run.

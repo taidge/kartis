@@ -103,7 +103,7 @@ fn dashed_semantic_graphics_keep_original_fill_separate_from_stroke_and_group_op
             .descriptor
             .view()
             .style
-            .opacity,
+            .get_opacity(),
         Some(0.5)
     );
     for id in nodes(&app, "kartis-dash-part") {
@@ -114,7 +114,7 @@ fn dashed_semantic_graphics_keep_original_fill_separate_from_stroke_and_group_op
                 .descriptor
                 .view()
                 .style
-                .opacity
+                .get_opacity()
                 .is_none()
         );
     }
@@ -126,7 +126,7 @@ fn dashed_semantic_graphics_keep_original_fill_separate_from_stroke_and_group_op
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     let html = glory::ssr::render(chart(scene)).unwrap();
@@ -251,7 +251,7 @@ fn dash_offset_and_solid_transitions_update_current_controls_and_retire_parts() 
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     source.revise(|s| {
@@ -457,7 +457,7 @@ fn series_decorative_lines_stay_crisp_for_active_series_and_dim_for_other_series
             .descriptor
             .view()
             .style
-            .opacity
+            .get_opacity()
             .unwrap()
     };
     assert!((mark_opacity(clips[alpha_line_idx]) - 1.0).abs() < 1e-9);

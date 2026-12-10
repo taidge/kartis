@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use glory::Widget;
-use glory::style::Profile;
+use glory::style::{Profile, StylePatch};
 
 use super::*;
 use crate::widget::plot_widgets::composition::{CompositionManager, CompositionStage};
@@ -205,7 +205,7 @@ impl Host {
         let initial_masks = initial.rows.clone();
         let mut style = overlay_style(scene, true);
         if ordered_mode {
-            style.opacity = Some(0.);
+            style.apply_patch(StylePatch::Opacity(Some(0.)));
         }
 
         let (masks, content) = MaskLayer::mount(&root)?;

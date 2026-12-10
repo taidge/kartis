@@ -200,13 +200,9 @@ pub fn network_widgets_mount(key: &str) -> std::result::Result<(), JsValue> {
                             } else {
                                 Color(0, 200, 0, 255)
                             };
-                            Style {
-                                background: Some(color),
-                                color: Some(color),
-                                ..Style::new()
+                            Style::new()
                                     .width(Length::Percent(100.))
-                                    .height(Length::Percent(100.))
-                            }
+                                    .height(Length::Percent(100.)).background(color).color(color)
                         })
                     }))
                     .label(

@@ -148,7 +148,7 @@ fn real_fractional_plot_coordinates_route_parts_to_one_keyboard_site() {
             .descriptor
             .view()
             .style
-            .pointer_events,
+            .get_pointer_events(),
         Some(PointerEvents::None)
     );
     app.dispatch(
@@ -444,7 +444,7 @@ fn interactive_host_without_finite_coordinates_rejects_before_mount() {
         fn apply(
             &mut self,
             changes: &[render::Mutation],
-        ) -> std::result::Result<render::Receipt, render::Error> {
+        ) -> std::result::Result<render::Receipt, glory::render::ApplyError> {
             self.0.apply(changes)
         }
         fn request(

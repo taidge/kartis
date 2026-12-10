@@ -234,7 +234,7 @@ fn metadata_only_and_complete_frames_keep_child_identity_and_local_state() {
     assert!(label(&app, alpha).contains("accepted update [-99.0, 999.0] None mark=37 x=60"));
     assert!(label(&app, alpha).ends_with("count=1 focus=true"));
     assert_eq!(
-        style(&app, first(&app, "kartis-plot")).width,
+        style(&app, first(&app, "kartis-plot")).get_width(),
         Some(Length::Px(300.))
     );
     assert_eq!(calls.get(), 2);
@@ -338,7 +338,7 @@ fn invalid_candidate_keeps_accepted_scene_payload_and_children_but_revision_erro
     assert!(label(&app, alpha).contains("mark=42"));
     assert!(label(&app, alpha).ends_with("rev=0 count=1 focus=false"));
     assert_eq!(
-        style(&app, first(&app, "kartis-plot")).width,
+        style(&app, first(&app, "kartis-plot")).get_width(),
         Some(Length::Px(300.))
     );
     assert_eq!(drops.get(), 0);

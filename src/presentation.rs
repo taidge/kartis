@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use glory::style::{
-    Align, Display, Edges, FlexDirection, FlexWrap, Justify, Length, Style, WhiteSpace,
+    Align, Display, Edges, FlexDirection, FlexWrap, Justify, Length, Style, StylePatch, WhiteSpace,
 };
 
 use crate::scene::ensure;
@@ -243,14 +243,12 @@ pub fn legend_label(item: &LegendItem, options: &LegendOptions) -> Result<String
     Ok(label)
 }
 pub fn text_style(options: &PresentationText) -> Style {
-    Style {
-        font_family: options.font.family.clone(),
-        color: options.color,
-        font_size: Some(options.size),
-        font_weight: Some(options.font.weight.unwrap_or(options.weight)),
-        line_height: Some(options.line_height * options.size),
-        ..Style::new()
-    }
+    Style::new()
+        .with_patch(StylePatch::FontFamily(options.font.family.clone()))
+        .with_patch(StylePatch::Color(options.color))
+        .font_size(options.size)
+        .font_weight(options.font.weight.unwrap_or(options.weight))
+        .line_height(options.line_height * options.size)
 }
 pub fn legend_style(options: &LegendOptions) -> Style {
     let justify = match options.align {
@@ -258,8 +256,19 @@ pub fn legend_style(options: &LegendOptions) -> Style {
         PresentationAlign::Center => Justify::Center,
         PresentationAlign::End => Justify::End,
     };
-    Style {
-        align: Some(if options.direction == LegendDirection::Horizontal {
+    Style::new()
+        .display(Display::Flex)
+        .flex_direction(match options.direction {
+            LegendDirection::Horizontal => FlexDirection::Row,
+            LegendDirection::Vertical => FlexDirection::Column,
+        })
+        .flex_wrap(if options.wrap {
+            FlexWrap::Wrap
+        } else {
+            FlexWrap::NoWrap
+        })
+        .gap(options.gap)
+        .align(if options.direction == LegendDirection::Horizontal {
             Align::Center
         } else {
             match options.align {
@@ -267,36 +276,21 @@ pub fn legend_style(options: &LegendOptions) -> Style {
                 PresentationAlign::Center => Align::Center,
                 PresentationAlign::End => Align::End,
             }
-        }),
-        justify: Some(if options.direction == LegendDirection::Horizontal {
+        })
+        .justify(if options.direction == LegendDirection::Horizontal {
             justify
         } else {
             Justify::Start
-        }),
-        ..Style::new()
-            .display(Display::Flex)
-            .flex_direction(match options.direction {
-                LegendDirection::Horizontal => FlexDirection::Row,
-                LegendDirection::Vertical => FlexDirection::Column,
-            })
-            .flex_wrap(if options.wrap {
-                FlexWrap::Wrap
-            } else {
-                FlexWrap::NoWrap
-            })
-            .gap(options.gap)
-    }
+        })
 }
 pub fn legend_item_style(options: &LegendOptions) -> Style {
-    Style {
-        width: options.item_width.map(Length::Px),
-        align: Some(Align::Center),
-        justify: Some(Justify::Start),
-        ..text_style(&options.text)
-            .display(Display::InlineFlex)
-            .gap(options.item_gap)
-            .white_space(WhiteSpace::NoWrap)
-    }
+    text_style(&options.text)
+        .display(Display::InlineFlex)
+        .gap(options.item_gap)
+        .white_space(WhiteSpace::NoWrap)
+        .with_patch(StylePatch::Width(options.item_width.map(Length::Px)))
+        .align(Align::Center)
+        .justify(Justify::Start)
 }
 pub fn legend_symbol_style(options: &LegendOptions, color: Color, hidden: bool) -> Style {
     let height = if options.symbol == LegendSymbol::Line {
@@ -304,24 +298,22 @@ pub fn legend_symbol_style(options: &LegendOptions, color: Color, hidden: bool) 
     } else {
         options.size
     };
-    Style {
-        background: Some(options.symbol_color.unwrap_or(color)),
-        radius: Some(if options.symbol == LegendSymbol::Circle {
+    Style::new()
+        .display(if options.symbol == LegendSymbol::None {
+            Display::None
+        } else {
+            Display::InlineFlex
+        })
+        .width(Length::Px(options.size))
+        .height(Length::Px(height))
+        .opacity(if hidden { 0.35 } else { 1. })
+        .background(options.symbol_color.unwrap_or(color))
+        .radius(if options.symbol == LegendSymbol::Circle {
             options.size / 2.
         } else {
             0.
-        }),
-        shrink: Some(0.),
-        ..Style::new()
-            .display(if options.symbol == LegendSymbol::None {
-                Display::None
-            } else {
-                Display::InlineFlex
-            })
-            .width(Length::Px(options.size))
-            .height(Length::Px(height))
-            .opacity(if hidden { 0.35 } else { 1. })
-    }
+        })
+        .shrink(0.)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -496,15 +488,13 @@ pub fn tooltip_data_text(options: &TooltipOptions, data: &[TooltipDatum<'_>]) ->
     Ok(text)
 }
 pub fn tooltip_style(options: &TooltipOptions, visible: bool) -> Style {
-    Style {
-        background: options.background,
-        padding: Some(Edges::all(options.padding)),
-        ..text_style(&options.text)
-            .display(if visible {
-                Display::Block
-            } else {
-                Display::None
-            })
-            .white_space(WhiteSpace::PreWrap)
-    }
+    text_style(&options.text)
+        .display(if visible {
+            Display::Block
+        } else {
+            Display::None
+        })
+        .white_space(WhiteSpace::PreWrap)
+        .with_patch(StylePatch::Background(options.background))
+        .padding(Edges::all(options.padding))
 }

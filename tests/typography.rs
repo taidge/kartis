@@ -73,8 +73,8 @@ fn legend_tooltip_role_precedence_and_legacy_weight_are_independent() {
     let measured =
         PresentationText::default().with_resolved_font(&typography.legend_font(&local, 700.));
     let style = text_style(&measured);
-    assert_eq!(style.font_family, Some(vec![FontFamily::Mono]));
-    assert_eq!(style.font_weight, Some(450.25));
+    assert_eq!(style.get_font_family(), Some(&[FontFamily::Mono][..]));
+    assert_eq!(style.get_font_weight(), Some(450.25));
     assert_eq!(
         measured.resolved_font(&ResolvedFont::default()).weight,
         450.25
@@ -296,7 +296,7 @@ fn hierarchy_font_changes_invalidate_measurements_and_survive_hide_restore() {
         assert_unmanaged(&restored.scene);
         assert!(restored.with_label_font(FontOptions::default()).is_err());
         let mut tampered = hidden.clone();
-        tampered.scene.typography.default.family = Some(vec![FontFamily::Serif]);
+    tampered.scene.typography.default.family = Some(vec![FontFamily::Serif]);
         // The managed override is complete, so unrelated parent family edits
         // cannot invalidate an otherwise identical font measurement.
         tampered.place_labels(&current, &options).unwrap();

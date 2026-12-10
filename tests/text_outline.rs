@@ -209,7 +209,12 @@ fn semantic_chart_paints_real_outlines_with_accessible_safe_text_at_original_ord
     );
     let outlined = nodes(&app, "kartis-outline-label")[1];
     assert_eq!(
-        tree.node(outlined).unwrap().descriptor.view().style.width,
+        tree.node(outlined)
+            .unwrap()
+            .descriptor
+            .view()
+            .style
+            .get_width(),
         Some(Length::Px(300.))
     );
     drop(tree);
@@ -224,7 +229,7 @@ fn semantic_chart_paints_real_outlines_with_accessible_safe_text_at_original_ord
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     assert_ne!(
@@ -234,7 +239,7 @@ fn semantic_chart_paints_real_outlines_with_accessible_safe_text_at_original_ord
             .descriptor
             .view()
             .style
-            .display,
+            .get_display(),
         Some(Display::None)
     );
     let mut s = scene();

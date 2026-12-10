@@ -318,13 +318,11 @@ pub fn tree_canvas_widgets_mount(key: &str) -> std::result::Result<(), JsValue> 
                         } else {
                             Color(100, 20, 180, 255)
                         };
-                        Style {
-                            background: Some(color),
-                            color: Some(color),
-                            ..Style::new()
-                                .width(Length::Percent(100.))
-                                .height(Length::Percent(100.))
-                        }
+                        Style::new()
+                            .width(Length::Percent(100.))
+                            .height(Length::Percent(100.))
+                            .background(color)
+                            .color(color)
                     })
                 }))
                 .label(scope.bond(move || {
