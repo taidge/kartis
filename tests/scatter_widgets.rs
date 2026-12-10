@@ -7,8 +7,7 @@ use glory::render::{Event, EventKind, NodeId, PathCommand as C, Props};
 use glory::{App, Widget};
 use kartis::*;
 
-#[path = "../examples/shared/scatter_widgets.rs"]
-mod shared;
+use super::scatter_model as shared;
 
 fn config() -> ChartConfig {
     ChartConfig {

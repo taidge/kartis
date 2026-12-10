@@ -2,6 +2,8 @@
 name = "kartis"
 version = "0.10.1"
 edition = "2024"
+# The files in tests/ are modules of the integration suites below.
+autotests = false
 rust-version = "1.99"
 license = "Apache-2.0"
 description = "Rust chart widgets and shared SVG/Canvas layouts for Glory"
@@ -132,3 +134,35 @@ required-features = ["raster", "geojson"]
 [[example]]
 name = "swarm_custom"
 required-features = ["raster"]
+
+[[test]]
+name = "it_cartesian"
+path = "tests/it_cartesian.rs"
+
+[[test]]
+name = "it_scales"
+path = "tests/it_scales.rs"
+
+[[test]]
+name = "it_geography"
+path = "tests/it_geography.rs"
+
+[[test]]
+name = "it_relations"
+path = "tests/it_relations.rs"
+
+[[test]]
+name = "it_chart_families"
+path = "tests/it_chart_families.rs"
+
+[[test]]
+name = "it_rendering"
+path = "tests/it_rendering.rs"
+
+[[test]]
+name = "it_interaction"
+path = "tests/it_interaction.rs"
+
+[[test]]
+name = "it_widgets"
+path = "tests/it_widgets.rs"

@@ -130,5 +130,5 @@ Unicode text, byte limits, formatter failure, SVG/Canvas serialization and
 actual Lato-font CPU raster output. Run:
 
 ```sh
-cargo test --test calendar_year_legend --features raster
+cargo test --features raster --test it_chart_families calendar_year_legend::
 ```

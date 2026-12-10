@@ -5,8 +5,8 @@ use std::rc::Rc;
 use glory::App;
 use glory::render::{Event, NodeId, PlotPointer, PlotPointerDevice, PlotPointerPhase, Rect};
 use kartis::*;
-#[path = "../examples/shared/waffle_regions.rs"]
-mod model;
+
+use super::waffle_model as model;
 
 fn nodes(app: &App, class: &str) -> Vec<NodeId> {
     let tree = app.tree();

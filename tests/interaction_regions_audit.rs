@@ -6,8 +6,7 @@ use std::collections::BTreeSet;
 use kartis::surface::{Picking, SurfaceEvent, SurfaceInput, SurfaceModel, SurfaceOptions};
 use kartis::*;
 
-#[path = "../examples/shared/waffle_regions.rs"]
-mod waffle_source;
+use super::waffle_model as waffle_source;
 
 fn rect(x: f64, y: f64, width: f64, height: f64) -> ClipRect {
     ClipRect {

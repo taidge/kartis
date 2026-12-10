@@ -4,8 +4,7 @@ use glory::render::{GraphicPoint as P, PathCommand as C};
 use kartis::surface::{SurfaceInput, SurfaceModel, SurfaceOptions};
 use kartis::*;
 
-#[path = "../examples/shared/waffle_regions.rs"]
-mod shared;
+use super::waffle_model as shared;
 
 fn config() -> ChartConfig {
     ChartConfig {

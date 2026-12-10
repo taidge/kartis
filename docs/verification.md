@@ -544,8 +544,12 @@ WebKit 唯一失败为平行坐标的 Canvas 悬停。实测数据按钮 B 离�
 
 ```powershell
 node scripts/scatter-reference.mjs --check
-cargo test --locked --all-features --test scatter_layout --test scatter_profiles --test viewport_ordinal_y
-cargo test --locked --no-default-features --test scatter_layout --test scatter_profiles --test viewport_ordinal_y
+cargo test --locked --all-features --test it_cartesian scatter_layout::
+cargo test --locked --all-features --test it_cartesian scatter_profiles::
+cargo test --locked --all-features --test it_interaction viewport_ordinal_y::
+cargo test --locked --no-default-features --test it_cartesian scatter_layout::
+cargo test --locked --no-default-features --test it_cartesian scatter_profiles::
+cargo test --locked --no-default-features --test it_interaction viewport_ordinal_y::
 ```
 
 最近完成的基线已保存为 `target/acceptance-summary-previous822.json`、`target/check-before-scatter.log` 和 `target/gallery/cross-browser-scatter-previous111-report.json`。以下结果描述该已完成基线。
@@ -560,7 +564,8 @@ MSRV另有实际native证据：`rustc 1.95.0 (59807616e 2026-04-14)`运行`cargo
 
 ```powershell
 node scripts/glyph-reference.mjs --check
-cargo test --locked --all-features --test glyph --test geo_glyphs
+cargo test --locked --all-features --test it_rendering glyph::
+cargo test --locked --all-features --test it_geography geo_glyphs::
 ```
 
 共享scale专项已实际7项all-features/7项no-default通过，1132条实际d3-scale4.0.2、d3-array3.2.5、d3-time3.1.1冻结queries，包含continuous/point、round负半值/负零、log base/minor与负域、原值SymLog、UTC calendar nice/TimeClip。新增Line wrapper与viewport独立12项已通过；这些数量是专项证据，不与旧全量数字手工相加预测统一计数。

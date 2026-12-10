@@ -74,5 +74,5 @@ Kartis 保留现有 alphabetic 基线换算：字体大小为 `s`、最终旋转
 `tests/calendar_year_legend.rs` 验证双方向与前后位置、负偏移及零值和正负边界、月份间距、样式继承及旋转组合、默认完整布局与颜色 profile 不变、隐藏及禁用标签、空文字与转义 Unicode、字节预算、回调错误、SVG/Canvas 序列化和真实 Lato 字体 CPU 绘制：
 
 ```sh
-cargo test --test calendar_year_legend --features raster
+cargo test --features raster --test it_chart_families calendar_year_legend::
 ```

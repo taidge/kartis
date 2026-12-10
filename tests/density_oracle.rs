@@ -1,10 +1,10 @@
+use common::{compare, parse_levels};
 use kartis::{
     ContourLimits as Limits, DensityOptions, DensityPoint as WeightedPoint, DensityThresholds,
     estimate_density as density,
 };
-#[path = "contour_common/oracle.rs"]
-mod common;
-use common::{compare, parse_levels};
+
+use super::contour_oracle as common;
 
 #[test]
 fn actual_d3_float32_density_fields_threshold_units_and_paths() {

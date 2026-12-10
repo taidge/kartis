@@ -6,8 +6,8 @@ use std::rc::Rc;
 use glory::render::{Event, EventKind, NodeId, Props};
 use glory::{App, Widget};
 use kartis::*;
-#[path = "../examples/shared/scatter_widgets.rs"]
-mod model;
+
+use super::scatter_model as model;
 fn nodes(app: &App, class: &str) -> Vec<NodeId> {
     let tree = app.tree();
     let mut todo = tree.roots().to_vec();

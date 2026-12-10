@@ -1,10 +1,10 @@
 #![cfg(feature = "raster")]
+use common::*;
 use kartis::render::raster::*;
 use kartis::surface::*;
 use kartis::*;
-#[path = "contour_common/layout.rs"]
-mod common;
-use common::*;
+
+use super::contour_helpers as common;
 fn controls(app: &glory::App) -> Vec<glory::render::NodeId> {
     let tree = app.tree();
     let mut pending = tree.roots().to_vec();

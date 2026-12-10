@@ -1,10 +1,10 @@
+use common::*;
 #[cfg(feature = "raster")]
 use kartis::render::raster::*;
 use kartis::surface::*;
 use kartis::*;
-#[path = "contour_common/layout.rs"]
-mod common;
-use common::*;
+
+use super::contour_helpers as common;
 #[cfg(feature = "raster")]
 #[path = "contour_common/raster.rs"]
 mod pixels;

@@ -1,10 +1,10 @@
+use common::{compare, parse_levels};
 use kartis::{
     ContourGrid as Grid, ContourLimits as Limits, ContourOptions as Options,
     ContourThresholds as Thresholds, contour, contours,
 };
-#[path = "contour_common/oracle.rs"]
-mod common;
-use common::{compare, parse_levels};
+
+use super::contour_oracle as common;
 
 #[test]
 fn actual_d3_thresholds_topology_smoothing_missing_and_holes() {
