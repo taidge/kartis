@@ -27,6 +27,7 @@ thread_local! {
     static SUSPENDED: Cell<bool> = const { Cell::new(false) };
     static AUTO: Cell<bool> = const { Cell::new(false) };
     static STAGE_HEIGHT: Cell<f64> = const { Cell::new(0.0) };
+    static CODE_MODE: Cell<&'static str> = const { Cell::new("core") };
 }
 
 fn window() -> Window {
@@ -182,14 +183,23 @@ fn highlight_rust(code: &str) -> String {
 }
 
 fn panels() -> Result {
-    let code = crate::source_code()?;
+    let code = if CODE_MODE.get() == "glory" {
+        crate::full_glory_code()?
+    } else {
+        crate::source_code()?
+    };
     if html("panel-code")?.hidden() {
         text("code-output", &code)?;
     } else {
         el("code-output")?.set_inner_html(&highlight_rust(&code));
     }
     if !html("panel-data")?.hidden() {
-        text("data-output", &crate::input_json()?)?;
+        let json = crate::input_json()?;
+        text("data-output", &json)?;
+        if !html("data-editor-wrap")?.hidden() {
+            let editor: web_sys::HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+            editor.set_value(&json);
+        }
     }
     Ok(())
 }
@@ -290,7 +300,11 @@ fn sync() -> Result {
         )?;
     }
     if let Some(node) = document().query_selector(".render-label")? {
-        let value = format!("{} · RUST / WASM", s.renderer.to_uppercase());
+        let value = format!(
+            "{:.1} ms · {} · RUST / WASM",
+            crate::last_render_ms(),
+            s.renderer.to_uppercase()
+        );
         if node.text_content().as_deref() != Some(&value) {
             node.set_text_content(Some(&value));
         }
@@ -361,7 +375,8 @@ pub(super) fn navigate(slug: Option<&str>, push: bool) -> Result {
         text("chart-category", kind.category)?;
         text("chart-description", kind.description)?;
         hidden("map-note", !matches!(slug, "choropleth" | "geo-map"))?;
-        shell::configure(slug, &s.variant, &s.settings)?;
+        controls::set_data_editable(catalog::supports_custom_data(slug))?;
+        shell::configure(slug, &s.variant, &s.settings, &s.theme)?;
         controls::input("plot-spacing")?.set_value(&s.spacing.to_string());
         text("spacing-value", &format!("{}%", s.spacing))?;
     } else {
@@ -373,14 +388,22 @@ pub(super) fn navigate(slug: Option<&str>, push: bool) -> Result {
         crate::replay_entrance()?;
     }
     navigation::selected(detail.then_some(slug), push)?;
-    text(
-        "status",
-        if detail {
-            kind.name
-        } else {
-            "Explore the chart collection"
-        },
-    )?;
+    let status_text = if detail {
+        let marks = crate::OWNER.with(|cell| {
+            cell.borrow()
+                .as_ref()
+                .map_or(0, |owner| owner.sample.borrow().scene.marks.len())
+        });
+        format!(
+            "{}: {} marks, rendered in {:.1} ms",
+            kind.name,
+            marks,
+            crate::last_render_ms()
+        )
+    } else {
+        "Explore the chart collection".into()
+    };
+    text("status", &status_text)?;
     if detail {
         window().scroll_to_with_x_and_y(0., 0.);
     }

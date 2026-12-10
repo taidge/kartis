@@ -1,6 +1,6 @@
 //! One real, application-owned chart. Thumbnails use the same Rust catalog.
 #![cfg(target_arch = "wasm32")]
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -28,6 +28,7 @@ struct Selection {
     spacing: u32,
     bump: catalog::BumpControls,
     settings: catalog::Settings,
+    custom_data: Option<serde_json::Value>,
 }
 impl Default for Selection {
     fn default() -> Self {
@@ -42,6 +43,7 @@ impl Default for Selection {
             spacing: 100,
             settings: Default::default(),
             bump: Default::default(),
+            custom_data: None,
         }
     }
 }
@@ -55,9 +57,45 @@ thread_local! {
     // Author state survives pagehide/BFCache; scoped owners and RAFs do not.
     static SELECTION:Rc<RefCell<Selection>>=Rc::new(RefCell::new(Selection::default()));
     static SEEDS:RefCell<BTreeMap<String,u32>>=const{RefCell::new(BTreeMap::new())};
+    static RENDER_MS: Cell<f64> = const { Cell::new(0.0) };
 }
 fn js(error: impl ToString) -> JsValue {
     JsValue::from_str(&error.to_string())
+}
+fn now_ms() -> f64 {
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or(0.0, |p| p.now())
+}
+pub(crate) fn last_render_ms() -> f64 {
+    RENDER_MS.get()
+}
+fn adapt_dark_fill(c: Color) -> Color {
+    let Color(r, g, b, a) = c;
+    if r.abs_diff(g) < 16 && g.abs_diff(b) < 16 {
+        return if r > 210 {
+            Color(35, 52, 46, a)
+        } else if r < 60 {
+            Color(168, 186, 174, a)
+        } else {
+            c
+        };
+    }
+    let peak = r.max(g).max(b);
+    if peak < 90 {
+        return Color(
+            r.saturating_add(36),
+            g.saturating_add(44),
+            b.saturating_add(40),
+            a,
+        );
+    }
+    if peak > 200 {
+        let mix =
+            |channel: u8, bg: u8| ((u16::from(channel) * 90 + u16::from(bg) * 10) / 100) as u8;
+        return Color(mix(r, 24), mix(g, 34), mix(b, 32), a);
+    }
+    c
 }
 fn themed(mut sample: catalog::Sample, theme: &str) -> catalog::Sample {
     if theme == "dark" {
@@ -68,11 +106,12 @@ fn themed(mut sample: catalog::Sample, theme: &str) -> catalog::Sample {
             }
         }
         for mark in &mut sample.scene.marks {
+            mark.fill = mark.fill.map(adapt_dark_fill);
             if let Some(stroke) = &mut mark.stroke {
                 let Color(r, g, b, a) = stroke.color;
                 if r.abs_diff(g) < 16 && g.abs_diff(b) < 16 {
                     stroke.color = if r > 190 {
-                        Color(53, 72, 65, a)
+                        Color(180, 199, 188, a.min(48))
                     } else {
                         Color(143, 166, 150, a)
                     };
@@ -83,7 +122,8 @@ fn themed(mut sample: catalog::Sample, theme: &str) -> catalog::Sample {
     sample
 }
 fn sample(selection: &Selection, width: f64, height: f64) -> Result<catalog::Sample> {
-    catalog::configured_sample(
+    let start = now_ms();
+    let result = catalog::custom_sample(
         &selection.slug,
         (width.max(240.), height.max(220.)),
         selection.seed,
@@ -91,8 +131,14 @@ fn sample(selection: &Selection, width: f64, height: f64) -> Result<catalog::Sam
         selection.spacing,
         selection.bump,
         &selection.settings,
+        selection.custom_data.as_ref(),
     )
-    .map(|s| themed(s, &selection.theme))
+    .map(|s| themed(s, &selection.theme));
+    let elapsed = (now_ms() - start).max(0.0);
+    if result.is_ok() {
+        RENDER_MS.set(elapsed);
+    }
+    result
 }
 fn spring(preset: &str) -> Result<SpringConfig> {
     let (stiffness, damping) = match preset {
@@ -182,6 +228,14 @@ pub fn mount_chart(
         settings,
         spacing,
         bump: SELECTION.with(|selection| selection.borrow().bump),
+        custom_data: SELECTION.with(|selection| {
+            let current = selection.borrow();
+            if current.slug == slug {
+                current.custom_data.clone()
+            } else {
+                None
+            }
+        }),
     };
     let root = web_sys::window()
         .and_then(|w| w.document())
@@ -261,7 +315,18 @@ pub fn replay_entrance() -> std::result::Result<(), JsValue> {
 }
 #[wasm_bindgen]
 pub fn next_dataset() -> std::result::Result<(), JsValue> {
-    update_target(|selection| selection.seed = selection.seed.wrapping_add(1))
+    update_target(|selection| {
+        selection.seed = selection.seed.wrapping_add(1);
+        selection.custom_data = None;
+    })
+}
+pub(crate) fn apply_custom_json(raw: &str) -> std::result::Result<(), JsValue> {
+    let parsed: serde_json::Value =
+        serde_json::from_str(raw).map_err(|err| js(format!("Invalid JSON: {err}")))?;
+    update_target(|selection| selection.custom_data = Some(parsed))
+}
+pub(crate) fn reset_custom_json() -> std::result::Result<(), JsValue> {
+    update_target(|selection| selection.custom_data = None)
 }
 #[wasm_bindgen]
 pub fn configure_theme(theme: &str) -> std::result::Result<(), JsValue> {
@@ -334,6 +399,7 @@ fn update_target(change: impl FnOnce(&mut Selection)) -> std::result::Result<(),
             && previous.spacing == selection.spacing
             && previous.bump == selection.bump
             && previous.seed == selection.seed
+            && previous.custom_data == selection.custom_data
             && presentation::only_browser_changes(&previous.settings, &selection.settings)
         {
             presentation::update(&owner.chart, &previous.settings, &selection.settings)
@@ -365,7 +431,7 @@ fn update_target(change: impl FnOnce(&mut Selection)) -> std::result::Result<(),
 #[wasm_bindgen]
 pub fn gallery_snapshot() -> String {
     let selection = SELECTION.with(|s| s.borrow().clone());
-    OWNER.with(|owner|{let owner=owner.borrow();let Some(owner)=owner.as_ref() else{return json!({"active":false,"slug":selection.slug,"seed":selection.seed}).to_string()};match owner.chart.snapshot(){Ok(state)=>json!({"active":state.active,"slug":selection.slug,"seed":selection.seed,"dataset":selection.seed+1,"renderer":selection.renderer,"animate":selection.animate,"preset":selection.preset,"theme":selection.theme,"variant":selection.variant,"settings":selection.settings.0,"animating":state.animating,"animationKind":state.animation_kind.map(|kind|format!("{kind:?}")),"revision":state.revision,"pending":state.pending,"width":state.width,"height":state.height,"marks":owner.sample.borrow().scene.marks.len(),"errors":*owner.errors.borrow()}).to_string(),Err(error)=>json!({"active":false,"error":error.to_string()}).to_string()}})
+    OWNER.with(|owner|{let owner=owner.borrow();let Some(owner)=owner.as_ref() else{return json!({"active":false,"slug":selection.slug,"seed":selection.seed}).to_string()};match owner.chart.snapshot(){Ok(state)=>json!({"active":state.active,"slug":selection.slug,"seed":selection.seed,"dataset":selection.seed+1,"renderer":selection.renderer,"animate":selection.animate,"preset":selection.preset,"theme":selection.theme,"variant":selection.variant,"settings":selection.settings.0,"animating":state.animating,"animationKind":state.animation_kind.map(|kind|format!("{kind:?}")),"revision":state.revision,"pending":state.pending,"width":state.width,"height":state.height,"marks":owner.sample.borrow().scene.marks.len(),"renderMs":RENDER_MS.get(),"errors":*owner.errors.borrow()}).to_string(),Err(error)=>json!({"active":false,"error":error.to_string()}).to_string()}})
 }
 #[wasm_bindgen]
 pub fn input_json() -> std::result::Result<String, JsValue> {
@@ -404,6 +470,51 @@ pub fn source_code() -> std::result::Result<String, JsValue> {
             .ok_or_else(|| js("Chart is not mounted"))
     })
 }
+pub(crate) fn full_glory_code() -> std::result::Result<String, JsValue> {
+    let core = source_code()?;
+    let (renderer, preset) = SELECTION.with(|s| {
+        let s = s.borrow();
+        (s.renderer.clone(), s.preset.clone())
+    });
+    let cfg = spring(&preset).unwrap_or_default();
+    let renderer_expr = if renderer == "canvas" {
+        "BrowserRenderer::Canvas"
+    } else {
+        "BrowserRenderer::Svg"
+    };
+    let indented = core
+        .lines()
+        .map(|line| format!("    {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(format!(
+        "// Cargo.toml:\n\
+         // kartis = {{ version = \"{ver}\", features = [\"web\"] }}\n\
+         // glory = {{ version = \"0.11\", default-features = false, features = [\"web\"] }}\n\n\
+         use kartis::*;\n\
+         use kartis::browser::{{BrowserAnimation, BrowserChart, BrowserOptions, BrowserRenderer}};\n\
+         use kartis::motion::{{PropertyMotionOptions, SpringConfig}};\n\n\
+         pub fn mount_chart(root: web_sys::Element) -> kartis::Result<BrowserChart> {{\n\
+             let mut config = ChartConfig::default();\n\
+         {indented};\n\
+             let spring = SpringConfig {{ stiffness: {stiffness:.1}, damping: {damping:.1}, ..Default::default() }};\n\
+             let options = BrowserOptions {{\n\
+                 renderer: {renderer_expr},\n\
+                 animation: BrowserAnimation::Properties(PropertyMotionOptions {{\n\
+                     spring,\n\
+                     presence_spring: spring,\n\
+                     ..Default::default()\n\
+                 }}),\n\
+                 ..Default::default()\n\
+             }};\n\
+             BrowserChart::mount(root, scene, options)\n\
+         }}",
+        ver = env!("CARGO_PKG_VERSION"),
+        stiffness = cfg.stiffness,
+        damping = cfg.damping,
+    ))
+}
+
 #[wasm_bindgen]
 pub fn export_svg() -> std::result::Result<String, JsValue> {
     OWNER.with(|owner| {

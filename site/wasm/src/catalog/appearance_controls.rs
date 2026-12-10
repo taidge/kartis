@@ -17,6 +17,7 @@ const ORDINAL: Control = Control {
         ("tableau10", "Tableau 10"),
         ("dark2", "Dark 2"),
         ("okabe-ito", "Okabe-Ito (Colorblind safe)"),
+        ("editorial", "Editorial (Kartis)"),
     ],
 };
 const CONTINUOUS: Control = Control {
@@ -27,6 +28,7 @@ const CONTINUOUS: Control = Control {
         ("viridis", "Viridis"),
         ("magma", "Magma"),
         ("cividis", "Cividis (Colorblind safe)"),
+        ("blue-green", "Blue-Green"),
     ],
 };
 const ANNOTATE: Control = Control {
@@ -83,6 +85,63 @@ const OKABE_ITO: &[Color] = &[
     Color(204, 121, 167, 255),
     Color(82, 92, 102, 255),
 ];
+
+const EDITORIAL: &[Color] = &[
+    Color(23, 63, 54, 255),
+    Color(213, 119, 55, 255),
+    Color(42, 123, 111, 255),
+    Color(232, 184, 75, 255),
+    Color(75, 116, 159, 255),
+    Color(184, 91, 76, 255),
+    Color(109, 156, 122, 255),
+    Color(122, 111, 155, 255),
+];
+
+pub(crate) fn swatches(kind: &str, palette: &str) -> Vec<String> {
+    let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2);
+    let continuous = matches!(
+        kind,
+        "heatmap" | "calendar" | "time-range" | "choropleth" | "contour" | "density"
+    );
+    if continuous {
+        let scheme = match palette {
+            "viridis" => Some(ColorScheme::Viridis),
+            "magma" => Some(ColorScheme::Magma),
+            "cividis" => Some(ColorScheme::Cividis),
+            "blue-green" => Some(ColorScheme::BlueGreen),
+            _ => None,
+        };
+        if let Some(scheme) = scheme {
+            return [0.05, 0.28, 0.5, 0.72, 0.95]
+                .into_iter()
+                .filter_map(|t| scheme.sample(t).ok().map(hex))
+                .collect();
+        }
+        return vec![
+            "#eaf4ec".into(),
+            "#9fd0be".into(),
+            "#4ca593".into(),
+            "#227e77".into(),
+            "#154b47".into(),
+        ];
+    }
+    let colors: &[Color] = match palette {
+        "tableau10" => CategoricalColorScheme::Tableau10.palette(),
+        "dark2" => CategoricalColorScheme::Dark2.palette(),
+        "okabe-ito" => OKABE_ITO,
+        "editorial" => EDITORIAL,
+        _ => {
+            return vec![
+                "#227e77".into(),
+                "#e88956".into(),
+                "#717fbb".into(),
+                "#d3ad4e".into(),
+                "#5aa5ba".into(),
+            ];
+        }
+    };
+    colors.iter().take(6).copied().map(hex).collect()
+}
 
 struct Ordinal {
     mapping: BTreeMap<Rgb, Color>,
@@ -297,11 +356,16 @@ pub(super) fn apply(kind: &str, settings: &Settings, scene: &mut Scene) -> Resul
             let mut ordinal = Ordinal::from_colors(OKABE_ITO);
             recolor(scene, |c| ordinal.map(c));
         }
-        "viridis" | "magma" | "cividis" => {
+        "editorial" => {
+            let mut ordinal = Ordinal::from_colors(EDITORIAL);
+            recolor(scene, |c| ordinal.map(c));
+        }
+        "viridis" | "magma" | "cividis" | "blue-green" => {
             let scheme = match settings.get("palette") {
                 "viridis" => ColorScheme::Viridis,
                 "magma" => ColorScheme::Magma,
-                _ => ColorScheme::Cividis,
+                "cividis" => ColorScheme::Cividis,
+                _ => ColorScheme::BlueGreen,
             };
             let (from, to) = ramp(kind, settings);
             recolor(scene, |c| transfer(c, from, to, scheme));
@@ -332,9 +396,14 @@ pub(super) fn code(_kind: &str, settings: &Settings) -> String {
             lines.push("// Okabe-Ito 8-color colorblind-safe categorical palette");
             lines.push("let colors = [Color(230, 159, 0, 255), Color(86, 180, 233, 255), Color(0, 158, 115, 255), Color(240, 228, 66, 255), Color(0, 114, 178, 255), Color(213, 94, 0, 255), Color(204, 121, 167, 255), Color(82, 92, 102, 255)];");
         }
+        "editorial" => {
+            lines.push("// Kartis editorial forest-and-terracotta palette");
+            lines.push("let colors = [Color(23, 63, 54, 255), Color(213, 119, 55, 255), Color(42, 123, 111, 255), Color(232, 184, 75, 255), Color(75, 116, 159, 255), Color(184, 91, 76, 255)];");
+        }
         "viridis" => lines.push("let color = ColorScheme::Viridis.sample(t)?;"),
         "magma" => lines.push("let color = ColorScheme::Magma.sample(t)?;"),
         "cividis" => lines.push("let color = ColorScheme::Cividis.sample(t)?;"),
+        "blue-green" => lines.push("let color = ColorScheme::BlueGreen.sample(t)?;"),
         _ => {}
     }
     match settings.get("label-mode") {
