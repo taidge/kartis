@@ -176,7 +176,7 @@ coordinate contract; it is not implied by these labels.
 
 Use `HeatmapLayoutOptions::colors` with `heatmap_layout`,
 `CalendarLayoutOptions::colors` with `calendar_layout`, or the explicit
-`choropleth_with_color_scale` / `choropleth_with_color_profile` entry points.
+`ChoroplethConfig::with_color_scale` / `ChoroplethConfig::with_color_profile` entry points.
 The older independent `choropleth_layout` does not adopt a shared scale
 automatically. The `*_with_color_profile` paths accept the same interpolation
 spaces or named ramps as the standalone scale.
@@ -210,9 +210,9 @@ fn main() -> Result<()> {
             polygons: vec![vec![vec![[x, 0.], [x + 12., 0.], [x + 12., 12.], [x, 12.], [x, 0.]]]],
         }
     }).collect::<Vec<_>>();
-    let map = choropleth_with_color_scale(&config, &features, &GeoMapOptions {
+    let map = ChoroplethConfig::with_color_scale(&GeoMapOptions {
         fit: GeoFit::Data, border: None, ..Default::default()
-    }, &colors)?;
+    }, &colors).build(&config, &features)?;
     let missing = map.scene.marks.iter().find(|mark| mark.series == "region-5").unwrap();
     let original = features.iter().find(|feature| feature.id == missing.series).unwrap();
     assert_eq!(original.value, None);

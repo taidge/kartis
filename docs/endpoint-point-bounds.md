@@ -204,27 +204,23 @@ fn main() -> kartis::Result<()> {
     );
     radar_options.points.glyph = None;
     let point_events = RefCell::new(Vec::new());
-    let radar_factory = radar_layout_with_point_factory(
-        &config,
-        &axes,
-        &radar_data,
-        &radar_options,
-        &Default::default(),
-        |context| {
-            point_events
-                .borrow_mut()
-                .push((context.series.id.clone(), context.axis_id.to_string()));
-            assert_eq!(context.color, Color(9, 18, 27, 255));
-            let mut mark = context.inherit(Geometry::Rect {
-                x: context.position[0] - 5.,
-                y: context.position[1] - 5.,
-                width: 10.,
-                height: 10.,
-            });
-            mark.opacity = 0.5;
-            Ok(mark)
-        },
-    )?;
+    let mut point_factory = |context: &RadarPointContext<'_>| {
+        point_events
+            .borrow_mut()
+            .push((context.series.id.clone(), context.axis_id.to_string()));
+        assert_eq!(context.color, Color(9, 18, 27, 255));
+        let mut mark = context.inherit(Geometry::Rect {
+            x: context.position[0] - 5.,
+            y: context.position[1] - 5.,
+            width: 10.,
+            height: 10.,
+        });
+        mark.opacity = 0.5;
+        Ok(mark)
+    };
+    let radar_factory = RadarLayoutSpec::new(&radar_options, &Default::default())
+        .with_point_factory(&mut point_factory)
+        .build(&config, &axes, &radar_data)?;
     assert_eq!(point_events.borrow().len(), 8);
     assert!(
         radar_factory
