@@ -18,7 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", help="new evidence directory (legacy positional form)")
     parser.add_argument("--out", help="new evidence directory; must not already exist")
-    parser.add_argument("--toolchain", default="1.95.0", help="Rust toolchain (default: 1.95.0)")
+    parser.add_argument("--toolchain", default="1.99.0", help="Rust toolchain (default: 1.99.0)")
     parser.add_argument("--jobs", type=int, default=4, help="parallel Cargo jobs (default: 4)")
     args = parser.parse_args()
     if bool(args.output) == bool(args.out):

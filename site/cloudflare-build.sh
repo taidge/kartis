@@ -12,7 +12,7 @@ if ! command -v rustup >/dev/null 2>&1; then
   trap 'rm -f "$installer"' EXIT
   curl --proto '=https' --tlsv1.2 --fail --silent --show-error \
     https://sh.rustup.rs --output "$installer"
-  sh "$installer" -y --profile minimal --default-toolchain 1.95.0 --no-modify-path
+  sh "$installer" -y --profile minimal --default-toolchain 1.99.0 --no-modify-path
   source "$HOME/.cargo/env"
 fi
 

@@ -29,7 +29,7 @@ Configuration and data changes keep the current plot mounted. SVG updates change
 
 ## Build
 
-Requirements: Python 3, Rust 1.95 or later with the `wasm32-unknown-unknown` target,
+Requirements: Python 3, Rust 1.99 or later with the `wasm32-unknown-unknown` target,
 and `wasm-bindgen-cli` **0.2.130**, matching the locked dependency. From the
 repository root:
 
@@ -42,7 +42,7 @@ Open `http://localhost:8080`. Deploy **`site/dist`**. The build runs
 `cargo metadata` in the independent `site/wasm` workspace and uses its actual
 `target_directory`, then a locked release build and wasm-bindgen. It does not
 redirect Cargo home, target, temporary paths or global caches. Its own
-`site/wasm/Cargo.lock` is checked in. `--toolchain 1.95.0` can select an existing
+`site/wasm/Cargo.lock` is checked in. `--toolchain 1.99.0` can select an existing
 rustup toolchain. For a fresh builder with rustup, opt into normal tool installation:
 
 ```sh
@@ -58,7 +58,7 @@ Source archives and deployed assets remain usable without a Git checkout.
 
 Use the repository root, build command **`bash site/cloudflare-build.sh`**, and
 output directory **`site/dist`**. The wrapper locates `$HOME/.cargo/env`; if rustup
-is missing it installs minimal Rust 1.95.0 through the official HTTPS installer.
+is missing it installs minimal Rust 1.99.0 through the official HTTPS installer.
 It then installs the WASM target and matching binding generator in their normal
 user locations. It changes tool lookup through PATH, not HOME, CARGO_HOME, target
 or temporary directories. A provisioned CI runner can use `python3 site/build.py`.

@@ -1,6 +1,7 @@
 # Preserve upstream snapshots and Unicode data byte-for-byte; they are
 # independently hash-checked by the reference-fixture tests.
 [files]
+ignore-hidden = false
 extend-exclude = [
     ".git/**",
     "tests/fixtures/**/vendor/**",

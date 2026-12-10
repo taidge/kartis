@@ -2,7 +2,7 @@
 name = "kartis"
 version = "0.10.1"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.99"
 license = "Apache-2.0"
 description = "Rust chart widgets and shared SVG/Canvas layouts for Glory"
 repository = "https://github.com/taidge/kartis"

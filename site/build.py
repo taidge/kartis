@@ -39,12 +39,12 @@ def fresh_output():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install-tools", action="store_true",
-                        help="Install Rust 1.95.0/wasm target and matching CLI through rustup/cargo in their normal locations")
+                        help="Install Rust 1.99.0/wasm target and matching CLI through rustup/cargo in their normal locations")
     parser.add_argument("--toolchain", help="Existing rustup toolchain (default: caller's normal toolchain)")
     args = parser.parse_args()
     toolchain = args.toolchain
     if args.install_tools:
-        toolchain = toolchain or "1.95.0"
+        toolchain = toolchain or "1.99.0"
         run(["rustup", "toolchain", "install", toolchain, "--profile", "minimal"])
         run(["rustup", "target", "add", "--toolchain", toolchain, "wasm32-unknown-unknown"])
     cargo = ["cargo"] + (["+" + toolchain] if toolchain else [])

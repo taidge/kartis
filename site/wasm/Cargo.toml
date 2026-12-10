@@ -2,7 +2,7 @@
 name = "kartis-site"
 version = "0.10.1"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.99"
 publish = false
 
 [lib]

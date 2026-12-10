@@ -57,22 +57,20 @@ jobs:
         with:
           config: typos.toml
           files: .
-      - name: Check spelling including workflow files
-        shell: bash
-        run: '"$RUNNER_TEMP/typos" --hidden --config typos.toml'
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: nightly-2026-11-04
+          toolchain: nightly
           components: rustfmt
-      - run: cargo +nightly-2026-11-04 fmt --package kartis -- --check
-      - run: cargo +nightly-2026-11-04 fmt --manifest-path site/wasm/Cargo.toml -- --check
+      - run: cargo +nightly fmt --package kartis -- --check
+      - run: cargo +nightly fmt --manifest-path site/wasm/Cargo.toml -- --check
+      - run: cargo +nightly fmt --manifest-path tests/native-scroll/Cargo.toml -- --check
       - name: Format independent example packages
         shell: bash
         run: |
           for pair in browser-canvas:kartis-canvas-demo browser-widget:kartis-widget-fixture browser-host:kartis-host-fixture browser-raster:kartis-raster-fixture native-raster:kartis-native-raster; do
             example="${pair%%:*}"
             package="${pair#*:}"
-            cargo +nightly-2026-11-04 fmt --manifest-path "examples/$example/Cargo.toml" --package "$package" -- --check
+            cargo +nightly fmt --manifest-path "examples/$example/Cargo.toml" --package "$package" -- --check
           done
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -114,7 +112,7 @@ jobs:
           checkout_engine wingy e3570d50929af1a087e77146aa213fdfcbd9d5de
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: '1.95.0'
+          toolchain: '1.99.0'
       - run: cargo test --locked --test trackpad
         working-directory: kartis/tests/native-scroll
 
@@ -155,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        toolchain: [stable, '1.95.0']
+        toolchain: [stable, '1.99.0']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -205,7 +203,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: '1.95.0'
+          toolchain: '1.99.0'
           components: clippy
           targets: wasm32-unknown-unknown
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -219,7 +217,7 @@ jobs:
         shell: bash
         run: |
           if [[ "$(wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen 0.2.130" ]]; then
-            cargo +1.95.0 install wasm-bindgen-cli --version 0.2.130 --locked
+            cargo +1.99.0 install wasm-bindgen-cli --version 0.2.130 --locked
           fi
       - name: Build a source-bound browser package
         shell: bash

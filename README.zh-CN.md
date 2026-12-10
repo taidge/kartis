@@ -8,7 +8,7 @@ Kartis 是面向 Glory 的 Rust 图表库。同一张图可以导出为 SVG、�
 
 ## 快速开始
 
-在项目中添加 Kartis，需要 Rust 1.95 或更高版本。
+在项目中添加 Kartis，需要 Rust 1.99 或更高版本。
 
 ```sh
 cargo add kartis

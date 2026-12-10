@@ -8,7 +8,7 @@ Kartis is a Rust charting library for Glory. Render the same chart as SVG, draw 
 
 ## Getting started
 
-Add Kartis to a project using Rust 1.95 or later.
+Add Kartis to a project using Rust 1.99 or later.
 
 ```sh
 cargo add kartis

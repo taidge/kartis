@@ -19,7 +19,7 @@
 
 ## 构建
 
-需要 Python 3、Rust 1.95 或更高版本、`wasm32-unknown-unknown` target，以及与锁文件匹配的
+需要 Python 3、Rust 1.99 或更高版本、`wasm32-unknown-unknown` target，以及与锁文件匹配的
 **0.2.130** 版 `wasm-bindgen-cli`。在仓库根目录执行：
 
 ```sh
@@ -30,7 +30,7 @@ python3 -m http.server 8080 --directory site/dist
 访问 `http://localhost:8080`，部署目录为 **`site/dist`**。
 脚本在独立 `site/wasm` workspace 执行 `cargo metadata`，使用其实际 `target_directory`，
 随后执行锁定依赖的 release 构建与 wasm-bindgen。不会重定向 Cargo home、target、临时目录或全局缓存。
-独立的 `site/wasm/Cargo.lock` 随源码提交；`--toolchain 1.95.0` 可选择已安装工具链。
+独立的 `site/wasm/Cargo.lock` 随源码提交；`--toolchain 1.99.0` 可选择已安装工具链。
 已有 rustup 的全新构建环境可显式允许安装标准工具：
 
 ```sh
@@ -43,7 +43,7 @@ python3 site/build.py --install-tools
 ## Cloudflare Pages
 
 构建根目录使用仓库根，命令 **`bash site/cloudflare-build.sh`**，输出 **`site/dist`**。
-wrapper 先查找标准 `$HOME/.cargo/env`；没有 rustup 时通过官方 HTTPS 安装器安装最小 Rust 1.95.0，
+wrapper 先查找标准 `$HOME/.cargo/env`；没有 rustup 时通过官方 HTTPS 安装器安装最小 Rust 1.99.0，
 再将 WASM target 与匹配的绑定生成器安装到正常用户位置。
 仅通过 PATH 定位工具，不重定向 HOME、CARGO_HOME、target 或临时目录。
 已配好工具的 CI runner 可直接使用 `python3 site/build.py`。
