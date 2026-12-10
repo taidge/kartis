@@ -20,6 +20,7 @@ const DOCS: &str = concat!(
     "/kartis/"
 );
 const REPO: &str = "https://github.com/taidge/kartis";
+const LICENSE: &str = "https://github.com/taidge/kartis/blob/main/LICENSE";
 const SPRINGS: &[(&str, &str)] = &[
     ("default", "Default · 170 / 26"),
     ("gentle", "Gentle · 120 / 14"),
@@ -182,6 +183,10 @@ fn sidebar() -> impl Widget {
                     }))),
                 text("", "/").kind(TextKind::Kbd),
             )),
+            block("", "sidebar-links").fill((
+                link("", "", DOCS, "Documentation ↗"),
+                link("", "", REPO, "GitHub ↗"),
+            )),
         )),
         navigation::sidebar(),
     ))
@@ -200,6 +205,13 @@ fn hero_title() -> impl Widget {
     view(&TITLE)
 }
 
+fn highlight_card(title: &str, copy: &str) -> impl Widget {
+    block("", "highlight-card").fill((
+        text("", title).class("highlight-title"),
+        text("", copy).class("highlight-copy"),
+    ))
+}
+
 fn home() -> impl Widget {
     let description = format!(
         "Explore {} chart types for Rust and Glory. Change the data and see how each chart moves in SVG or Canvas.",
@@ -210,7 +222,10 @@ fn home() -> impl Widget {
             block("", "hero-copy").fill((
                 hero_title(),
                 paragraph("", &description),
-                button("browse-collection", "primary-button", "Browse charts ↓"),
+                block("", "hero-actions").fill((
+                    button("browse-collection", "primary-button", "Browse charts ↓"),
+                    button("copy-install", "install-pill", "$ cargo add kartis"),
+                )),
             )),
             block("", "live-example")
                 .role(Role::Section)
@@ -222,6 +237,24 @@ fn home() -> impl Widget {
                     )),
                     block("hero-mount", ""),
                 )),
+        )),
+        block("", "hero-highlights").fill((
+            highlight_card(
+                "35 chart types",
+                "Cartesian, hierarchy, network, geography, and statistical layouts.",
+            ),
+            highlight_card(
+                "SVG & Canvas",
+                "Switch renderers live from a single authored Scene.",
+            ),
+            highlight_card(
+                "Spring physics",
+                "Interruptible property motion across data and layout updates.",
+            ),
+            highlight_card(
+                "Pure Rust / WASM",
+                "Embed in Glory apps or export crisp standalone SVG and PNG.",
+            ),
         )),
         block("collection", "").role(Role::Section).fill((
             block("category-title", "catalog-heading").fill((
@@ -346,7 +379,11 @@ fn settings() -> impl Widget {
                             text("", "Theme"),
                             button("theme-setting", "small-button", "Paper ↔ Midnight"),
                         )),
-                        button("download-svg", "download-button", "↓ Download SVG"),
+                        block("", "export-actions").fill((
+                            button("download-svg", "download-button", "↓ Download SVG"),
+                            button("download-png", "small-button", "↓ Download PNG"),
+                            button("share-link", "small-button", "Copy share link"),
+                        )),
                     )),
                 )),
             )),
@@ -422,6 +459,14 @@ fn stage() -> impl Widget {
                         button("renderer-svg", "", "SVG"),
                         button("renderer-canvas", "", "Canvas"),
                     )),
+                block("", "viewport-switch")
+                    .role(Role::Group)
+                    .name("Preview width")
+                    .fill((
+                        button("viewport-auto", "", "Full"),
+                        button("viewport-tablet", "", "Tablet"),
+                        button("viewport-mobile", "", "Mobile"),
+                    )),
                 button("new-data", "small-button", "↻ New data"),
                 button("auto-demo", "small-button play-button", "Auto-update data"),
             )),
@@ -454,8 +499,23 @@ fn page() -> impl Widget {
             home(),
             detail(),
             ui::view().role(Role::ContentInfo).fill((
-                link("", "footer-brand", "#", "Kartis"),
-                link("", "", DOCS, "Documentation ↗"),
+                block("", "footer-start").fill((
+                    link("", "footer-brand", "#", "Kartis"),
+                    text(
+                        "",
+                        concat!(
+                            "v",
+                            env!("CARGO_PKG_VERSION"),
+                            " · Built with Glory & Rust/WASM"
+                        ),
+                    )
+                    .class("footer-meta"),
+                )),
+                block("", "footer-links").fill((
+                    link("", "", DOCS, "Documentation ↗"),
+                    link("", "", REPO, "GitHub ↗"),
+                    link("", "", LICENSE, "Apache 2.0 ↗"),
+                )),
             )),
         )),
         stage(),
@@ -548,6 +608,25 @@ pub(crate) fn mount(root: Element) -> Result<(), JsValue> {
             ],
         )?;
     }
+    attributes(&doc, "panel-chart", &[("data-stage-width", "auto")])?;
+    for width in ["auto", "tablet", "mobile"] {
+        attributes(
+            &doc,
+            &format!("viewport-{width}"),
+            &[
+                ("data-viewport", width),
+                (
+                    "aria-pressed",
+                    if width == "auto" { "true" } else { "false" },
+                ),
+            ],
+        )?;
+    }
+    attributes(
+        &doc,
+        "copy-install",
+        &[("title", "Copy cargo add kartis command")],
+    )?;
     for slider in [&WIDTH, &STIFFNESS, &DAMPING, &SPACING] {
         attributes(
             &doc,

@@ -264,14 +264,49 @@ fn hidden(id: &str, hide: bool) -> Result<(), JsValue> {
     Ok(())
 }
 
+fn aliases(slug: &str) -> &'static str {
+    match slug {
+        "line" => "timeseries trend curve",
+        "area" => "timeseries stacked trend",
+        "bar" => "column histogram grouped stacked",
+        "scatter" => "points bubble correlation xy",
+        "radar" => "spider web polar",
+        "stream" => "streamgraph river theme",
+        "bump" | "area-bump" => "ranking rank order",
+        "marimekko" => "mosaic mekko",
+        "parallel-coordinates" => "multivariate dimensions",
+        "pie" => "donut doughnut ring slice",
+        "radial-bar" | "polar-bar" => "circular rose nightingale",
+        "waffle" => "grid percentage capacity",
+        "funnel" => "conversion pipeline stages",
+        "tree" | "treemap" | "sunburst" | "circle-packing" | "icicle" => {
+            "hierarchical nested parent"
+        }
+        "chord" | "sankey" | "network" => "flow graph edges nodes alluvial",
+        "choropleth" | "geo-map" => "world map globe country geojson",
+        "heatmap" => "matrix grid density",
+        "boxplot" => "distribution quartiles whiskers statistics",
+        "bullet" => "kpi target gauge",
+        "calendar" | "time-range" => "date github activity schedule",
+        "swarm" => "beeswarm distribution jitter",
+        "voronoi" | "delaunay" => "mesh triangulation polygon",
+        "contour" | "density" => "kde isolines scalar field distribution",
+        _ => "",
+    }
+}
+
 fn filter() -> Result<(), JsValue> {
     let (category, query) = STATE.with_borrow(|s| (s.category, s.query.clone()));
     let mut count = 0;
     let mut matched = Vec::new();
     for chart in KINDS {
         let searchable = format!(
-            "{} {} {} {}",
-            chart.name, chart.slug, chart.category, chart.description
+            "{} {} {} {} {}",
+            chart.name,
+            chart.slug,
+            chart.category,
+            chart.description,
+            aliases(chart.slug)
         );
         let visible = (category == ALL || category == chart.category)
             && searchable.to_lowercase().contains(&query);
@@ -431,17 +466,23 @@ pub(crate) fn route() -> Result<(), JsValue> {
         return Ok(());
     }
     let hash = location.hash()?;
-    let slug = hash.strip_prefix("#chart/").filter(|slug| !slug.is_empty());
-    let Some(requested) = slug else {
+    let target = hash.strip_prefix("#chart/").filter(|slug| !slug.is_empty());
+    let Some(requested) = target else {
         return page::navigate(None, false);
     };
-    let decoded = js_sys::decode_uri_component(requested)
+    let (raw_slug, raw_query) = requested
+        .split_once('?')
+        .map_or((requested, ""), |(s, q)| (s, q));
+    let decoded = js_sys::decode_uri_component(raw_slug)
         .ok()
         .map(String::from);
     if let Some(chart) = KINDS
         .iter()
         .find(|chart| Some(chart.slug) == decoded.as_deref())
     {
+        if !raw_query.is_empty() {
+            page::apply_query(chart.slug, raw_query)?;
+        }
         return page::navigate(Some(chart.slug), false);
     }
     // A stale bookmark still opens a usable gallery, including on the first boot.
@@ -521,7 +562,20 @@ pub(crate) fn install() -> Result<(), JsValue> {
                 set_menu(true)?;
                 element("search")?.focus()?;
             }
-            "Escape" if element("sidebar")?.class_list().contains("open") => close_and_focus()?,
+            "Escape" => {
+                if document()
+                    .active_element()
+                    .is_some_and(|e| e.id() == "search")
+                    && let Ok(search) = element("search")?.dyn_into::<HtmlInputElement>()
+                    && !search.value().is_empty()
+                {
+                    search.set_value("");
+                    STATE.with_borrow_mut(|s| s.query.clear());
+                    filter()?;
+                } else if element("sidebar")?.class_list().contains("open") {
+                    close_and_focus()?;
+                }
+            }
             _ => {}
         }
         Ok(())

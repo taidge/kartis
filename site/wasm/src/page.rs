@@ -86,9 +86,112 @@ pub(super) fn report(error: JsValue) {
         node.set_text_content(Some(&format!("Unable to update the chart. {message}")));
     }
 }
+fn push_escaped(out: &mut String, text: &str) {
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(ch),
+        }
+    }
+}
+
+fn highlight_rust(code: &str) -> String {
+    let bytes = code.as_bytes();
+    let mut out = String::with_capacity(code.len() * 2);
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i..].starts_with(b"//") {
+            let end = code[i..]
+                .find('\n')
+                .map_or(bytes.len(), |offset| i + offset);
+            out.push_str("<span class=\"tok-cmt\">");
+            push_escaped(&mut out, &code[i..end]);
+            out.push_str("</span>");
+            i = end;
+        } else if bytes[i] == b'"' {
+            let mut end = i + 1;
+            while end < bytes.len() {
+                if bytes[end] == b'\\' {
+                    end = (end + 2).min(bytes.len());
+                } else if bytes[end] == b'"' {
+                    end += 1;
+                    break;
+                } else {
+                    end += 1;
+                }
+            }
+            out.push_str("<span class=\"tok-str\">");
+            push_escaped(&mut out, &code[i..end]);
+            out.push_str("</span>");
+            i = end;
+        } else if bytes[i].is_ascii_digit()
+            && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'))
+        {
+            let mut end = i + 1;
+            while end < bytes.len()
+                && (bytes[end].is_ascii_alphanumeric()
+                    || bytes[end] == b'_'
+                    || (bytes[end] == b'.'
+                        && end + 1 < bytes.len()
+                        && bytes[end + 1].is_ascii_digit()))
+            {
+                end += 1;
+            }
+            out.push_str("<span class=\"tok-num\">");
+            push_escaped(&mut out, &code[i..end]);
+            out.push_str("</span>");
+            i = end;
+        } else if bytes[i].is_ascii_alphabetic() || bytes[i] == b'_' {
+            let mut end = i + 1;
+            while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+                end += 1;
+            }
+            let ident = &code[i..end];
+            let class = if matches!(
+                ident,
+                "let" | "mut" | "for" | "in" | "if" | "else" | "true" | "false" | "fn" | "pub"
+            ) {
+                Some("tok-kw")
+            } else if ident.starts_with(|c: char| c.is_ascii_uppercase()) {
+                Some("tok-type")
+            } else if bytes.get(end) == Some(&b'(') {
+                Some("tok-fn")
+            } else {
+                None
+            };
+            if let Some(cls) = class {
+                out.push_str("<span class=\"");
+                out.push_str(cls);
+                out.push_str("\">");
+                push_escaped(&mut out, ident);
+                out.push_str("</span>");
+            } else {
+                push_escaped(&mut out, ident);
+            }
+            i = end;
+        } else {
+            let ch = code[i..].chars().next().expect("valid utf8 boundary");
+            let mut buf = [0u8; 4];
+            push_escaped(&mut out, ch.encode_utf8(&mut buf));
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
 fn panels() -> Result {
-    text("code-output", &crate::source_code()?)?;
-    text("data-output", &crate::input_json()?)
+    let code = crate::source_code()?;
+    if html("panel-code")?.hidden() {
+        text("code-output", &code)?;
+    } else {
+        el("code-output")?.set_inner_html(&highlight_rust(&code));
+    }
+    if !html("panel-data")?.hidden() {
+        text("data-output", &crate::input_json()?)?;
+    }
+    Ok(())
 }
 fn tab(name: &str) -> Result {
     apply_nodes("[data-tab]", |node| {
@@ -250,6 +353,9 @@ pub(super) fn navigate(slug: Option<&str>, push: bool) -> Result {
     let stage = el("stage-shell")?;
     el(if detail { "detail-mount" } else { "hero-mount" })?.append_child(&stage)?;
     toggle_class(&stage, "overview-stage", !detail)?;
+    if !detail {
+        controls::set_viewport("auto")?;
+    }
     if detail {
         text("chart-title", kind.name)?;
         text("chart-category", kind.category)?;
@@ -278,6 +384,77 @@ pub(super) fn navigate(slug: Option<&str>, push: bool) -> Result {
     if detail {
         window().scroll_to_with_x_and_y(0., 0.);
     }
+    Ok(())
+}
+
+pub(crate) fn apply_query(slug: &str, raw_query: &str) -> Result {
+    let mut variant = catalog::variants(slug)
+        .first()
+        .map_or("", |v| v.0)
+        .to_owned();
+    let mut spacing: u32 = 100;
+    let mut settings = catalog::Settings::default();
+    let valid_controls = catalog::control_groups(slug);
+    for pair in raw_query.split('&').filter(|p| !p.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let key = js_sys::decode_uri_component(k)
+            .map(String::from)
+            .unwrap_or_else(|_| k.to_owned());
+        let val = js_sys::decode_uri_component(v)
+            .map(String::from)
+            .unwrap_or_else(|_| v.to_owned());
+        match key.as_str() {
+            "variant"
+                if catalog::variants(slug)
+                    .iter()
+                    .any(|(choice, _)| *choice == val) =>
+            {
+                variant = val;
+            }
+            "spacing" => {
+                if let Ok(parsed) = val.parse::<u32>() {
+                    spacing = parsed.clamp(50, 150);
+                }
+            }
+            "renderer" if matches!(val.as_str(), "svg" | "canvas") => {
+                crate::SELECTION.with(|s| s.borrow_mut().renderer = val);
+            }
+            "theme" if matches!(val.as_str(), "light" | "dark") => {
+                controls::apply_theme(&val)?;
+                crate::SELECTION.with(|s| s.borrow_mut().theme = val);
+            }
+            "preset" if crate::spring(&val).is_ok() => {
+                crate::SELECTION.with(|s| s.borrow_mut().preset = val.clone());
+                if !val.starts_with("custom/") {
+                    shell::set_spring_preset(&val);
+                }
+            }
+            "seed" => {
+                if let Ok(seed) = val.parse::<u32>() {
+                    crate::SEEDS.with(|seeds| seeds.borrow_mut().insert(slug.to_owned(), seed));
+                }
+            }
+            other => {
+                if valid_controls.iter().any(|(_, entries)| {
+                    entries.iter().any(|c| {
+                        c.key == other && c.choices.iter().any(|(choice, _)| *choice == val)
+                    })
+                }) {
+                    settings.0.insert(key, val);
+                }
+            }
+        }
+    }
+    LAYOUTS.with(|cell| {
+        cell.borrow_mut().insert(
+            slug.to_owned(),
+            Layout {
+                variant,
+                spacing,
+                settings,
+            },
+        );
+    });
     Ok(())
 }
 

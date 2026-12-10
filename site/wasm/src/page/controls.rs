@@ -1,5 +1,9 @@
+use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
-use web_sys::{Blob, BlobPropertyBag, HtmlAnchorElement, HtmlInputElement, Url};
+use web_sys::{
+    Blob, BlobPropertyBag, CanvasRenderingContext2d, HtmlAnchorElement, HtmlCanvasElement,
+    HtmlImageElement, HtmlInputElement, Url,
+};
 
 use super::*;
 
@@ -85,16 +89,22 @@ pub(super) fn range(id: &str) -> Result {
     };
     text(output, &format!("{}{unit}", input(id)?.value()))
 }
-fn theme() -> Result {
-    let theme = if selection().theme == "light" {
-        "dark"
-    } else {
-        "light"
-    };
+pub(super) fn apply_theme(theme: &str) -> Result {
     let root = document()
         .document_element()
         .ok_or_else(|| js("Missing document root"))?;
     attr(&root, "data-theme", theme)?;
+    if let Some(meta) = document().query_selector("meta[name=theme-color]")? {
+        attr(
+            &meta,
+            "content",
+            if theme == "dark" {
+                "#111c19"
+            } else {
+                "#f8f8f3"
+            },
+        )?;
+    }
     let button = el("theme-toggle")?;
     attr(
         &button,
@@ -110,12 +120,46 @@ fn theme() -> Result {
             "Switch to dark theme"
         },
     )?;
+    Ok(())
+}
+
+fn theme() -> Result {
+    let theme = if selection().theme == "light" {
+        "dark"
+    } else {
+        "light"
+    };
+    apply_theme(theme)?;
     if !DETAIL.get() {
         navigation::previews(theme)?;
     }
     crate::configure_theme(theme)?;
     sync()
 }
+
+pub(super) fn set_viewport(width: &str) -> Result {
+    attr(&el("panel-chart")?, "data-stage-width", width)?;
+    apply_nodes("[data-viewport]", |node| {
+        attr(
+            &node,
+            "aria-pressed",
+            if node.get_attribute("data-viewport").as_deref() == Some(width) {
+                "true"
+            } else {
+                "false"
+            },
+        )
+    })
+}
+
+fn trigger_download(href: &str, filename: &str) -> Result {
+    let link: HtmlAnchorElement = document().create_element("a")?.unchecked_into();
+    link.set_href(href);
+    link.set_download(filename);
+    link.click();
+    Ok(())
+}
+
 fn download() -> Result {
     let parts = js_sys::Array::new();
     parts.push(&JsValue::from_str(&crate::export_svg()?));
@@ -123,11 +167,113 @@ fn download() -> Result {
     options.set_type("image/svg+xml");
     let blob = Blob::new_with_str_sequence_and_options(&parts, &options)?;
     let url = Url::create_object_url_with_blob(&blob)?;
-    let link: HtmlAnchorElement = document().create_element("a")?.unchecked_into();
-    link.set_href(&url);
-    link.set_download(&format!("kartis-{}.svg", selection().slug));
-    link.click();
+    trigger_download(&url, &format!("kartis-{}.svg", selection().slug))?;
     events::later(1000, move || Url::revoke_object_url(&url))
+}
+
+fn download_png() -> Result {
+    let s = selection();
+    let filename = format!("kartis-{}.png", s.slug);
+    if s.renderer == "canvas"
+        && let Some(canvas_node) =
+            document().query_selector("#chart-stage .kartis-surface > canvas")?
+    {
+        let canvas: HtmlCanvasElement = canvas_node.unchecked_into();
+        let data_url = canvas.to_data_url_with_type("image/png")?;
+        return trigger_download(&data_url, &filename);
+    }
+    let svg = crate::export_svg()?;
+    let rect = el("chart-stage")?.get_bounding_client_rect();
+    let width = rect.width().max(640.);
+    let height = (rect.height() - 54.).max(360.);
+    let parts = js_sys::Array::new();
+    parts.push(&JsValue::from_str(&svg));
+    let options = BlobPropertyBag::new();
+    options.set_type("image/svg+xml;charset=utf-8");
+    let blob = Blob::new_with_str_sequence_and_options(&parts, &options)?;
+    let url = Url::create_object_url_with_blob(&blob)?;
+    let img = HtmlImageElement::new()?;
+    let img_clone = img.clone();
+    let url_clone = url.clone();
+    let onload = Closure::once_into_js(move || {
+        let result = (|| -> Result {
+            let scale = 2.0;
+            let canvas: HtmlCanvasElement = document().create_element("canvas")?.unchecked_into();
+            canvas.set_width((width * scale).round() as u32);
+            canvas.set_height((height * scale).round() as u32);
+            if let Some(ctx) = canvas.get_context("2d")? {
+                let ctx: CanvasRenderingContext2d = ctx.unchecked_into();
+                ctx.scale(scale, scale)?;
+                ctx.draw_image_with_html_image_element_and_dw_and_dh(
+                    &img_clone, 0.0, 0.0, width, height,
+                )?;
+                let png = canvas.to_data_url_with_type("image/png")?;
+                trigger_download(&png, &filename)?;
+            }
+            Url::revoke_object_url(&url_clone)
+        })();
+        if let Err(err) = result {
+            report(err);
+        }
+    });
+    img.set_onload(Some(onload.unchecked_ref()));
+    img.set_src(&url);
+    Ok(())
+}
+
+fn copy_feedback(
+    id: &'static str,
+    payload: String,
+    done_label: &'static str,
+    reset_label: &'static str,
+) -> Result {
+    let task = window().navigator().clipboard().write_text(&payload);
+    spawn_local(async move {
+        if JsFuture::from(task).await.is_ok() {
+            let _ = text(id, done_label);
+            let _ = events::later(1400, move || {
+                let _ = attr(&el(id)?, "data-copied", "false");
+                text(id, reset_label)
+            });
+        }
+    });
+    Ok(())
+}
+
+fn share_link() -> Result {
+    let s = selection();
+    let loc = window().location();
+    let base = format!("{}{}{}", loc.origin()?, loc.pathname()?, loc.search()?);
+    let mut params = Vec::new();
+    let enc = |v: &str| String::from(js_sys::encode_uri_component(v));
+    if !s.variant.is_empty() {
+        params.push(format!("variant={}", enc(&s.variant)));
+    }
+    if s.spacing != 100 {
+        params.push(format!("spacing={}", s.spacing));
+    }
+    if s.renderer != "svg" {
+        params.push(format!("renderer={}", enc(&s.renderer)));
+    }
+    if s.theme != "light" {
+        params.push(format!("theme={}", enc(&s.theme)));
+    }
+    if s.preset != "default" {
+        params.push(format!("preset={}", enc(&s.preset)));
+    }
+    if s.seed != 0 {
+        params.push(format!("seed={}", s.seed));
+    }
+    for (k, v) in &s.settings.0 {
+        params.push(format!("{}={}", enc(k), enc(v)));
+    }
+    let query = if params.is_empty() {
+        String::new()
+    } else {
+        format!("?{}", params.join("&"))
+    };
+    let share_url = format!("{base}#chart/{}{query}", enc(&s.slug));
+    copy_feedback("share-link", share_url, "✓ Link copied", "Copy share link")
 }
 fn copy(panel: &'static str) -> Result {
     let value = el(&format!("{panel}-output"))?
@@ -176,6 +322,10 @@ pub(super) fn click(node: &Element, event: &web_sys::Event) -> Result {
             .unchecked_ref::<HtmlElement>()
             .focus_with_options(&options);
     }
+    if let Some(width) = node.get_attribute("data-viewport") {
+        set_viewport(&width)?;
+        return mount(&selection());
+    }
     match node.id().as_str() {
         "new-data" => shuffle_data(),
         "auto-demo" => events::set_auto(!AUTO.get()),
@@ -185,6 +335,17 @@ pub(super) fn click(node: &Element, event: &web_sys::Event) -> Result {
         }
         "theme-toggle" | "theme-setting" => theme(),
         "download-svg" => download(),
+        "download-png" => download_png(),
+        "share-link" => share_link(),
+        "copy-install" => {
+            attr(node, "data-copied", "true")?;
+            copy_feedback(
+                "copy-install",
+                "cargo add kartis".into(),
+                "✓ Copied cargo add kartis",
+                "$ cargo add kartis",
+            )
+        }
         "copy-code" => copy("code"),
         "copy-data" => copy("data"),
         _ => Ok(()),

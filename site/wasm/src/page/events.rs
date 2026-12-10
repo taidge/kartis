@@ -1,5 +1,5 @@
 use wasm_bindgen::closure::Closure;
-use web_sys::{Event, EventTarget, PageTransitionEvent, ResizeObserver};
+use web_sys::{Event, EventTarget, KeyboardEvent, PageTransitionEvent, ResizeObserver};
 
 use super::*;
 
@@ -158,6 +158,28 @@ pub(super) fn install() -> Result {
             && let Some(button) = node.closest("button, a")?
         {
             controls::click(&button, &event)?;
+        }
+        Ok(())
+    })?;
+    listen(&doc, "keydown", |event| {
+        let key_event = event.unchecked_ref::<KeyboardEvent>();
+        if matches!(key_event.key().as_str(), "ArrowLeft" | "ArrowRight")
+            && let Some(node) = target(&event)
+            && node.get_attribute("data-tab").is_some()
+        {
+            let order = ["chart", "code", "data"];
+            if let Some(current) = node.get_attribute("data-tab")
+                && let Some(pos) = order.iter().position(|&t| t == current)
+            {
+                let next = if key_event.key() == "ArrowRight" {
+                    order[(pos + 1) % order.len()]
+                } else {
+                    order[(pos + order.len() - 1) % order.len()]
+                };
+                key_event.prevent_default();
+                tab(next)?;
+                html(&format!("tab-{next}"))?.focus()?;
+            }
         }
         Ok(())
     })?;

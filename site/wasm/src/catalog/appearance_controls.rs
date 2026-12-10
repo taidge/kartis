@@ -16,6 +16,7 @@ const ORDINAL: Control = Control {
         ("default", "As authored"),
         ("tableau10", "Tableau 10"),
         ("dark2", "Dark 2"),
+        ("okabe-ito", "Okabe-Ito (Colorblind safe)"),
     ],
 };
 const CONTINUOUS: Control = Control {
@@ -25,6 +26,7 @@ const CONTINUOUS: Control = Control {
         ("default", "As authored"),
         ("viridis", "Viridis"),
         ("magma", "Magma"),
+        ("cividis", "Cividis (Colorblind safe)"),
     ],
 };
 const ANNOTATE: Control = Control {
@@ -71,14 +73,24 @@ fn neutral(c: Color) -> bool {
     c.0.max(c.1).max(c.2) - c.0.min(c.1).min(c.2) < 8 || rgb(c) == (108, 117, 124)
 }
 
+const OKABE_ITO: &[Color] = &[
+    Color(230, 159, 0, 255),
+    Color(86, 180, 233, 255),
+    Color(0, 158, 115, 255),
+    Color(240, 228, 66, 255),
+    Color(0, 114, 178, 255),
+    Color(213, 94, 0, 255),
+    Color(204, 121, 167, 255),
+    Color(82, 92, 102, 255),
+];
+
 struct Ordinal {
     mapping: BTreeMap<Rgb, Color>,
     colors: &'static [Color],
     next: usize,
 }
 impl Ordinal {
-    fn new(scheme: CategoricalColorScheme) -> Self {
-        let colors = scheme.palette();
+    fn from_colors(colors: &'static [Color]) -> Self {
         let mut mapping = BTreeMap::new();
         // These are the authored theme colors in config(). Both source palettes assign
         // the first series slot zero, regardless of sample order or visibility.
@@ -102,6 +114,9 @@ impl Ordinal {
             colors,
             next: 0,
         }
+    }
+    fn new(scheme: CategoricalColorScheme) -> Self {
+        Self::from_colors(scheme.palette())
     }
     fn map(&mut self, c: Color) -> Color {
         if neutral(c) {
@@ -278,11 +293,15 @@ pub(super) fn apply(kind: &str, settings: &Settings, scene: &mut Scene) -> Resul
             let mut ordinal = Ordinal::new(scheme);
             recolor(scene, |c| ordinal.map(c));
         }
-        "viridis" | "magma" => {
-            let scheme = if settings.get("palette") == "viridis" {
-                ColorScheme::Viridis
-            } else {
-                ColorScheme::Magma
+        "okabe-ito" => {
+            let mut ordinal = Ordinal::from_colors(OKABE_ITO);
+            recolor(scene, |c| ordinal.map(c));
+        }
+        "viridis" | "magma" | "cividis" => {
+            let scheme = match settings.get("palette") {
+                "viridis" => ColorScheme::Viridis,
+                "magma" => ColorScheme::Magma,
+                _ => ColorScheme::Cividis,
             };
             let (from, to) = ramp(kind, settings);
             recolor(scene, |c| transfer(c, from, to, scheme));
@@ -309,8 +328,13 @@ pub(super) fn code(_kind: &str, settings: &Settings) -> String {
     match settings.get("palette") {
         "tableau10" => lines.push("let colors = CategoricalColorScheme::Tableau10.palette();"),
         "dark2" => lines.push("let colors = CategoricalColorScheme::Dark2.palette();"),
+        "okabe-ito" => {
+            lines.push("// Okabe-Ito 8-color colorblind-safe categorical palette");
+            lines.push("let colors = [Color(230, 159, 0, 255), Color(86, 180, 233, 255), Color(0, 158, 115, 255), Color(240, 228, 66, 255), Color(0, 114, 178, 255), Color(213, 94, 0, 255), Color(204, 121, 167, 255), Color(82, 92, 102, 255)];");
+        }
         "viridis" => lines.push("let color = ColorScheme::Viridis.sample(t)?;"),
         "magma" => lines.push("let color = ColorScheme::Magma.sample(t)?;"),
+        "cividis" => lines.push("let color = ColorScheme::Cividis.sample(t)?;"),
         _ => {}
     }
     match settings.get("label-mode") {
