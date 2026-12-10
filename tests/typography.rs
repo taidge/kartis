@@ -296,7 +296,7 @@ fn hierarchy_font_changes_invalidate_measurements_and_survive_hide_restore() {
         assert_unmanaged(&restored.scene);
         assert!(restored.with_label_font(FontOptions::default()).is_err());
         let mut tampered = hidden.clone();
-    tampered.scene.typography.default.family = Some(vec![FontFamily::Serif]);
+        tampered.scene.typography.default.family = Some(vec![FontFamily::Serif]);
         // The managed override is complete, so unrelated parent family edits
         // cannot invalidate an otherwise identical font measurement.
         tampered.place_labels(&current, &options).unwrap();

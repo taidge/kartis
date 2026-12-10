@@ -9,7 +9,7 @@ use kartis::*;
 
 fn font(name: &str, weight: f64) -> FontOptions {
     FontOptions {
-            family: Some(vec![FontFamily::Named(name.into())]),
+        family: Some(vec![FontFamily::Named(name.into())]),
         weight: Some(weight),
     }
 }
