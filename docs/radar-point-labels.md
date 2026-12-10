@@ -42,36 +42,37 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let prefix = String::from("Team <&> Å café");
     let mut contexts = vec![];
     let mut point_data = vec![];
-    let layout = radar_layout_with_value_scale_and_point_and_label_factories(
-        &config,
-        &axes,
-        &data,
-        &options,
-        &RadarValueScaleOptions {
-            kind: RadarValueScaleKind::SymLog { constant: 1. },
-            ..Default::default()
-        },
-        &Default::default(),
-        |c| {
-            Ok(c.inherit(Geometry::Circle {
-                x: c.position[0],
-                y: c.position[1],
-                radius: 4.,
-            }))
-        },
-        |c| {
-            contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
-            let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
-            let fill = c.point.fill.unwrap();
-            point_data.push(format!(
-                "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
-                json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
-                json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
-                fill.0, fill.1, fill.2, fill.3,
-            ));
-            Ok(text)
-        },
-    )?;
+    let mut point_factory = |c: &RadarPointContext<'_>| {
+        Ok(c.inherit(Geometry::Circle {
+            x: c.position[0],
+            y: c.position[1],
+            radius: 4.,
+        }))
+    };
+    let mut label_factory = |c: &RadarPointLabelContext<'_>| {
+        contexts.push(format!("{}/{}={}", c.key, c.index, c.value));
+        let text = format!("{prefix} {}/{}: {}", c.key, c.index, c.formatted_value);
+        let fill = c.point.fill.unwrap();
+        point_data.push(format!(
+            "{{\"id\":{},\"index\":{},\"key\":{},\"value\":{},\"formattedValue\":{},\"position\":[{},{}],\"text\":{},\"fill\":[{},{},{},{}]}}",
+            json_string(c.point.mark_id), json_string(c.index), json_string(c.key), c.value,
+            json_string(c.formatted_value), c.point.position[0], c.point.position[1], json_string(&text),
+            fill.0, fill.1, fill.2, fill.3,
+        ));
+        Ok(text)
+    };
+    let layout = RadarLayoutSpec::new(&options, &Default::default())
+        .with_point_factory(&mut point_factory)
+        .with_point_label_factory(&mut label_factory)
+        .build_with_scale(
+            &config,
+            &axes,
+            &data,
+            &RadarValueScaleOptions {
+                kind: RadarValueScaleKind::SymLog { constant: 1. },
+                ..Default::default()
+            },
+        )?;
     assert_eq!(contexts.len(), 6);
     assert_eq!(layout.layout.interaction_binding().sites.len(), 6);
     let app = glory::App::memory();
@@ -156,7 +157,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 
 `index` is the stable axis ID, `key` the stable series ID, and `value` the raw finite source number. `formatted_value` uses that point's configured formatter. `point` exposes the existing `RadarPointContext`, including series, axis caption, mark ID, logical position and configured paint. Its `color` retains the documented legacy polygon-swatch fallback; this does not assert Nivo palette-color equivalence under every custom style or paint profile. It does not invent an arbitrary `RawDatum` or string-property getter. Display caption overrides do not rename either identity.
 
-The Scene APIs are `radar_with_point_label_factory` and `radar_with_value_scale_and_point_label_factory`. Typed interaction layouts use `radar_layout_with_point_label_factory` and `radar_layout_with_value_scale_and_point_label_factory`. Combine existing point geometry with text using `radar_layout_with_point_and_label_factories` or `radar_layout_with_value_scale_and_point_and_label_factories`.
+The Scene APIs are `radar_with_point_label_factory` and `radar_with_value_scale_and_point_label_factory`. For a typed interaction layout, attach callbacks to `RadarLayoutSpec` with `.with_point_label_factory(...)` and `.with_point_factory(...)`. Use `.build(...)` for a linear radius axis or `.build_with_scale(...)` to supply a value scale.
 
 Callbacks follow existing native series-major paint order, including the established reversed axis order for counterclockwise layouts. For each point, geometry executes and validates first, then label text executes if owned labels are enabled. Geometry callbacks still run with labels off. Hidden series and disabled points skip both; `labels=false` skips only text. Configured `size=0` without a glyph override remains an existing validation error; with a valid glyph override the unused legacy diameter does not suppress labels. A valid custom zero-ink geometry can still own a label. Transparent fill/stroke/text or a valid zero-size glyph does not suppress an otherwise owned label slot. Empty source generates no fabricated callback contexts.
 

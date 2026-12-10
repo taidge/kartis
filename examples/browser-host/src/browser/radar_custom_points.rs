@@ -80,18 +80,18 @@ fn source(mode: u8, phase: u8) -> Result<RadarLayout> {
                 width: 4.,
                 cap: StrokeCap::Butt,
             });
-                return Ok(node);
-            }
-            if ctx.axis_id == "east" {
-                return Ok(ctx.inherit(Geometry::Path(vec![
-                    PathCommand::Move(GraphicPoint::new(x - 7., y - 6.)),
-                    PathCommand::Line(GraphicPoint::new(x + 12., y - 6.)),
-                    PathCommand::Line(GraphicPoint::new(x + 12., y + 6.)),
-                    PathCommand::Line(GraphicPoint::new(x - 7., y + 6.)),
-                    PathCommand::Close,
-                ])));
-            }
-            Ok(ctx.inherit(Geometry::Circle { x, y, radius: 0. }))
+            return Ok(node);
+        }
+        if ctx.axis_id == "east" {
+            return Ok(ctx.inherit(Geometry::Path(vec![
+                PathCommand::Move(GraphicPoint::new(x - 7., y - 6.)),
+                PathCommand::Line(GraphicPoint::new(x + 12., y - 6.)),
+                PathCommand::Line(GraphicPoint::new(x + 12., y + 6.)),
+                PathCommand::Line(GraphicPoint::new(x - 7., y + 6.)),
+                PathCommand::Close,
+            ])));
+        }
+        Ok(ctx.inherit(Geometry::Circle { x, y, radius: 0. }))
     };
     RadarLayoutSpec::new(
         &options,

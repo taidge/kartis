@@ -68,7 +68,7 @@ Kartis 是 Glory 的下游图表库，保持独立 Cargo workspace。Glory 无�
 | 地理/日期/力模拟 | `src/geodata.rs`、`src/geo.rs`、`src/calendar.rs`、`src/network.rs` | 可选解码、球面投影/裁剪、多年日期、Barnes–Hut |
 | 笛卡尔布局 | `src/cartesian.rs` | 折线、面积、柱、散点、热力、流、bump |
 | 独立 typed Scatter | `src/scatter_layout.rs`、`src/scatter_layout/axes.rs` | 业务node身份、typed XY、连续/UTC/双Point与四侧轴、尺寸单位、实际glyph/anchors、全源metadata及导航 |
-| 图表样式适配 | `src/line_styles.rs`、`src/pie_styles.rs`、`src/radar_styles.rs`、`src/sankey_styles.rs` | 复用布局和比例尺，生成真实圆角/闭合曲线/点/标签/渐变；显式角色、ID和归属 |
+| 图表样式适配 | `src/line_styles.rs`、`src/radial/pie_styles.rs`、`src/radial/radar_styles.rs`、`src/sankey_styles.rs` | 复用布局和比例尺，生成真实圆角/闭合曲线/点/标签/渐变；显式角色、ID和归属 |
 | 显式饼图几何 | `src/pie_layout.rs`、`src/pie_layout/pie_arc.rs` | D3/Nivo pad 分配与 asin 补偿、sector fit、带签名的测量引线候选与事务放置 |
 | 当前数据定位 | `src/crosshair.rs`、`src/radar_interaction.rs` | Line/Radar typed site bindings、11种crosshair、真实半径/角度扇区与多行tooltip |
 | 图关系集合 | `src/relations.rs`、`src/relations/charts.rs` | 显式raw identity/邻接/归属、Tree/Network/Chord/Sankey关系集合与受控paint |
@@ -84,13 +84,13 @@ Kartis 是 Glory 的下游图表库，保持独立 Cargo workspace。Glory 无�
 | 地理线流与采样 | `src/geo/path.rs`、`src/geo/stream.rs` | 有界投影弦误差细分、minor great-circle线流、major/minor经纬网与原context图层追加 |
 | 混合笛卡尔 | `src/combo.rs` | 统一 x/双值轴、柱线面积散点、堆叠/槽位、稳定系列及点身份 |
 | 属性动画 | `src/motion/tracks.rs` | 独立物理属性轨道、速度保持、进入/退出/拓扑淡入淡出及有界临时场景 |
-| 地图符号 | `src/geo_symbols.rs` | 共用底图投影上下文、非负量面积/半径映射、实际绘制颜色/大小图例 |
+| 地图符号 | `src/geo/symbols.rs` | 共用底图投影上下文、非负量面积/半径映射、实际绘制颜色/大小图例 |
 | 扩展布局 | `src/advanced.rs` | 保留旧面积守恒Marimekko、SwarmPlot、PolarBar |
 | 径向/层次/流程 | `src/radial.rs` | pie、radar、waffle、层次、DAG Sankey 等 |
 | 其他布局 | `src/specialized.rs` | 网络、弦图、地图、箱线、bullet、平行坐标、日历 |
 | 渲染 | `src/render.rs`、`src/render/browser.rs` | 独立 SVG、Canvas trait 回放、Rust/WASM Canvas 适配器、安全脚本回放 |
 | Glory 接入 | `src/widget.rs` | 唯一 Widget 契约、Cage/Bond/Vary、逐帧准入、keyed 标记、图例和可访问数据控件 |
-| 交互与注释 | `src/interaction.rs`、`src/annotations.rs` | renderer 无关选择/隐藏、坐标转换、注释、缩放/平移/框选 |
+| 交互与注释 | `src/surface.rs`、`src/coordinates.rs`、`src/annotations.rs` | renderer 无关选择/隐藏、坐标转换、注释、缩放/平移/框选 |
 | Plot 模型 | `src/surface.rs` | SurfaceModel 事务式拾取、选择、视图变换、拖动/框选、索引和输入校验 |
 | 数据视口 | `src/viewport.rs`、`src/category_viewport.rs`、`src/browser/viewport.rs` | 连续/分类窗口、独立X/Y、锚点限幅、固定轴和动态plot、事务式浏览器回调 |
 | 图例 / tooltip | `src/presentation.rs`、`src/presentation_layout.rs` | 安全文本模板、测量布局、八方禁区避让、优先级label、当前数据Bond驱动的自定义Widget |
@@ -121,7 +121,7 @@ HTML中的SVG定义ID按文档解析，不能依赖每个内嵌SVG天然隔离�
 
 `radar_layout(..., &RadarLayoutOptions, &RadarInteractionOptions)` 进一步返回 `RadarLayout`：center/radius/domain、每个原轴的稳定 ID、起止角/tip、按原始值排序的多系列 rows、raw/formatted 值、颜色及 point mark ID。默认值降序，同值反转输入系列顺序，与实际 Nivo RadarSlice 一致；可选升序或源顺序、顺/逆时针与 spoke 样式。`PolarSliceIndex` 按 atan2、半径和 directed half-open 扇区判定，不借用 nearest；圆心确定选第一轴；键盘按轴导航，单值选择使用该轴当前首个可见排序成员，tooltip保留整轴多行。`points=false`以零半径透明站点服务slice/keyboard；旧shape入口继续原decorative glyph/site模型。显式`points.glyph=Some(...)`则将真实glyph本身绑定typed anchor，`slices=false`启用实际Path Exact轮廓拾取；旧radar/radar_with_options默认保留。
 
-`radar_layout_with_value_scale` 让实际网格、点、面和类型化锚点使用同一解析比例尺。网格环可以由值轴刻度给定，也可以等距放置并反算原始数值。显式 Log 域拒绝零和跨零值域。SymLog 按实际投影绘制零环，原始值和轴顺序继续用于提示和键盘导航。
+`RadarLayoutSpec::build_with_scale` 让实际网格、点、面和类型化锚点使用同一解析比例尺。网格环可以由值轴刻度给定，也可以等距放置并反算原始数值。显式 Log 域拒绝零和跨零值域。SymLog 按实际投影绘制零环，原始值和轴顺序继续用于提示和键盘导航。
 
 `BrowserOptions.interaction_data` 原子绑定 Scene 与当前 typed 数据；`set_scene_with_interaction` / `animate_to_with_interaction` 更新同一候选，`set_layout(SceneInteraction)` 还可一起更新 plot。`on_resize_with_interaction` / `on_viewport_with_interaction` 及动态 plot 变体返回 `SceneInteraction { scene, interaction, plot }`，避免尺寸、轴域和元数据分离提交。普通 Scene setter/callback 清除旧 binding；动画使用已接受目标的业务值/格式，坐标与 overlay 从当前 Scene 读取，ghost 不参与 business picking。Transform 模式只逆变换一次到世界坐标；Relayout 使用当前已布局坐标。Polar binding 自动聚合多行 tooltip 与中心到轴 tip 的 spoke，`polar_spoke=None` 可关闭。元数据不是对旧 Scene 的不受校验补丁：绑定 ID/series/value/站点位置、成员、预算都须匹配。 目标/union在排队前被拒绝时，旧running motion/clock/model保持；末段逐帧decorated预检失败则恢复上一已接受Scene、hover、binding、focus，取消当前动画及live gesture/captures，避免无穷RAF重试，不让已终止contact复活。
 
@@ -206,7 +206,7 @@ D3 配置对照；`clamp=false` 的窗口外 unknown 与健壮极值插值是明
 
 `OrdinalColorOptions` 将类型化类别键映射到固定范围。显式域为隐藏项保留位置，数字与同名字符串是独立键。图表读取已解析的色标，应用可显式追加新键。Bar、Line 和 Pie 将结果同时用于数据颜色和图形。Bar 与 Line 的显式颜色优先。Pie 可按原始数据调用颜色工厂一次，再为描边、引线和文字分别应用继承色。对比色以实际切片填充或图表背景为基础，并计算候选文字的透明度。
 
-`append_color_legend` 将连续色标绘成一个完整渐变，保留色板锚点和发散中心，避免半像素边界的拼接细缝。查表色带以成对停点保留原始颜色桶，量化色阶仍绘制为独立色块。未知色为装饰色片，轴和色块不进入数据交互。每份图例最多32个刻度和2..256个连续采样步，最终受Scene累计预算约束。失败保留上一份场景。它追加图形和标签并扩展显式画序。`choropleth_with_color_scale` 复用既有投影几何，所有供给feature值先定域再做投影裁剪；`calendar_range_with_color_scale` 以日期源表区分缺失格与观测0，沿用原日期和布局验证。
+`append_color_legend` 将连续色标绘成一个完整渐变，保留色板锚点和发散中心，避免半像素边界的拼接细缝。查表色带以成对停点保留原始颜色桶，量化色阶仍绘制为独立色块。未知色为装饰色片，轴和色块不进入数据交互。每份图例最多32个刻度和2..256个连续采样步，最终受Scene累计预算约束。失败保留上一份场景。它追加图形和标签并扩展显式画序。`ChoroplethConfig::with_color_scale` 复用既有投影几何，所有供给feature值先定域再做投影裁剪；`calendar_range_with_color_scale` 以日期源表区分缺失格与观测0，沿用原日期和布局验证。
 
 `heatmap_layout` 输入显式 `HeatCell`，最多20,000个有限/NULL单元，稀疏pair不补齐。raw row/column组成长度编码ID，默认lexical顺序，显式顺序须为含隐藏身份的完整排列；按隐藏集合重建时，band及自动颜色/大小域使用可见数据。Rect/Circle/圆角、padding和size variation都作用于真实Geometry；NULL采用unknown色和完整size因子，不等同0。metadata保留Option及nullable `tooltip_datum()`，Scene有限标量以0兼容、label明确missing。`related` 仅返回实际可见source cells；`set_active` 校验公开缓存结构后原子更新mark/label opacity，不动比例尺或几何。浏览器通过 `BrowserHighlight::Controlled` 接受应用的真实关联高亮，仍保留事件、焦点、选择、tooltip及清理。
 

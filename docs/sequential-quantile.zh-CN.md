@@ -155,7 +155,7 @@ fn main() -> Result<()> {
 
 将 `HeatmapLayoutOptions::colors` 传给 `heatmap_layout`，
 将 `CalendarLayoutOptions::colors` 传给 `calendar_layout`，
-或使用显式的 `choropleth_with_color_scale` / `choropleth_with_color_profile` 入口。
+或使用显式的 `ChoroplethConfig::with_color_scale` / `ChoroplethConfig::with_color_profile` 入口。
 较早的独立 `choropleth_layout` 不会自动采用共享色标。
 `*_with_color_profile` 接受与独立色标相同的插值空间或命名色带。
 
@@ -188,9 +188,9 @@ fn main() -> Result<()> {
             polygons: vec![vec![vec![[x, 0.], [x + 12., 0.], [x + 12., 12.], [x, 12.], [x, 0.]]]],
         }
     }).collect::<Vec<_>>();
-    let map = choropleth_with_color_scale(&config, &features, &GeoMapOptions {
+    let map = ChoroplethConfig::with_color_scale(&GeoMapOptions {
         fit: GeoFit::Data, border: None, ..Default::default()
-    }, &colors)?;
+    }, &colors).build(&config, &features)?;
     let missing = map.scene.marks.iter().find(|mark| mark.series == "region-5").unwrap();
     let original = features.iter().find(|feature| feature.id == missing.series).unwrap();
     assert_eq!(original.value, None);
