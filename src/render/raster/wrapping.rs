@@ -1,8 +1,8 @@
 //! Font-defined line metrics and real glyph advances for the shared wrapper.
 use super::*;
+use crate::text_wrap::{TextWrapOptions, WrappedLabelLines, wrap_label, wrap_scene_label};
 use crate::{
     LayoutRect, ResolvedFont, SemanticTextMeasurement, SemanticTextMetrics, SemanticTextRequest,
-    TextWrapOptions, WrappedLabelLines,
 };
 
 impl FontRegistry {
@@ -64,7 +64,7 @@ impl FontRegistry {
             self.writing_mode == RasterWritingMode::Horizontal,
             "automatic wrapping requires horizontal raster text",
         )?;
-        crate::wrap_label(label, font, options, &mut |request| {
+        wrap_label(label, font, options, &mut |request| {
             self.wrap_measurement(request, missing, true)
         })
     }
@@ -83,7 +83,7 @@ impl FontRegistry {
             "automatic wrapping requires horizontal raster text",
         )?;
         let explicit_font = scene.typography.has_label_font(index);
-        crate::wrap_scene_label(scene, index, options, &mut |request| {
+        wrap_scene_label(scene, index, options, &mut |request| {
             self.wrap_measurement(request, missing, explicit_font)
         })
     }

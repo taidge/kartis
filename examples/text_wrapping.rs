@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use base64::Engine as _;
 use kartis::render::raster::*;
+use kartis::text_wrap::{TextWrapMode, TextWrapOptions, TextWrapOverflow};
 use kartis::{render, *};
 
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
