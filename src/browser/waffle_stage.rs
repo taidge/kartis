@@ -741,7 +741,77 @@ impl Stage {
         let Some(h) = self.target(&element) else {
             return Ok(None);
         };
-        let (x, y) = client_coordinates(mouse);
+        self.positioned_hit(h, event, client_coordinates(mouse), allow_outside)
+    }
+
+    pub fn control_hit(&self, id: &str, event: &Event) -> Result<Option<BrowserWaffleSvgHit>> {
+        if !self.adopted.get() || !self.interactive {
+            return Ok(None);
+        }
+        let data = &self.source.projection;
+        let Some(target) = self
+            .hits
+            .iter()
+            .rev()
+            .find(|target| data.source()[target.source_index].id == id)
+        else {
+            return Ok(None);
+        };
+        self.positioned_hit(
+            target,
+            event,
+            data_controls::target_center(&target.path),
+            true,
+        )
+    }
+
+    pub fn publish_controls(&self) -> Result<()> {
+        use data_controls::{Control, ControlKey};
+        let Some(owner) = self.owner.upgrade() else {
+            return Ok(());
+        };
+        let data = &self.source.projection;
+        let mut controls = Vec::new();
+        if self.interactive {
+            let indices: BTreeSet<_> = self.hits.iter().map(|target| target.source_index).collect();
+            for group in data
+                .groups()
+                .iter()
+                .filter(|group| indices.contains(&group.source_index))
+            {
+                let label = if group.source.label.is_empty() {
+                    &group.source.id
+                } else {
+                    &group.source.label
+                };
+                controls.push(Control {
+                    key: ControlKey::Datum(group.source.id.clone()),
+                    label: format!("{label}: {}", group.formatted_value),
+                    pressed: None,
+                });
+            }
+            if !self.plan.legends().is_empty() {
+                controls.extend(data.scene().legend.iter().map(|item| Control {
+                    key: ControlKey::Legend(item.id.clone()),
+                    label: if item.label.is_empty() {
+                        item.id.clone()
+                    } else {
+                        item.label.clone()
+                    },
+                    pressed: Some(!data.options().hidden.contains(&item.id)),
+                }));
+            }
+        }
+        owner.controls.publish(&data.scene().title, controls)
+    }
+
+    fn positioned_hit(
+        &self,
+        h: &NativeTarget,
+        event: &Event,
+        (x, y): (f64, f64),
+        allow_outside: bool,
+    ) -> Result<Option<BrowserWaffleSvgHit>> {
         let rect = self.shell.0.get_bounding_client_rect();
         let data = &self.source.projection;
         if rect.width() <= 0. || rect.height() <= 0. {

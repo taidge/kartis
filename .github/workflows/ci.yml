@@ -752,6 +752,12 @@ jobs:
         with:
           name: browser-host-producer
           path: ${{ steps.output.outputs.target_dir }}/browser-extensions-ci/producer
+      - name: Verify Funnel and Waffle keyboard controls
+        if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: node scripts/data-controls-acceptance.mjs "$TARGET_DIR/browser-extensions-ci/producer/pkg"
       - name: Verify Tree spring at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:

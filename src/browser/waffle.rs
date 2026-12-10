@@ -105,6 +105,7 @@ enum Command {
     Config(ChartConfig),
     Options(WaffleLayoutOptions),
     Hidden(BTreeSet<String>),
+    ToggleLegend(String),
     Program(BrowserWaffleSvgProgram),
     View(ZoomTransform),
     Resize(f64, f64),
@@ -132,6 +133,7 @@ impl Drop for Listener {
     }
 }
 pub(super) struct Driver {
+    controls: data_controls::DataControls,
     window: Window,
     root: Element,
     container: HtmlElement,
@@ -248,8 +250,10 @@ impl BrowserWaffle {
             records.clone(),
             program.budget.components,
         )?;
+        let controls = data_controls::DataControls::mount(&container)?;
         root.append_child(&container).map_err(host)?;
         let owner = Rc::new(Driver {
+            controls,
             window,
             root,
             container,
@@ -549,6 +553,12 @@ impl Driver {
                         request.options.hidden = v;
                         build = true;
                     }
+                    Command::ToggleLegend(id) => {
+                        if !request.options.hidden.remove(&id) {
+                            request.options.hidden.insert(id);
+                        }
+                        build = true;
+                    }
                     Command::Resize(w, h) => {
                         request.config.width = w;
                         request.config.height = h;
@@ -725,6 +735,9 @@ impl Driver {
         errors.extend(tip.publish());
         errors.extend(tip.finish());
         self.push_ui_errors(errors);
+        if present && self.alive.get() {
+            self.push_ui_errors(candidate.publish_controls().err());
+        }
         Ok(())
     }
     fn tooltip_config(&self) -> Result<tooltip::Config> {
@@ -753,6 +766,42 @@ impl Driver {
             .as_ref()
             .and_then(|a| a.hover.clone())
     }
+    fn control_event(self: &Rc<Self>, event: &Event) -> Result<()> {
+        match (self.controls.key(event), event.type_().as_str()) {
+            (Some(data_controls::ControlKey::Legend(id)), "click") => {
+                self.queue(Command::ToggleLegend(id))
+            }
+            (Some(data_controls::ControlKey::Datum(id)), kind @ ("focusin" | "focusout")) => {
+                let stage = self
+                    .accepted
+                    .borrow()
+                    .as_ref()
+                    .map(|accepted| accepted.stage.clone());
+                let Some(stage) = stage else {
+                    return Ok(());
+                };
+                let Some(hit) = stage.control_hit(&id, event)? else {
+                    return Ok(());
+                };
+                let role = (hit.key.clone(), id, hit.polygon_index);
+                if kind == "focusin" {
+                    self.queue(Command::Native {
+                        hover: Some(role),
+                        selection: Some(tooltip::Selection::from_hit(&hit)?),
+                    })
+                } else if self.hover_intent().as_ref() == Some(&role) {
+                    self.queue(Command::Native {
+                        hover: None,
+                        selection: None,
+                    })
+                } else {
+                    Ok(())
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn native(
         self: &Rc<Self>,
         event: &Event,
@@ -766,6 +815,19 @@ impl Driver {
             };
             a.stage.clone()
         };
+        if kind == BrowserWaffleMouseKind::Click
+            && let Some(data_controls::ControlKey::Datum(id)) = self.controls.key(event)
+        {
+            let Some(hit) = stage.control_hit(&id, event)? else {
+                return Ok(None);
+            };
+            self.queue(Command::Native {
+                hover: Some((hit.key.clone(), id, hit.polygon_index)),
+                selection: Some(tooltip::Selection::from_hit(&hit)?),
+            })?;
+            *self.last_hit.borrow_mut() = Some((hit.clone(), stage.source.clone()));
+            return Ok(Some((stage, hit)));
+        }
         let hit = stage.hit(event, mouse, kind == BrowserWaffleMouseKind::Leave)?;
         let Some(hit) = hit else {
             return Ok(None);
@@ -831,6 +893,16 @@ impl Driver {
         errors.push_back(e);
     }
     fn bind(self: &Rc<Self>) -> Result<()> {
+        let weak = Rc::downgrade(self);
+        self.controls.bind(move |event| {
+            if let Some(owner) = weak
+                .upgrade()
+                .filter(|owner| owner.alive.get() && !owner.busy.get())
+                && let Err(error) = owner.control_event(event)
+            {
+                owner.push_event_error(error);
+            }
+        })?;
         let owner = Rc::downgrade(self);
         *self.raf.borrow_mut() = Some(Closure::wrap(Box::new(move |_: f64| {
             if let Some(o) = owner.upgrade().filter(|o| o.alive.get()) {
@@ -870,6 +942,7 @@ impl Driver {
         if let Some(id) = self.raf_id.take() {
             let _ = self.window.cancel_animation_frame(id);
         }
+        self.controls.stop();
         self.listeners.borrow_mut().clear();
         self.events.stop();
         if let Some((observer, _)) = self.resize.borrow_mut().take() {

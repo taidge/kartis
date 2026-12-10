@@ -61,6 +61,7 @@ macro_rules! forward_to_inner {
 
 mod blend_motion;
 mod blends;
+mod data_controls;
 mod datum_outline;
 mod editable_brush;
 mod funnel;

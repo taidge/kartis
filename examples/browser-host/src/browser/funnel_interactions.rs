@@ -485,6 +485,11 @@ pub fn funnel_interaction_operation(
                     }
                 })
                 .map_err(js)?,
+            "legend" => {
+                let mut o = options(f.profile);
+                o.legend = n != 0;
+                h.set_options(o).map_err(js)?;
+            }
             "labels" => {
                 let mut o = options(f.profile);
                 if n == 0 {

@@ -139,6 +139,7 @@ enum Command {
     TooltipReset,
     View(ZoomTransform),
     Hidden(BTreeSet<String>),
+    ToggleLegend(String),
     Resize(f64, f64),
     Refresh,
     MotionOptions(Option<FunnelMotionOptions>),
@@ -163,6 +164,7 @@ impl Drop for Listener {
     }
 }
 pub(super) struct Driver {
+    controls: data_controls::DataControls,
     window: Window,
     root: Element,
     content: HtmlElement,
@@ -290,8 +292,10 @@ impl BrowserFunnel {
             records.clone(),
             program.budget().components,
         )?;
+        let controls = data_controls::DataControls::mount(&container)?;
         root.append_child(&container).map_err(host)?;
         let driver = Rc::new(Driver {
+            controls,
             window,
             root,
             content,
@@ -667,6 +671,12 @@ impl Driver {
                         request.hidden = hidden;
                         source_stage = true;
                     }
+                    Command::ToggleLegend(id) => {
+                        if !request.hidden.remove(&id) {
+                            request.hidden.insert(id);
+                        }
+                        source_stage = true;
+                    }
                     Command::TooltipConfig(config) => request.tooltip = config,
                     Command::TooltipReset => {
                         request.tooltip = tooltip::Config::default();
@@ -878,6 +888,9 @@ impl Driver {
         errors.extend(tip.publish());
         errors.extend(tip.finish());
         self.record_ui_errors(errors);
+        if self.alive.get() {
+            self.record_ui_errors(candidate.publish_controls().err());
+        }
         if self.motion_running()
             && let Err(error) = self.request_raf()
         {
@@ -952,6 +965,16 @@ impl Driver {
         Ok(())
     }
     fn bind(self: &Rc<Self>) -> Result<()> {
+        let weak = Rc::downgrade(self);
+        self.controls.bind(move |event| {
+            if let Some(owner) = weak
+                .upgrade()
+                .filter(|owner| owner.alive.get() && !owner.busy.get())
+                && let Err(error) = owner.control_event(event)
+            {
+                owner.record_event_error(error);
+            }
+        })?;
         let owner = Rc::downgrade(self);
         *self.raf.borrow_mut() = Some(Closure::wrap(Box::new(move |time: f64| {
             if let Some(driver) = owner.upgrade().filter(|d| d.alive.get()) {
@@ -997,6 +1020,50 @@ impl Driver {
         *self.resize.borrow_mut() = Some((observer, callback));
         Ok(())
     }
+    fn control_event(self: &Rc<Self>, event: &Event) -> Result<()> {
+        match (self.controls.key(event), event.type_().as_str()) {
+            (Some(data_controls::ControlKey::Legend(id)), "click") => {
+                self.queue(Command::ToggleLegend(id))
+            }
+            (Some(data_controls::ControlKey::Datum(id)), kind @ ("focusin" | "focusout")) => {
+                let stage = self
+                    .accepted
+                    .borrow()
+                    .as_ref()
+                    .map(|accepted| accepted.stage.clone());
+                let Some(stage) = stage else {
+                    return Ok(());
+                };
+                let Some(hit) = stage.control_hit(&id, event)? else {
+                    return Ok(());
+                };
+                let role = (hit.key.clone(), hit.mark_id.clone());
+                if kind == "focusin" {
+                    self.focus_datum(&hit)
+                } else if self.hover_intent().as_ref() == Some(&role) {
+                    self.queue_native(None, Some(None), Some(None))
+                } else {
+                    Ok(())
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn focus_datum(self: &Rc<Self>, hit: &BrowserFunnelSvgHit) -> Result<()> {
+        let current = hit.data.parts()[hit.part_index].datum.id.clone();
+        let tip = self
+            .tooltip_config()?
+            .enabled()
+            .then(|| tooltip::Selection::from_hit(hit))
+            .transpose()?;
+        self.queue_native(
+            Some((hit.key.clone(), hit.mark_id.clone())),
+            Some(Some(current)),
+            Some(tip),
+        )
+    }
+
     fn reserve_mouse(
         self: &Rc<Self>,
         event: &Event,
@@ -1042,6 +1109,16 @@ impl Driver {
                 self.queue_native(hover.filter(|hover| *hover != role), current, tip)?;
             }
             return Ok(stage.mouse_hit(event, mouse, true)?.map(|hit| (stage, hit)));
+        }
+        if kind == BrowserFunnelMouseKind::Click
+            && let Some(data_controls::ControlKey::Datum(id)) = self.controls.key(event)
+        {
+            let Some(hit) = stage.control_hit(&id, event)? else {
+                return Ok(None);
+            };
+            self.focus_datum(&hit)?;
+            *self.last_hit.borrow_mut() = Some((hit.clone(), stage.source.clone()));
+            return Ok(Some((stage, hit)));
         }
         let hit = if kind == BrowserFunnelMouseKind::Click && mouse.detail() == 0 {
             stage.mouse_hit(event, mouse, true)?
@@ -1212,6 +1289,7 @@ impl Driver {
         if let Some(id) = self.raf_id.take() {
             let _ = self.window.cancel_animation_frame(id);
         }
+        self.controls.stop();
         self.listeners.borrow_mut().clear();
         self.events.stop();
         if let Some((observer, _)) = self.resize.borrow_mut().take() {

@@ -779,12 +779,73 @@ impl Stage {
         let Some(native) = self.owned_target(&target) else {
             return Ok(None);
         };
+        self.positioned_hit(native, event, client_coordinates(mouse), allow_outside)
+    }
+
+    pub fn control_hit(&self, id: &str, event: &Event) -> Result<Option<BrowserFunnelSvgHit>> {
+        if !self.adopted.get() || !self.interactive {
+            return Ok(None);
+        }
+        let Some(target) = self
+            .hits
+            .iter()
+            .rev()
+            .find(|target| self.data.parts()[target.part_index].series == id)
+        else {
+            return Ok(None);
+        };
+        self.positioned_hit(
+            target,
+            event,
+            data_controls::target_center(&target.path),
+            true,
+        )
+    }
+
+    pub fn publish_controls(&self) -> Result<()> {
+        use data_controls::{Control, ControlKey};
+        let Some(owner) = self.owner.upgrade() else {
+            return Ok(());
+        };
+        let mut controls = Vec::new();
+        if self.interactive {
+            let indices: BTreeSet<_> = self.hits.iter().map(|target| target.part_index).collect();
+            for index in indices {
+                let part = &self.data.parts()[index];
+                let label = if part.datum.label.is_empty() {
+                    crate::funnel_layout::key_label(&part.datum.id)
+                } else {
+                    part.datum.label.clone()
+                };
+                controls.push(Control {
+                    key: ControlKey::Datum(part.series.clone()),
+                    label: format!("{label}: {}", part.formatted_value),
+                    pressed: None,
+                });
+            }
+            let accepted = owner.accepted.borrow();
+            if let Some(accepted) = &*accepted {
+                controls.extend(self.data.scene().legend.iter().map(|item| Control {
+                    key: ControlKey::Legend(item.id.clone()),
+                    label: item.label.clone(),
+                    pressed: Some(!accepted.request.hidden.contains(&item.id)),
+                }));
+            }
+        }
+        owner.controls.publish(&self.data.scene().title, controls)
+    }
+
+    fn positioned_hit(
+        &self,
+        native: &NativeTarget,
+        event: &Event,
+        (client_x, client_y): (f64, f64),
+        allow_outside: bool,
+    ) -> Result<Option<BrowserFunnelSvgHit>> {
         let owner = self
             .owner
             .upgrade()
             .ok_or_else(|| ChartError("Funnel owner dropped".into()))?;
-        // A nested chart's actual path is never an owned Funnel body element.
-        let (client_x, client_y) = client_coordinates(mouse);
         let rect = self.shell.0.get_bounding_client_rect();
         if rect.width() <= 0. || rect.height() <= 0. {
             return Ok(None);

@@ -47,7 +47,7 @@ impl FunnelDatum {
     }
 }
 
-fn key_label(key: &CategoryKey) -> String {
+pub(crate) fn key_label(key: &CategoryKey) -> String {
     match key {
         CategoryKey::String(s) => s.clone(),
         CategoryKey::Number(n) => (if *n == 0. { 0. } else { *n }).to_string(),
