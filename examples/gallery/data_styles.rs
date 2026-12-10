@@ -585,9 +585,7 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
             polygons: vec![vec![vec![[*x0, *y0], [*x1, *y0], [*x1, *y1], [*x0, *y1]]]],
         })
         .collect::<Vec<_>>();
-    let mut mapped = choropleth_with_color_scale(
-        &map_frame,
-        &features,
+    let mut mapped = ChoroplethConfig::with_color_scale(
         &GeoMapOptions {
             projection: GeoProjection::EqualEarth,
             fit: GeoFit::Data,
@@ -597,7 +595,8 @@ pub fn scenes(c: &ChartConfig) -> Result<Vec<(&'static str, Scene)>> {
             ..Default::default()
         },
         &diverging(),
-    )?;
+    )
+    .build(&map_frame, &features)?;
     for (id, [x0, y0, x1, y1], _) in &regions {
         if let Some(p) = mapped
             .projection

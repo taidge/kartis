@@ -265,7 +265,9 @@ fn shared_calendar_and_map_consumers_preserve_missing_zero_projection_and_geomet
         })
         .collect::<Vec<_>>();
     let old = geographic_map_layout(&c, &features, &Default::default()).unwrap();
-    let new = choropleth_with_color_scale(&c, &features, &Default::default(), &colors).unwrap();
+    let new = ChoroplethConfig::with_color_scale(&Default::default(), &colors)
+        .build(&c, &features)
+        .unwrap();
     assert_eq!(old.projection, new.projection);
     for (a, b) in old.scene.marks.iter().zip(&new.scene.marks) {
         assert_eq!(a.geometry, b.geometry);

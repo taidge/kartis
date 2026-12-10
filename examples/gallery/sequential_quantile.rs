@@ -209,9 +209,7 @@ fn geo(c: &ChartConfig) -> Result<Scene> {
             }
         })
         .collect::<Vec<_>>();
-    let mut layout = choropleth_with_color_scale(
-        &c,
-        &data,
+    let mut layout = ChoroplethConfig::with_color_scale(
         &GeoMapOptions {
             fit: GeoFit::Data,
             border: Some(Color(255, 255, 255, 255)),
@@ -219,7 +217,8 @@ fn geo(c: &ChartConfig) -> Result<Scene> {
             ..Default::default()
         },
         &colors(),
-    )?;
+    )
+    .build(&c, &data)?;
     legend(&mut layout.scene, &layout.color_scale, &c)?;
     note(
         &mut layout.scene,

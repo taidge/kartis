@@ -384,9 +384,9 @@ fn shared_choropleth_colors_include_invisible_values_and_preserve_one_feature_id
         unknown: Color(190, 30, 150, 255),
         ..Default::default()
     };
-    let layout =
-        choropleth_usa_with_color_scale(&config(), &features, &Default::default(), &colors)
-            .unwrap();
+    let layout = ChoroplethUsaConfig::with_color_scale(&Default::default(), &colors)
+        .build(&config(), &features)
+        .unwrap();
     assert_eq!(layout.color_scale.domain(), [0., 100.]);
     assert_eq!(layout.scene.marks.len(), 3);
     for mark in &layout.scene.marks {
@@ -405,13 +405,12 @@ fn shared_choropleth_colors_include_invisible_values_and_preserve_one_feature_id
             .fill,
         Some(colors.unknown)
     );
-    let profiled = choropleth_usa_with_color_profile(
-        &config(),
-        &features,
+    let profiled = ChoroplethUsaConfig::with_color_profile(
         &Default::default(),
         &colors,
         ColorInterpolation::Lab,
     )
+    .build(&config(), &features)
     .unwrap();
     assert_eq!(profiled.projection, layout.projection);
     assert_ne!(

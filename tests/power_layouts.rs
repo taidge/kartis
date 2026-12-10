@@ -419,15 +419,18 @@ fn boxplot_bullet_radar_and_stream_keep_raw_statistics_and_project_real_ink() {
         close(x, 40.);
         close(width, 360. - expected);
 
-        let radar = radar_layout_with_value_scale(
-            &frame(),
-            &["a".into(), "b".into(), "c".into()],
-            &[RadarSeries::new("S", vec![4., 4., 4.])],
+        let radar = RadarLayoutSpec::new(
             &RadarLayoutOptions {
                 domain: Some([0., 16.]),
                 radius_ratio: 1.,
                 ..Default::default()
             },
+            &RadarInteractionOptions::default(),
+        )
+        .build_with_scale(
+            &frame(),
+            &["a".into(), "b".into(), "c".into()],
+            &[RadarSeries::new("S", vec![4., 4., 4.])],
             &RadarValueScaleOptions {
                 kind: if kind == ScaleKind::Sqrt {
                     RadarValueScaleKind::Sqrt
@@ -436,7 +439,6 @@ fn boxplot_bullet_radar_and_stream_keep_raw_statistics_and_project_real_ink() {
                 },
                 ..Default::default()
             },
-            &RadarInteractionOptions::default(),
         )
         .unwrap();
         let radius = (360. - expected) / 2.;

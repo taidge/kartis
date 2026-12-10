@@ -75,9 +75,9 @@ fn eight_actual_d3_profiles_match_domains_points_inverse_ticks_and_ink() {
         let mut o = options();
         o.domain = Some(list(row[2]).try_into().unwrap());
         o.grid.levels = row[5].parse().unwrap();
-        let chart =
-            radar_layout_with_value_scale(&c, &axes, &data, &o, &scale, &Default::default())
-                .unwrap();
+        let chart = RadarLayoutSpec::new(&o, &Default::default())
+            .build_with_scale(&c, &axes, &data, &scale)
+            .unwrap();
         let expected_display = list(row[7]);
         for (actual, expected) in chart.layout.domain.into_iter().zip(expected_display) {
             near(actual, expected);
@@ -155,17 +155,14 @@ fn signed_zero_ring_preserves_source_order_and_matches_geometry_in_both_directio
         PolarSliceDirection::Clockwise,
         PolarSliceDirection::CounterClockwise,
     ] {
-        let chart = radar_layout_with_value_scale(
-            &c,
-            &axes,
-            &data,
+        let chart = RadarLayoutSpec::new(
             &o,
-            &scale,
             &RadarInteractionOptions {
                 direction,
                 ..Default::default()
             },
         )
+        .build_with_scale(&c, &axes, &data, &scale)
         .unwrap();
         let layout = &chart.layout;
         assert_eq!(chart.value_scale.zero_radius(), Some(64.));
@@ -234,9 +231,9 @@ fn log_domain_admission_hidden_extent_and_numeric_limits_are_checked() {
     ];
     let mut o = options();
     o.hidden.insert("hidden".into());
-    let chart =
-        radar_layout_with_value_scale(&c, &axes, &source, &o, &log(10.), &Default::default())
-            .unwrap();
+    let chart = RadarLayoutSpec::new(&o, &Default::default())
+        .build_with_scale(&c, &axes, &source, &log(10.))
+        .unwrap();
     assert_eq!(chart.value_scale.source_domain(), [-100., -1.]);
     assert_eq!(chart.value_scale.zero_radius(), None);
     assert_eq!(chart.value_scale.radius_at(-100.).unwrap(), 0.);
@@ -292,7 +289,8 @@ fn surface_reads_current_raw_values_on_nonlinear_radius_and_rejects_stale_bindin
     o.points.enabled = false;
     let mut data = [RadarSeries::new("A", vec![10., 1., 100.])];
     let layout = |data: &[RadarSeries]| {
-        radar_layout_with_value_scale(&c, &axes, data, &o, &log(10.), &Default::default())
+        RadarLayoutSpec::new(&o, &Default::default())
+            .build_with_scale(&c, &axes, data, &log(10.))
             .unwrap()
             .layout
     };

@@ -64,31 +64,22 @@ fn source(mode: u8, phase: u8) -> Result<RadarLayout> {
             },
         );
     }
-    radar_layout_with_point_factory(
-        &config(),
-        &["north", "east", "south", "west"].map(str::to_owned),
-        &data,
-        &options,
-        &RadarInteractionOptions {
-            slices: mode == 2,
-            ..Default::default()
-        },
-        |ctx| {
-            let [x, y] = ctx.position;
-            if ctx.axis_id == "north" {
-                let mut node = ctx.inherit(Geometry::Path(vec![
-                    PathCommand::Move(GraphicPoint::new(x + 22., y - 10.)),
-                    PathCommand::Line(GraphicPoint::new(x + 46., y - 10.)),
-                    PathCommand::Line(GraphicPoint::new(x + 46., y + 10.)),
-                    PathCommand::Line(GraphicPoint::new(x + 22., y + 10.)),
-                    PathCommand::Close,
-                ]));
-                node.fill = None;
-                node.stroke = Some(GraphicStroke {
-                    color: INK,
-                    width: 4.,
-                    cap: StrokeCap::Butt,
-                });
+    let mut point_factory = |ctx: &RadarPointContext<'_>| {
+        let [x, y] = ctx.position;
+        if ctx.axis_id == "north" {
+            let mut node = ctx.inherit(Geometry::Path(vec![
+                PathCommand::Move(GraphicPoint::new(x + 22., y - 10.)),
+                PathCommand::Line(GraphicPoint::new(x + 46., y - 10.)),
+                PathCommand::Line(GraphicPoint::new(x + 46., y + 10.)),
+                PathCommand::Line(GraphicPoint::new(x + 22., y + 10.)),
+                PathCommand::Close,
+            ]));
+            node.fill = None;
+            node.stroke = Some(GraphicStroke {
+                color: INK,
+                width: 4.,
+                cap: StrokeCap::Butt,
+            });
                 return Ok(node);
             }
             if ctx.axis_id == "east" {
@@ -101,7 +92,19 @@ fn source(mode: u8, phase: u8) -> Result<RadarLayout> {
                 ])));
             }
             Ok(ctx.inherit(Geometry::Circle { x, y, radius: 0. }))
+    };
+    RadarLayoutSpec::new(
+        &options,
+        &RadarInteractionOptions {
+            slices: mode == 2,
+            ..Default::default()
         },
+    )
+    .with_point_factory(&mut point_factory)
+    .build(
+        &config(),
+        &["north", "east", "south", "west"].map(str::to_owned),
+        &data,
     )
 }
 

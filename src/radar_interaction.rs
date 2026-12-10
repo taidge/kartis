@@ -318,58 +318,94 @@ impl From<RadarScaledLayout> for SceneInteraction {
     }
 }
 
-/// Build a typed Radar layout from a checked numeric radius scale. Row
-/// values and ordering remain in source units even when the display domain
-/// is expanded by nice rounding.
-pub fn radar_layout_with_value_scale(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    scale: &RadarValueScaleOptions,
-    interaction: &RadarInteractionOptions,
-) -> Result<RadarScaledLayout> {
-    radar_scaled_layout(c, axes, data, layout, scale, interaction, None)
+/// Typed configuration for building a Radar layout through one shared validation
+/// and layout pipeline. Borrowed point-geometry and label factories preserve
+/// exact paint-order invocation and error propagation without heap allocation.
+pub struct RadarLayoutSpec<'a> {
+    pub layout: &'a RadarLayoutOptions,
+    pub interaction: &'a RadarInteractionOptions,
+    point_factory: Option<&'a mut RadarPointFactory<'a>>,
+    label_factory: Option<&'a mut RadarPointLabelFactory<'a>>,
 }
 
-/// Use a shared radius scale and replace each enabled, visible dot with
-/// caller-authored geometry. See [`radar_layout_with_point_factory`].
-pub fn radar_layout_with_value_scale_and_point_factory(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    scale: &RadarValueScaleOptions,
-    interaction: &RadarInteractionOptions,
-    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
-) -> Result<RadarScaledLayout> {
-    radar_scaled_layout(
-        c,
-        axes,
-        data,
-        layout,
-        scale,
-        interaction,
-        Some(&mut factory),
-    )
-}
+impl<'a> RadarLayoutSpec<'a> {
+    pub fn new(layout: &'a RadarLayoutOptions, interaction: &'a RadarInteractionOptions) -> Self {
+        Self {
+            layout,
+            interaction,
+            point_factory: None,
+            label_factory: None,
+        }
+    }
 
-fn radar_scaled_layout(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    scale: &RadarValueScaleOptions,
-    interaction: &RadarInteractionOptions,
-    factory: Option<&mut RadarPointFactory<'_>>,
-) -> Result<RadarScaledLayout> {
-    let (layout, value_scale, ticks) =
-        radar_layout_inner(c, axes, data, layout, Some(scale), interaction, factory)?;
-    Ok(RadarScaledLayout {
-        layout,
-        value_scale: value_scale.expect("explicit Radar scale requested"),
-        ticks,
-    })
+    /// Replace each enabled, visible dot with caller-authored geometry in paint
+    /// order. Paths can offset ink from the mapped datum position; circles and
+    /// rectangles must be centered at that position. Hidden series and disabled
+    /// points skip the factory. An error rejects the entire layout.
+    pub fn with_point_factory(
+        mut self,
+        factory: &'a mut (dyn FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry> + 'a),
+    ) -> Self {
+        self.point_factory = Some(factory);
+        self
+    }
+
+    /// Replace only owned point-label text in paint order, retaining point
+    /// identity, tooltip rows, logical anchors, and the interaction binding.
+    pub fn with_point_label_factory(
+        mut self,
+        factory: &'a mut (dyn FnMut(&RadarPointLabelContext<'_>) -> Result<String> + 'a),
+    ) -> Self {
+        self.label_factory = Some(factory);
+        self
+    }
+
+    /// Build a typed Radar layout with the default linear radius mapping.
+    pub fn build(
+        self,
+        c: &ChartConfig,
+        axes: &[String],
+        data: &[RadarSeries],
+    ) -> Result<RadarLayout> {
+        Ok(radar_layout_inner_with_labels(
+            c,
+            axes,
+            data,
+            self.layout,
+            None,
+            self.interaction,
+            self.point_factory,
+            self.label_factory,
+        )?
+        .0)
+    }
+
+    /// Build a typed Radar layout from a checked numeric radius scale. Row
+    /// values and ordering remain in source units even when the display domain
+    /// is expanded by nice rounding.
+    pub fn build_with_scale(
+        self,
+        c: &ChartConfig,
+        axes: &[String],
+        data: &[RadarSeries],
+        scale: &RadarValueScaleOptions,
+    ) -> Result<RadarScaledLayout> {
+        let (layout, value_scale, ticks) = radar_layout_inner_with_labels(
+            c,
+            axes,
+            data,
+            self.layout,
+            Some(scale),
+            self.interaction,
+            self.point_factory,
+            self.label_factory,
+        )?;
+        Ok(RadarScaledLayout {
+            layout,
+            value_scale: value_scale.expect("explicit Radar scale requested"),
+            ticks,
+        })
+    }
 }
 
 /// Additive typed slice layout; original radar_with_options remains unchanged.
@@ -382,144 +418,7 @@ pub fn radar_layout(
     o: &RadarLayoutOptions,
     interaction: &RadarInteractionOptions,
 ) -> Result<RadarLayout> {
-    Ok(radar_layout_inner(c, axes, data, o, None, interaction, None)?.0)
-}
-
-/// Draw a custom mark for each visible, enabled point in paint order. Paths
-/// can offset the ink from the mapped datum position. Circles and rectangles
-/// must be centered at that position. The point's label follows the datum,
-/// and its authored ink is clipped to the plot.
-///
-/// Exact picking uses the custom shape. Nearest and angular slice picking
-/// retain the logical data position and series/axis identity. Hidden series
-/// and disabled points skip the factory. An error rejects the entire layout.
-pub fn radar_layout_with_point_factory(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    interaction: &RadarInteractionOptions,
-    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
-) -> Result<RadarLayout> {
-    Ok(radar_layout_inner(c, axes, data, layout, None, interaction, Some(&mut factory))?.0)
-}
-
-fn radar_layout_inner(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    o: &RadarLayoutOptions,
-    scale: Option<&RadarValueScaleOptions>,
-    interaction: &RadarInteractionOptions,
-    factory: Option<&mut RadarPointFactory<'_>>,
-) -> Result<(RadarLayout, Option<RadarValueScale>, Vec<RadarValueTick>)> {
-    radar_layout_inner_with_labels(c, axes, data, o, scale, interaction, factory, None)
-}
-
-/// Replace only owned label text, retaining point identity, tooltip rows,
-/// logical anchors and the existing interaction binding.
-pub fn radar_layout_with_point_label_factory(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    interaction: &RadarInteractionOptions,
-    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
-) -> Result<RadarLayout> {
-    Ok(radar_layout_inner_with_labels(
-        c,
-        axes,
-        data,
-        layout,
-        None,
-        interaction,
-        None,
-        Some(&mut labels),
-    )?
-    .0)
-}
-
-/// Geometry then label text, once for each eligible point in paint order.
-/// Geometry retains its existing eligibility even when owned labels are off.
-/// A geometry error skips that point's label callback; either error rejects
-/// the build. Neither borrowed callback is stored in the resulting layout.
-pub fn radar_layout_with_point_and_label_factories(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    interaction: &RadarInteractionOptions,
-    mut geometry: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
-    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
-) -> Result<RadarLayout> {
-    Ok(radar_layout_inner_with_labels(
-        c,
-        axes,
-        data,
-        layout,
-        None,
-        interaction,
-        Some(&mut geometry),
-        Some(&mut labels),
-    )?
-    .0)
-}
-
-/// Owned point-label text using the shared checked radius scale.
-pub fn radar_layout_with_value_scale_and_point_label_factory(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    scale: &RadarValueScaleOptions,
-    interaction: &RadarInteractionOptions,
-    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
-) -> Result<RadarScaledLayout> {
-    let (layout, value_scale, ticks) = radar_layout_inner_with_labels(
-        c,
-        axes,
-        data,
-        layout,
-        Some(scale),
-        interaction,
-        None,
-        Some(&mut labels),
-    )?;
-    Ok(RadarScaledLayout {
-        layout,
-        value_scale: value_scale.expect("explicit Radar scale requested"),
-        ticks,
-    })
-}
-
-/// Combined borrowed geometry and owned-text factories with the same shared
-/// radius scale, domain, tooltip source units and interaction contract.
-#[allow(clippy::too_many_arguments)]
-pub fn radar_layout_with_value_scale_and_point_and_label_factories(
-    c: &ChartConfig,
-    axes: &[String],
-    data: &[RadarSeries],
-    layout: &RadarLayoutOptions,
-    scale: &RadarValueScaleOptions,
-    interaction: &RadarInteractionOptions,
-    mut geometry: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
-    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
-) -> Result<RadarScaledLayout> {
-    let (layout, value_scale, ticks) = radar_layout_inner_with_labels(
-        c,
-        axes,
-        data,
-        layout,
-        Some(scale),
-        interaction,
-        Some(&mut geometry),
-        Some(&mut labels),
-    )?;
-    Ok(RadarScaledLayout {
-        layout,
-        value_scale: value_scale.expect("explicit Radar scale requested"),
-        ticks,
-    })
+    RadarLayoutSpec::new(o, interaction).build(c, axes, data)
 }
 
 #[allow(clippy::too_many_arguments)]

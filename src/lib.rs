@@ -248,9 +248,8 @@ pub use color_legend::{
 };
 pub mod color_charts;
 pub use color_charts::{
-    ColorMappedCalendarLayout, ColorMappedGeoLayout, calendar_range_with_color_profile,
-    calendar_range_with_color_scale, choropleth_usa_with_color_profile,
-    choropleth_usa_with_color_scale, choropleth_with_color_profile, choropleth_with_color_scale,
+    ChoroplethColorSource, ChoroplethConfig, ChoroplethUsaConfig, ColorMappedCalendarLayout,
+    ColorMappedGeoLayout, calendar_range_with_color_profile, calendar_range_with_color_scale,
 };
 pub mod boxplot_layout;
 pub use boxplot_layout::{
@@ -526,12 +525,8 @@ pub use parallel_coordinates::{
 };
 pub use radar_interaction::{
     PolarSlice, PolarSliceDirection, PolarSliceIndex, RadarInteractionOptions, RadarLayout,
-    RadarScaledLayout, RadarSliceMetadata, RadarSliceOrder, RadarSliceRow, radar_layout,
-    radar_layout_with_point_and_label_factories, radar_layout_with_point_factory,
-    radar_layout_with_point_label_factory, radar_layout_with_value_scale,
-    radar_layout_with_value_scale_and_point_and_label_factories,
-    radar_layout_with_value_scale_and_point_factory,
-    radar_layout_with_value_scale_and_point_label_factory,
+    RadarLayoutSpec, RadarScaledLayout, RadarSliceMetadata, RadarSliceOrder, RadarSliceRow,
+    radar_layout,
 };
 pub mod time;
 pub use datetime::{
