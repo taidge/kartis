@@ -3,8 +3,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kartis::interaction::{Interaction, pointer_coordinates};
-use kartis::{BarOptions, BarSeries, ChartConfig, Color, Scene, bar};
+use kartis::coordinates::pointer_coordinates;
+use kartis::surface::{SurfaceInput, SurfaceModel, SurfaceOptions};
+use kartis::{BarOptions, BarSeries, ChartConfig, Color, bar};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast, JsValue};
@@ -59,8 +60,7 @@ struct State {
     canvas: HtmlCanvasElement,
     status: Element,
     legend: Vec<Element>,
-    scene: Scene,
-    interaction: Interaction,
+    surface: SurfaceModel,
     revision: u64,
 }
 impl State {
@@ -87,22 +87,22 @@ impl State {
             .zip(values)
             .map(|(id, values)| BarSeries::new(*id, values.into_iter().map(Some).collect()))
             .collect();
-        self.scene = bar(
+        let scene = bar(
             &config,
             &categories,
             &series,
             &BarOptions {
-                hidden: self.interaction.hidden.clone(),
+                hidden: self.surface.hidden().clone(),
                 value_domain: Some([0., 100.]),
                 ..Default::default()
             },
         )
         .map_err(fail)?;
-        self.interaction.reconcile(&self.scene);
+        self.surface.set_scene(scene).map_err(fail)?;
         for (button, id) in self.legend.iter().zip(SERIES) {
             button.set_attribute(
                 "aria-pressed",
-                if self.interaction.hidden.contains(id) {
+                if self.surface.hidden().contains(id) {
                     "false"
                 } else {
                     "true"
@@ -112,11 +112,11 @@ impl State {
         self.paint()
     }
     fn paint(&mut self) -> Result<(), JsValue> {
-        let mut painted = self.scene.clone();
+        let hovered = self.surface.hovered().first().map(String::as_str);
+        let selected = self.surface.selected();
+        let mut painted = self.surface.scene().clone();
         for mark in &mut painted.marks {
-            if self.interaction.hovered.as_ref() == Some(&mark.id)
-                || self.interaction.selected.as_ref() == Some(&mark.id)
-            {
+            if hovered == Some(mark.id.as_str()) || selected == Some(mark.id.as_str()) {
                 mark.fill = Some(Color(33, 49, 78, 255));
             }
         }
@@ -133,39 +133,32 @@ impl State {
         )
         .map_err(fail)?;
         self.revision = self.revision.wrapping_add(1);
+        let scene = self.surface.scene();
         self.canvas
-            .set_attribute("data-scene-width", &self.scene.width.to_string())?;
+            .set_attribute("data-scene-width", &scene.width.to_string())?;
         self.canvas
-            .set_attribute("data-scene-height", &self.scene.height.to_string())?;
+            .set_attribute("data-scene-height", &scene.height.to_string())?;
         self.canvas
-            .set_attribute("data-mark-count", &self.scene.marks.len().to_string())?;
+            .set_attribute("data-mark-count", &scene.marks.len().to_string())?;
         self.canvas
             .set_attribute("data-render-revision", &self.revision.to_string())?;
         self.canvas.set_attribute(
             "data-hidden-series",
             &self
-                .interaction
-                .hidden
+                .surface
+                .hidden()
                 .iter()
                 .cloned()
                 .collect::<Vec<_>>()
                 .join(","),
         )?;
-        self.canvas.set_attribute(
-            "data-hovered-mark",
-            self.interaction.hovered.as_deref().unwrap_or(""),
-        )?;
-        self.canvas.set_attribute(
-            "data-selected-mark",
-            self.interaction.selected.as_deref().unwrap_or(""),
-        )?;
-        let current = self
-            .interaction
-            .hovered
-            .as_ref()
-            .or(self.interaction.selected.as_ref());
+        self.canvas
+            .set_attribute("data-hovered-mark", hovered.unwrap_or(""))?;
+        self.canvas
+            .set_attribute("data-selected-mark", selected.unwrap_or(""))?;
+        let current = hovered.or(selected);
         let message = current
-            .and_then(|id| self.scene.marks.iter().find(|m| &m.id == id))
+            .and_then(|id| scene.marks.iter().find(|m| m.id == id))
             .map(|mark| format!("{} — {} sessions", mark.label, mark.value))
             .unwrap_or_else(|| "Hover a bar, select it, or use the arrow keys to explore.".into());
         self.status.set_text_content(Some(&message));
@@ -173,13 +166,15 @@ impl State {
     }
     fn point(&mut self, event: &MouseEvent) -> Result<(), JsValue> {
         let bounds = self.canvas.get_bounding_client_rect();
-        let (x, y) = pointer_coordinates(
-            &self.scene,
+        let point = pointer_coordinates(
+            self.surface.scene(),
             (event.client_x() as f64, event.client_y() as f64),
             (bounds.left(), bounds.top(), bounds.width(), bounds.height()),
         )
         .map_err(fail)?;
-        self.interaction.pointer(&self.scene, x, y);
+        self.surface
+            .apply(SurfaceInput::Move { id: 0, point })
+            .map_err(fail)?;
         Ok(())
     }
     fn report(&self, error: JsValue) {
@@ -217,8 +212,11 @@ pub fn start() -> Result<(), JsValue> {
         canvas: element(&document, "chart")?,
         status: element(&document, "status")?,
         legend: legend.clone(),
-        scene: ChartConfig::default().scene().map_err(fail)?,
-        interaction: Interaction::default(),
+        surface: SurfaceModel::new(
+            ChartConfig::default().scene().map_err(fail)?,
+            SurfaceOptions::default(),
+        )
+        .map_err(fail)?,
         revision: 0,
     }));
     state.borrow_mut().redraw()?;
@@ -236,7 +234,8 @@ pub fn start() -> Result<(), JsValue> {
             let mut state = state.borrow_mut();
             let result = state.point(pointer).and_then(|()| {
                 if name == "click" {
-                    state.interaction.activate();
+                    let hovered = state.surface.hovered().first().cloned();
+                    state.surface.set_selected(hovered).map_err(fail)?;
                 }
                 state.paint()
             });
@@ -249,8 +248,12 @@ pub fn start() -> Result<(), JsValue> {
     listeners.push(listen(&target, "pointerleave", move |_| {
         if let Some(state) = weak.upgrade() {
             let mut state = state.borrow_mut();
-            state.interaction.hovered = None;
-            if let Err(error) = state.paint() {
+            let result = state
+                .surface
+                .apply(SurfaceInput::Leave)
+                .map_err(fail)
+                .and_then(|_| state.paint());
+            if let Err(error) = result {
                 state.report(error);
             }
         }
@@ -264,25 +267,22 @@ pub fn start() -> Result<(), JsValue> {
             return;
         };
         let mut state = state.borrow_mut();
-        let forward = match key.key().as_str() {
-            "ArrowRight" | "ArrowDown" | "Home" => Some(true),
-            "ArrowLeft" | "ArrowUp" | "End" => Some(false),
-            "Escape" => {
-                state.interaction.selected = None;
-                None
-            }
+        let input = match key.key().as_str() {
+            "ArrowRight" | "ArrowDown" => SurfaceInput::Next,
+            "ArrowLeft" | "ArrowUp" => SurfaceInput::Previous,
+            "Home" => SurfaceInput::First,
+            "End" => SurfaceInput::Last,
+            "Escape" => SurfaceInput::Clear,
             _ => return,
         };
         key.prevent_default();
-        state.interaction.hovered = None;
-        if let Some(forward) = forward {
-            if key.key() == "Home" || key.key() == "End" {
-                state.interaction.selected = None;
-            }
-            let scene = state.scene.clone();
-            state.interaction.step(&scene, forward);
-        }
-        if let Err(error) = state.paint() {
+        let result = state
+            .surface
+            .apply(SurfaceInput::Leave)
+            .and_then(|_| state.surface.apply(input))
+            .map_err(fail)
+            .and_then(|_| state.paint());
+        if let Err(error) = result {
             state.report(error);
         }
     })?);
@@ -291,8 +291,16 @@ pub fn start() -> Result<(), JsValue> {
         listeners.push(listen(&button.into(), "click", move |_| {
             if let Some(state) = weak.upgrade() {
                 let mut state = state.borrow_mut();
-                state.interaction.toggle_series(id);
-                if let Err(error) = state.redraw() {
+                let mut hidden = state.surface.hidden().clone();
+                if !hidden.remove(id) {
+                    hidden.insert(id.into());
+                }
+                let result = state
+                    .surface
+                    .set_hidden(hidden)
+                    .map_err(fail)
+                    .and_then(|_| state.redraw());
+                if let Err(error) = result {
                     state.report(error);
                 }
             }

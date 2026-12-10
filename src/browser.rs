@@ -3569,7 +3569,7 @@ impl State {
     }
     fn coordinates(&self, client: (f64, f64)) -> Result<(f64, f64)> {
         let r = self.surface.get_bounding_client_rect();
-        crate::interaction::pointer_coordinates(
+        crate::coordinates::pointer_coordinates(
             self.model.scene(),
             client,
             (r.left(), r.top(), r.width(), r.height()),

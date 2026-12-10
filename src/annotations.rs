@@ -1,7 +1,7 @@
 //! Checked scene overlays and renderer-independent zoom/brush state.
 //!
 //! Applications convert browser pointer coordinates with
-//! `interaction::pointer_coordinates`, update their transform or brush, and
+//! `coordinates::pointer_coordinates`, update their transform or brush, and
 //! publish the resulting scene through a Cage. No global listeners are installed.
 use std::collections::BTreeSet;
 

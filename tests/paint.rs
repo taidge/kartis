@@ -337,8 +337,15 @@ fn svg_deduplicates_paints_deterministically_and_distinguishes_embedded_definiti
 #[test]
 fn paint_only_marks_participate_in_hit_and_explicit_style_changes_fade() {
     let s = scene();
-    let mut state = interaction::Interaction::default();
-    assert_eq!(state.pointer(&s, 50., 50.), Some("fill"));
+    let mut state =
+        surface::SurfaceModel::new(s.clone(), surface::SurfaceOptions::default()).unwrap();
+    state
+        .apply(surface::SurfaceInput::Move {
+            id: 0,
+            point: (50., 50.),
+        })
+        .unwrap();
+    assert_eq!(state.hovered(), ["fill"]);
     assert!(s.interpolate(&s, 0.5).is_ok());
     let mut target = s.clone();
     target.marks[0].fill_paint = Some(FillPaint::Radial {
