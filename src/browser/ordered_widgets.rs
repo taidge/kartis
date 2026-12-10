@@ -6,6 +6,7 @@ use glory::{Scope, Widget};
 use super::*;
 use crate::widget::plot_widgets::composition::{CompositionPlacement, CompositionRetirement};
 use crate::widget_hit_mask::{AlphaRect, alpha_rectangles};
+use crate::widget_paint_plan::{WidgetPaintNode, scene_widget_paint_plan};
 
 const MAX_PIXELS: u64 = 67_108_864;
 const MAX_HIT_RECTS: usize = 200_000;

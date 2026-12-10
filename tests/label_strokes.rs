@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glory::render::GraphicStroke;
 use kartis::render::{Canvas, draw, to_svg};
+use kartis::text_wrap::*;
+use kartis::tree_motion_paint::tree_motion_paint;
 use kartis::*;
 
 fn halo() -> LabelStroke {

@@ -2,6 +2,7 @@
 use super::plot_widgets::svg_occurrences::{Stage as SourceStage, occurrence_scene};
 use super::tree_svg_layers::{BuiltinOccurrence, CurrentFactory, Host, Stage as LayerStage};
 use super::*;
+use crate::tree_motion_paint::TreeMotionPaintFrame;
 use crate::widget::plot_widgets::PlotWidgetsPacket;
 
 pub(super) struct Mount {

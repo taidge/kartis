@@ -5,6 +5,8 @@
 use glory::{Bond, Cage, Widget};
 
 use super::*;
+use crate::tree_motion_paint::TreeMotionPaintFrame;
+use crate::widget_paint_plan::{WidgetPaintNode, scene_widget_paint_plan};
 
 const XHTML: &str = "http://www.w3.org/1999/xhtml";
 const SVG: &str = "http://www.w3.org/2000/svg";
