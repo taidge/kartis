@@ -2076,7 +2076,7 @@ impl SankeyRelaxation<'_> {
                     let mut at = target + 1;
                     while at < fenwick.len() {
                         fenwick[at] += 1;
-                        at += at & at.wrapping_neg();
+                        at += at.isolate_lowest_one();
                     }
                     seen += 1;
                 }
