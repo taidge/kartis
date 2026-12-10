@@ -67,7 +67,8 @@ Radial endpoints use the explicitly named polar methods.
 
 For an iframe, initialize the Kartis WASM module inside the frame and mount into its document. The browser bindings use the DOM constructors of the window that loaded the module. Canvas backing pixels follow the mount window's device pixel ratio from the first frame.
 
-`BrowserTree::mount_with_canvas` retains a `BrowserTreeCanvasProgram` separately
+Use `BrowserTree::builder(source, config, options).canvas(program).mount(root)?`.
+The Canvas mount retains its `BrowserTreeCanvasProgram` separately
 from the layout builder. Factory and typed-component variants combine an
 authoritative activity builder with the same program. `refresh` reevaluates an
 authored candidate; `set_canvas_program` replaces renderers/layers even when

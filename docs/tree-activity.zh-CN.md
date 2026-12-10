@@ -207,8 +207,9 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
 ## 浏览器所有权
 
 `kartis::browser::BrowserTree` 拥有 BrowserChart 与 current-node 循环。
-`mount_with_factory` 的 `BrowserTreeBuildContext` 回调内可临时创建基础/修改器函数；
-`mount_with_factory_and_widgets` 则挂载保留的 `TreeActivityWidgetData` 控件。
+用 `BrowserTree::builder(...).with_factory(...)` 配置布局工厂，可在
+`BrowserTreeBuildContext` 回调内临时创建基础函数和修改器。再调用 `.with_widgets(...)`
+即可挂载保留的 `TreeActivityWidgetData` 控件。
 `BrowserTreeWidgetOptions` 控制 revision、墨迹替换和源顺序。工厂、构建或绘制失败时，
 旧 Scene、活动状态及控件数据共同保留；新 revision 重建子控件。弱 handle 不延长停止后
 所有者的生命。

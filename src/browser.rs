@@ -128,15 +128,15 @@ mod tree_svg_frame;
 mod tree_svg_layers;
 mod tree_tooltip_host;
 pub use tree::{
-    BrowserTree, BrowserTreeBuildContext, BrowserTreeCanvasProgram, BrowserTreeDoubleClickBehavior,
-    BrowserTreeHandle, BrowserTreeLinkMouseEvent, BrowserTreeLinkMouseHandlers,
-    BrowserTreeMotionClock, BrowserTreeMotionFrame, BrowserTreeMouseBinding,
-    BrowserTreeMouseHandlers, BrowserTreeMouseInput, BrowserTreeMouseKind,
-    BrowserTreeMouseOccurrence, BrowserTreeMouseOrigin, BrowserTreeMousePointer,
-    BrowserTreeNodeMouseActivity, BrowserTreeNodeMouseEvent, BrowserTreeNodeMouseHandlers,
-    BrowserTreeOptions, BrowserTreePicking, BrowserTreeSnapshot, BrowserTreeSvgBuildContext,
-    BrowserTreeSvgCurrentNode, BrowserTreeWidgetOptions, TreeLinkMouseHandler,
-    TreeNodeMouseHandler,
+    BrowserTree, BrowserTreeBuildContext, BrowserTreeCanvasMount, BrowserTreeCanvasProgram,
+    BrowserTreeDoubleClickBehavior, BrowserTreeHandle, BrowserTreeLinkMouseEvent,
+    BrowserTreeLinkMouseHandlers, BrowserTreeMotionClock, BrowserTreeMotionFrame,
+    BrowserTreeMotionMount, BrowserTreeMount, BrowserTreeMouseBinding, BrowserTreeMouseHandlers,
+    BrowserTreeMouseInput, BrowserTreeMouseKind, BrowserTreeMouseOccurrence,
+    BrowserTreeMouseOrigin, BrowserTreeMousePointer, BrowserTreeNodeMouseActivity,
+    BrowserTreeNodeMouseEvent, BrowserTreeNodeMouseHandlers, BrowserTreeOptions,
+    BrowserTreePicking, BrowserTreeSnapshot, BrowserTreeSvgBuildContext, BrowserTreeSvgCurrentNode,
+    BrowserTreeSvgMount, BrowserTreeWidgetOptions, TreeLinkMouseHandler, TreeNodeMouseHandler,
 };
 pub use tree_svg_layers::{
     BrowserTreeSvgAnimatedLayerContext, BrowserTreeSvgLayerContext, BrowserTreeSvgLayerFrame,

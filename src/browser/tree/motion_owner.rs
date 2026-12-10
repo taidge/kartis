@@ -1,7 +1,7 @@
 //! Automatic Tree motion is an owner capability, not generic Scene animation.
 use super::*;
 use crate::browser::tree_animated_widgets::AnimatedFactory;
-use crate::tree_motion_paint::{TreeMotionPaintFrame, tree_motion_paint};
+use crate::tree_motion_paint::TreeMotionPaintFrame;
 
 /// One actually adopted source and numeric presentation certificate.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,7 +25,8 @@ pub(super) struct MotionAttempt {
     step: Option<f64>,
 }
 pub(super) type Renderer = dyn FnMut(&TreeMotionFrame) -> Result<TreeMotionPaintFrame>;
-type MotionSourceBuilder = dyn FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout>;
+pub(super) type MotionSourceBuilder =
+    dyn FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout>;
 pub(super) struct MotionMount {
     pub options: TreeMotionOptions,
     pub ordinary: bool,
@@ -78,7 +79,7 @@ impl MotionController {
     }
 }
 
-fn layout(context: &BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> {
+pub(super) fn layout(context: &BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> {
     tree_svg_layout_with_activity(
         context.config,
         context.source,
@@ -89,7 +90,7 @@ fn layout(context: &BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout
         &mut TreeActivityFactories::default(),
     )
 }
-fn ordinary_program() -> Result<BrowserTreeSvgProgram> {
+pub(super) fn ordinary_program() -> Result<BrowserTreeSvgProgram> {
     BrowserTreeSvgProgram::new(
         [
             ("links", TreeSvgLayerKind::Links),
@@ -128,199 +129,8 @@ pub(super) fn ordinary_order(plan: &TreeSvgPlan) -> Result<()> {
     )
 }
 impl BrowserTree {
-    pub fn mount_with_motion(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        motion: TreeMotionOptions,
-    ) -> Result<Self> {
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            ordinary_program()?,
-            Box::new(layout),
-            motion,
-            true,
-            Box::new(tree_motion_paint),
-            None,
-        )
-    }
-    pub fn mount_with_factory_and_motion(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        mut build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        motion: TreeMotionOptions,
-    ) -> Result<Self> {
-        let build = move |context: &BrowserTreeSvgBuildContext<'_>| {
-            build(&BrowserTreeBuildContext {
-                config: context.config,
-                source: context.source,
-                tree: context.tree,
-                activity: context.activity,
-            })
-        };
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            ordinary_program()?,
-            Box::new(build),
-            motion,
-            true,
-            Box::new(tree_motion_paint),
-            None,
-        )
-    }
     #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_svg_layers_and_motion(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        motion: TreeMotionOptions,
-    ) -> Result<Self> {
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            program,
-            Box::new(layout),
-            motion,
-            false,
-            Box::new(tree_motion_paint),
-            None,
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_motion_and_animated_components<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        motion: TreeMotionOptions,
-        widgets: BrowserTreeWidgetOptions,
-        mut factory: impl FnMut(BrowserTreeAnimatedWidgetContext) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        let factory: AnimatedFactory = Box::new(move |context| Ok(Box::new(factory(context)?)));
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            ordinary_program()?,
-            Box::new(layout),
-            motion,
-            true,
-            Box::new(tree_motion_paint),
-            Some((widgets, factory)),
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_svg_layers_motion_and_animated_components<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        motion: TreeMotionOptions,
-        widgets: BrowserTreeWidgetOptions,
-        factory: impl FnMut(BrowserTreeAnimatedWidgetContext) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        Self::mount_with_factory_svg_layers_motion_and_animated_components(
-            root, source, config, options, program, layout, motion, widgets, factory,
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_motion_renderer_and_animated_components<W: glory::Widget + 'static>(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        build: impl FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        motion: TreeMotionOptions,
-        renderer: impl FnMut(&TreeMotionFrame) -> Result<TreeMotionPaintFrame> + 'static,
-        widgets: BrowserTreeWidgetOptions,
-        mut factory: impl FnMut(BrowserTreeAnimatedWidgetContext) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        let factory: AnimatedFactory = Box::new(move |context| Ok(Box::new(factory(context)?)));
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            program,
-            Box::new(build),
-            motion,
-            false,
-            Box::new(renderer),
-            Some((widgets, factory)),
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_factory_svg_layers_motion_and_animated_components<
-        W: glory::Widget + 'static,
-    >(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        build: impl FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        motion: TreeMotionOptions,
-        widgets: BrowserTreeWidgetOptions,
-        mut factory: impl FnMut(BrowserTreeAnimatedWidgetContext) -> Result<W> + 'static,
-    ) -> Result<Self> {
-        let factory: AnimatedFactory = Box::new(move |context| Ok(Box::new(factory(context)?)));
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            program,
-            Box::new(build),
-            motion,
-            false,
-            Box::new(tree_motion_paint),
-            Some((widgets, factory)),
-        )
-    }
-    /// An explicit per-frame native presenter supports edited source geometry.
-    /// Its result must retain this exact immutable numeric motion snapshot.
-    #[allow(clippy::too_many_arguments)]
-    pub fn mount_with_motion_renderer(
-        root: Element,
-        source: Vec<HierarchyDatum>,
-        config: ChartConfig,
-        options: BrowserTreeOptions,
-        program: BrowserTreeSvgProgram,
-        build: impl FnMut(&BrowserTreeSvgBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
-        motion: TreeMotionOptions,
-        renderer: impl FnMut(&TreeMotionFrame) -> Result<TreeMotionPaintFrame> + 'static,
-    ) -> Result<Self> {
-        Self::mount_motion_inner(
-            root,
-            source,
-            config,
-            options,
-            program,
-            Box::new(build),
-            motion,
-            false,
-            Box::new(renderer),
-            None,
-        )
-    }
-    #[allow(clippy::too_many_arguments)]
-    fn mount_motion_inner(
+    pub(super) fn mount_motion_inner(
         root: Element,
         source: Vec<HierarchyDatum>,
         config: ChartConfig,

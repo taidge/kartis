@@ -55,11 +55,12 @@ new revision. Node and link roles are both Mark frames. All roles share one
 prepare/commit transaction; factory/build/placement/paint errors
 before adoption preserve the old accepted frame and child data.
 
-BrowserTree's `mount_with_components` and `mount_with_factory_and_components`
-connect all three roles to the existing owner and activity transaction. Placement
+Use `BrowserTree::builder(...).with_components(...)` to connect all three roles
+to the existing owner and activity transaction. Use `.with_factory(...)` to
+customize the layout. Placement
 receives `TreeActivityComponentContext`; the component factory receives
 `SceneWidgetCompositionContext<TreeActivityComponentData>`. Label activity is its
-source node's activity. The older `mount_with_widgets` API remains available.
+source node's activity. Use `.with_widgets(...)` for node and link widgets.
 
 Measurements describe the component's local box. To fill that box with a button,
 set its root to `Display::Block` and its width/height to `Length::Percent(100.)`.

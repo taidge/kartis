@@ -651,23 +651,23 @@ pub fn tree_link_tooltip_mount(key: &str, profile: u8) -> std::result::Result<()
         build(&b, c.config, c.source, c.tree, c.activity, Some(c.layers))
     };
     let mounted = if profile == 2 || profile == 3 {
-        BrowserTree::mount_with_factory_and_svg_layers_and_components(
-            root.clone(),
-            raw(0),
-            config(),
-            opts,
-            program(m.clone(), 0).map_err(js)?,
-            literal,
-            BrowserTreeWidgetOptions {
-                source_ordered: true,
-                revision: 0,
-                replace_ink: false,
-            },
-            placement(m.clone()),
-            source_factory(m.clone()),
-        )
+        BrowserTree::builder(raw(0), config(), opts)
+            .svg_layers(program(m.clone(), 0).map_err(js)?)
+            .with_factory(literal)
+            .with_components(
+                BrowserTreeWidgetOptions {
+                    source_ordered: true,
+                    revision: 0,
+                    replace_ink: false,
+                },
+                placement(m.clone()),
+                source_factory(m.clone()),
+            )
+            .mount(root.clone())
     } else {
-        BrowserTree::mount_with_factory(root.clone(), raw(0), config(), opts, ordinary)
+        BrowserTree::builder(raw(0), config(), opts)
+            .with_factory(ordinary)
+            .mount(root.clone())
     };
     let owner = match mounted {
         Ok(owner) => owner,

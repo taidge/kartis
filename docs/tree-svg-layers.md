@@ -84,16 +84,17 @@ this scheduling contract.
 
 ## Browser owner and source components
 
-Use `BrowserTree::mount_with_svg_layers` or
-`mount_with_factory_and_svg_layers`; change an existing program through
+Mount with `BrowserTree::builder(source, config, options).svg_layers(program).mount(root)?`.
+A layout factory set before `.svg_layers(program)` is retained. To use layer
+metadata such as `layers` and `labels_required`, set `.with_factory(...)` on the
+SVG builder. Change an existing program through
 `BrowserTreeHandle::set_svg_program`. `svg_layer_frame(key)` reads the accepted
 frame of any declared builtin or custom occurrence, without creating a child
 component for a builtin. The renderer must be SVG with controlled highlighting,
 transformed source Geometry picking, no crosshair/editable brush, and no forced
 animation.
 
-`mount_with_factory_and_svg_layers_and_components` also supports existing
-Node/Link/Label Widgets with `source_ordered: true`. Every occurrence has a
+The SVG builder's `.with_components(...)` supports existing Node/Link/Label Widgets with `source_ordered: true`. Every occurrence has a
 full-Scene foreignObject carrier. Pure builtins contain native SVG views; a
 builtin containing source components interleaves native SVG runs and Widgets
 in source order. Repeated builtins have independent component instances. Custom

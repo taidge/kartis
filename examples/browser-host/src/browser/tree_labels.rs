@@ -408,20 +408,19 @@ pub fn tree_labels_mount(
             BrowserTreePicking::Nearest { distance: 1e6 }
         },
     };
-    let owner = match BrowserTree::mount_with_factory_and_components(
-        root.clone(),
-        source(0),
-        model::config(720.),
-        browser,
-        build,
-        BrowserTreeWidgetOptions {
-            revision: 0,
-            replace_ink: true,
-            source_ordered: ordered,
-        },
-        choose,
-        factory,
-    ) {
+    let owner = match BrowserTree::builder(source(0), model::config(720.), browser)
+        .with_factory(build)
+        .with_components(
+            BrowserTreeWidgetOptions {
+                revision: 0,
+                replace_ink: true,
+                source_ordered: ordered,
+            },
+            choose,
+            factory,
+        )
+        .mount(root.clone())
+    {
         Ok(o) => o,
         Err(e) => {
             root.remove();

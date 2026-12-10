@@ -51,7 +51,8 @@ polar 方法。
 
 在 iframe 中使用时，请在该 iframe 内初始化 Kartis WASM 模块，并挂载到它自己的文档。浏览器绑定使用加载模块的窗口所提供的 DOM 构造器。Canvas 从首帧起就按挂载窗口的设备像素比绘制。
 
-`BrowserTree::mount_with_canvas` 将 `BrowserTreeCanvasProgram` 与布局构造器分别保留。
+使用 `BrowserTree::builder(source, config, options).canvas(program).mount(root)?` 挂载。
+Canvas 挂载将 `BrowserTreeCanvasProgram` 与布局构造器分别保留。
 工厂和类型化组件变体可将权威活动构造器与同一绘制程序结合。`refresh` 重算显式候选；
 即使 Scene 未变，`set_canvas_program` 也能更换回调和层并形成新画面。
 
