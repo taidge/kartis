@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+#[cfg(feature = "text-wrap")]
 use kartis::text_wrap::*;
 use kartis::*;
 
