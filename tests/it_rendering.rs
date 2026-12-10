@@ -48,8 +48,11 @@ mod text_whitespace;
 mod text_whitespace_pipeline;
 mod text_whitespace_render;
 mod text_whitespace_semantic;
+#[cfg(feature = "text-wrap")]
 mod text_wrap;
+#[cfg(feature = "text-wrap")]
 mod text_wrap_audit;
+#[cfg(all(feature = "raster", feature = "text-wrap"))]
 mod text_wrap_raster;
 mod typography;
 mod typography_fonts;

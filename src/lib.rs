@@ -458,6 +458,7 @@ pub use waffle_layout::{
 };
 pub mod scene;
 pub mod specialized;
+#[cfg(feature = "text-wrap")]
 pub mod text_wrap;
 pub use sankey_styles::{
     SankeyLabelOrientation, SankeyLabelPosition, SankeyLabelStyle, SankeyLinkColor,

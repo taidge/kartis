@@ -1,4 +1,4 @@
-//! Export shared, real-font line wrapping; requires raster and geojson.
+//! Export shared, real-font line wrapping; requires `raster` and `text-wrap`.
 use std::fmt::Write;
 use std::path::PathBuf;
 

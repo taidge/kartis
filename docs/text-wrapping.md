@@ -2,17 +2,18 @@
 
 [简体中文](text-wrapping.zh-CN.md)
 
-These APIs are available in Kartis 0.2.0.
+These APIs are opt-in behind the `text-wrap` Cargo feature (not enabled by default)
+and live under `kartis::text_wrap`.
 Wrapping is a Rust extension over Nivo's ordinary single-line SVG/Canvas text;
 it does not implement a full CSS text layout or UAX #14 line-breaking engine.
 
-`wrap_label` accepts a label, resolved font, `TextWrapOptions`, and a borrowed
-real-measurement callback. `wrap_scene_label` replaces one Scene label only
+`text_wrap::wrap_label` accepts a label, resolved font, `text_wrap::TextWrapOptions`, and a borrowed
+real-measurement callback. `text_wrap::wrap_scene_label` replaces one Scene label only
 after measuring and validating the entire candidate. Both return
-`WrappedLabelLines`, including each ordinary drawable label, its bound
+`text_wrap::WrappedLabelLines`, including each ordinary drawable label, its bound
 measurement, and whether the selected overflow policy truncated the source.
 
-With the `raster` feature, `FontRegistry::wrap_label` and
+When both `raster` and `text-wrap` features are enabled, `FontRegistry::wrap_label` and
 `FontRegistry::wrap_scene_label` provide those measurements using actual
 OpenType shaping and font bytes. Their final argument is `MissingGlyphPolicy`.
 For example, after registering and binding the supplied font faces:
@@ -20,6 +21,7 @@ For example, after registering and binding the supplied font faces:
 ```rust
 # use kartis::*;
 # use kartis::render::raster::*;
+# use kartis::text_wrap::{TextWrapOptions, TextWrapOverflow};
 # fn apply(scene: &mut Scene, fonts: &FontRegistry) -> Result<()> {
 let options = TextWrapOptions {
     max_width: 120.,

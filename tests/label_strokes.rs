@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use glory::render::GraphicStroke;
 use kartis::render::{Canvas, draw, to_svg};
+#[cfg(feature = "text-wrap")]
 use kartis::text_wrap::*;
 use kartis::tree_motion_paint::tree_motion_paint;
 use kartis::*;
@@ -55,6 +56,7 @@ fn hidden_and_sparse_remap_preserve_only_the_correct_slots() {
     assert_eq!(typography.label_strokes, BTreeMap::from([(5, halo())]));
 }
 
+#[cfg(feature = "text-wrap")]
 #[test]
 fn wrapping_copies_stroke_to_each_line_and_shifts_later_slots() {
     let mut source = scene();

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+#[cfg(feature = "text-wrap")]
 use kartis::text_wrap::*;
 use kartis::*;
 
@@ -57,6 +58,7 @@ fn sparse_modes_validate_remap_and_keep_legacy_export() {
     assert!(scene.validate().is_err());
 }
 
+#[cfg(feature = "text-wrap")]
 #[test]
 fn wrapping_sets_preserve_and_remaps_existing_modes_transactionally() {
     let mut scene = ChartConfig::default().scene().unwrap();
