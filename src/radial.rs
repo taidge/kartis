@@ -137,7 +137,6 @@ fn datum_mark(d: &RadialDatum, geometry: Geometry, c: &ChartConfig, i: usize) ->
     m
 }
 
-#[path = "pie_styles.rs"]
 mod pie_styles;
 pub(crate) use pie_styles::rounded_sector as legacy_pie_sector;
 pub use pie_styles::*;
@@ -545,7 +544,6 @@ pub struct RadarSeries {
     pub label: String,
     pub values: Vec<f64>,
 }
-#[path = "radar_styles.rs"]
 mod radar_styles;
 pub use radar_styles::*;
 impl RadarSeries {
@@ -1612,10 +1610,8 @@ pub enum TreeOrientation {
     BottomToTop,
     Radial,
 }
-#[path = "tree_styles.rs"]
 mod tree_styles;
 pub use tree_styles::*;
-#[path = "tree_layout.rs"]
 mod tree_layout;
 pub use tree_layout::*;
 #[derive(Clone, Debug, PartialEq)]

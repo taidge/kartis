@@ -6,15 +6,10 @@ use glory::Bond;
 
 use super::*;
 
-#[path = "waffle_data.rs"]
 mod data;
-#[path = "waffle_events.rs"]
 mod events;
-#[path = "waffle_layers.rs"]
 mod layers;
-#[path = "waffle_stage.rs"]
 mod stage;
-#[path = "waffle_tooltip.rs"]
 mod tooltip;
 use data::SourceEnvelope;
 pub use data::*;

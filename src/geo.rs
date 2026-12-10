@@ -22,9 +22,7 @@ const PRECISION: f64 = PI / 90.;
 const MERCATOR_LIMIT: f64 = 1.4844222297453324;
 const MAX_POINTS: usize = 100_000;
 
-#[path = "geo/hemisphere.rs"]
 mod hemisphere;
-#[path = "geo_symbols.rs"]
 mod symbols;
 pub use symbols::*;
 mod path;

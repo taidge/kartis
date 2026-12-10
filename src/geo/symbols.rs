@@ -13,7 +13,6 @@ use crate::{
     Theme, ValueFormat,
 };
 
-#[path = "geo/symbol_clip.rs"]
 mod disk_clip;
 
 pub const MAX_GEO_SYMBOLS: usize = 10_000;

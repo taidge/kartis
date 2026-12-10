@@ -9,7 +9,6 @@ use crate::network_glyphs::{
     NetworkGlyphOptions, NetworkLinkContext, NetworkLinkGeometry,
     network_glyph_layout_with_link_factory, pick_network_glyph_node,
 };
-#[path = "network_widgets.rs"]
 mod widgets;
 pub use widgets::{BrowserNetworkNodeWidgetOptions, BrowserNetworkWidgetOptions};
 use widgets::{NodeWidgetMount, NodeWidgets, PublishingData, RenderedFrame};
