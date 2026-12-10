@@ -86,9 +86,16 @@ try{for(const[name,engine,options]of engines){const browser=await bounded('launc
       // primitives, not through Kartis or a pre-rasterized SVG image.
       const canvas=document.createElement('canvas');canvas.width=width*dpr;canvas.height=240*dpr;canvas.style.cssText='display:block;width:100%;height:100%';const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
       const number=(e,key,fallback=0,extent=1)=>{const v=e.getAttribute(key);return v===null?fallback:v.endsWith('%')?parseFloat(v)*extent/100:Number(v);};
+      const clipRects=new Map();
+      for(const cp of vector.querySelectorAll('defs > clipPath')){
+       const r=cp.children.length===1&&cp.firstElementChild.localName==='rect'?cp.firstElementChild:null;
+       if(!r)throw Error('unexpected source reference defs');
+       clipRects.set(cp.id,[number(r,'x'),number(r,'y'),number(r,'width',0,width),number(r,'height',0,240)]);
+      }
       function paint(e,isRoot=false){ctx.save();const tag=e.localName;
-       if(['title','desc','defs'].includes(tag)){if(tag==='defs'&&e.children.length)throw Error('unexpected source reference defs');ctx.restore();return;}
+       if(['title','desc','defs'].includes(tag)){if(tag==='defs'&&[...e.children].some(c=>c.localName!=='clipPath'))throw Error('unexpected source reference defs');ctx.restore();return;}
        if(e.hasAttribute('transform'))throw Error('source reference profile requires untransformed exported primitives');
+       if(e.hasAttribute('clip-path')){const m=e.getAttribute('clip-path').match(/^url\(#([^)]+)\)$/),rect=m&&clipRects.get(m[1]);if(!rect)throw Error('unexpected source reference clip-path');ctx.beginPath();ctx.rect(...rect);ctx.clip();}
        if(e.hasAttribute('opacity'))ctx.globalAlpha*=Number(e.getAttribute('opacity'));
        if(e.hasAttribute('fill'))ctx.fillStyle=e.getAttribute('fill');
        if(tag==='svg'&&!isRoot){const x=number(e,'x'),y=number(e,'y'),w=number(e,'width'),h=number(e,'height'),v=e.getAttribute('viewBox').split(/\s+/).map(Number);ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.scale(w/v[2],h/v[3]);ctx.translate(-v[0],-v[1]);}

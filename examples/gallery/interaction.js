@@ -4,12 +4,14 @@ document.querySelectorAll('article').forEach(card=>{
   const svg=card.querySelector('svg'),canvas=card.querySelector('canvas');
   const status=card.querySelector('.status'),ctx=canvas.getContext('2d');
   const definitions=new Map([...svg.querySelectorAll('clipPath[id]')].map(def=>{
+    const rect=def.querySelector('rect');
+    if(rect)return[def.id,{box:['x','y','width','height'].map(k=>Number(rect.getAttribute(k)))}];
     const path=def.querySelector('path');
     return[def.id,{path:new Path2D(path.getAttribute('d')),rule:path.getAttribute('clip-rule')||'nonzero'}];
   }));
   const items=[...svg.querySelectorAll('path[data-id]')].map(el=>{
     const clips=[];
-    for(let parent=el.parentElement;parent&&parent!==svg;parent=parent.parentElement){
+    for(let parent=el;parent&&parent!==svg;parent=parent.parentElement){
       if(parent.localName==='svg'){
         const box=parent.getAttribute('viewBox').split(/[ ,]+/).map(Number);clips.push({box});
       }

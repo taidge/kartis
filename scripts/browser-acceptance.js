@@ -316,7 +316,7 @@
     const radarHollow=paths(hollow,'radar-point:'),radarWye=paths(wye,'radar-point:');
     const mainStar=mark(stars,'geo-symbol:4:main'),smallStar=mark(stars,'geo-symbol:5:small'),missingStar=mark(stars,'geo-symbol:7:missing');
     const mainTriangle=mark(globe,'geo-symbol:4:main'),partialTriangle=mark(globe,'geo-symbol:7:partial'),partialBox=partialTriangle.getBBox();
-    const clip=rootPath=>{const owner=rootPath.closest('[clip-path]');if(!owner)return null;const id=/url\(#([^)]*)\)/.exec(owner.getAttribute('clip-path'))?.[1];let svg=rootPath.ownerSVGElement;while(svg?.ownerSVGElement)svg=svg.ownerSVGElement;return id?svg.querySelector(`[id="${id}"]`):null;};
+    const clip=rootPath=>{const owner=rootPath.parentElement?.closest('[clip-path]');if(!owner)return null;const id=/url\(#([^)]*)\)/.exec(owner.getAttribute('clip-path'))?.[1];let svg=rootPath.ownerSVGElement;while(svg?.ownerSVGElement)svg=svg.ownerSVGElement;return id?svg.querySelector(`[id="${id}"]`):null;};
     // Firefox can return an empty box for non-rendered geometry in <defs>.
     // Measure the exact same path in its real outer SVG for every engine;
     // visibility:hidden keeps it unpainted while retaining geometry layout.
@@ -464,7 +464,7 @@
     const centroid=p=>{const v=vertices(p);return v.reduce((a,p)=>[a[0]+p[0]/v.length,a[1]+p[1]/v.length],[0,0]);};
     const area=p=>{const v=vertices(p);return Math.abs(v.reduce((s,p,i)=>{const q=v[(i+1)%v.length];return s+p[0]*q[1]-q[0]*p[1];},0)/2);};
     const at=(p,x,y)=>{const c=center(p);return close(c[0],x)&&close(c[1],y);};
-    const plotClip=p=>{const clip=p.ownerSVGElement;return clip?.ownerSVGElement&&close(Number(clip.getAttribute('x')),64)&&close(Number(clip.getAttribute('y')),32)&&close(Number(clip.getAttribute('width')),632)&&close(Number(clip.getAttribute('height')),316)&&clip.getAttribute('overflow')==='hidden';};
+    const plotClip=p=>{const c=p.getAttribute('clip-path'),m=c&&c.match(/^url\(#([^)]+)\)$/),r=m&&p.ownerSVGElement.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);return r&&close(Number(r.getAttribute('x')),64)&&close(Number(r.getAttribute('y')),32)&&close(Number(r.getAttribute('width')),632)&&close(Number(r.getAttribute('height')),316);};
     const defaults=svg('Scatter: default nine-pixel circles'),dynamic=svg('Scatter: dynamic diameter extrapolation'),stars=svg('Scatter: filled Star area and origins'),hollow=svg('Scatter: hollow Triangle centers'),utc=svg('Scatter: UTC and reversed value scale'),point=svg('Scatter: typed point X and Y');
     const sizes=[['North','a',8],['North','b',10],['North','c',20],['South','d',30],['South','e',40]];
     const positions=[['left',190.4],['center',380],['right',569.6]];

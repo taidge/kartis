@@ -260,7 +260,8 @@ fn shared_plot_clip_rects_emit_one_clip_path_without_nested_svg() {
     assert_eq!(svg.matches("<svg ").count(), 1);
     assert_eq!(svg.matches("<clipPath ").count(), 1);
     assert_eq!(
-        svg.matches("clip-path=\"url(#kartis-ns-shared-kartis-clip-r").count(),
+        svg.matches("clip-path=\"url(#kartis-ns-shared-kartis-clip-r")
+            .count(),
         10
     );
     assert!(svg.contains("<rect x=\"5\" y=\"6\" width=\"80\" height=\"50\"/>"));

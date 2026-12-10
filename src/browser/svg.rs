@@ -734,7 +734,12 @@ impl RetainedSvg {
                 .chain(scene.label_clips.values())
         };
         let mut needed_clips: BTreeSet<_> = clip_values().map(ClipPath::svg_id).collect();
-        needed_clips.extend(paint_marks.iter().filter_map(|m| m.clip).map(ClipRect::svg_id));
+        needed_clips.extend(
+            paint_marks
+                .iter()
+                .filter_map(|m| m.clip)
+                .map(ClipRect::svg_id),
+        );
         self.clips.retain(|id, node| {
             if needed_clips.contains(id) {
                 true
