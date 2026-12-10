@@ -70,6 +70,18 @@ fn paint_definition(paint: &FillPaint, namespace: &str, out: &mut String) {
     }
     write!(out, "</{tag}>").unwrap();
 }
+fn clip_rect_definition(clip: ClipRect, namespace: &str, out: &mut String) {
+    write!(
+        out,
+        "<clipPath id=\"{namespace}{}\" clipPathUnits=\"userSpaceOnUse\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath>",
+        clip.svg_id(),
+        clip.x,
+        clip.y,
+        clip.width,
+        clip.height,
+    )
+    .unwrap();
+}
 fn clip_definition(clip: &ClipPath, namespace: &str, out: &mut String) {
     write!(
         out,
@@ -240,6 +252,15 @@ fn to_svg_inner(
             clip_definition(clip, namespace, &mut out);
         }
     }
+    for clip in paint_marks.iter().filter_map(|m| m.clip) {
+        if clips.insert(clip.svg_id()) {
+            if !defs_open {
+                out.push_str("<defs>");
+                defs_open = true;
+            }
+            clip_rect_definition(clip, namespace, &mut out);
+        }
+    }
     let mut paints = std::collections::BTreeSet::new();
     for paint in paint_marks.iter().filter_map(|m| m.fill_paint.as_ref()) {
         if paints.insert(paint.svg_id()) {
@@ -281,9 +302,6 @@ fn to_svg_inner(
                 if let Some(clip) = &mark.clip_path {
                     write!(out, "<g clip-path=\"url(#{namespace}{})\">", clip.svg_id()).unwrap();
                 }
-                if let Some(c) = mark.clip {
-                    write!(out,"<svg x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" viewBox=\"{} {} {} {}\" overflow=\"hidden\">",c.x,c.y,c.width,c.height,c.x,c.y,c.width,c.height).expect("String write");
-                }
                 let fill = mark
                     .fill_paint
                     .as_ref()
@@ -318,6 +336,9 @@ fn to_svg_inner(
                     fill, mark.opacity,
                 )
                 .expect("String write");
+                if let Some(c) = mark.clip {
+                    write!(out, " clip-path=\"url(#{namespace}{})\"", c.svg_id()).unwrap();
+                }
                 if let Some(stroke) = mark.stroke {
                     write!(
                         out,
@@ -348,9 +369,6 @@ fn to_svg_inner(
                 }
                 write!(out, "><title>{}</title></path>", escape(&mark.label))
                     .expect("String write");
-                if mark.clip.is_some() {
-                    out.push_str("</svg>");
-                }
                 if mark.clip_path.is_some() {
                     out.push_str("</g>");
                 }

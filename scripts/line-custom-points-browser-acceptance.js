@@ -98,9 +98,14 @@
         assert((await pointer(renderer, points.inside)).current?.id === edge.id &&
           !(await pointer(renderer, points.clipped)).current, renderer + ': wrong plot clip');
       }
-      assert(await path.evaluate((node, raw) => node === window.lineCustomRetained &&
-        node.getAttribute('data-value') === String(raw) && node.getAttribute('fill') === 'none' &&
-        node.getAttribute('stroke-width') === '4' && node.parentElement.getAttribute('viewBox') === '60 20 200 200', number.y),
+      assert(await path.evaluate((node, raw) => {
+        const c = node.getAttribute('clip-path'), m = c && c.match(/^url\(#([^)]+)\)$/),
+          r = m && node.ownerSVGElement.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);
+        return node === window.lineCustomRetained &&
+          node.getAttribute('data-value') === String(raw) && node.getAttribute('fill') === 'none' &&
+          node.getAttribute('stroke-width') === '4' &&
+          r && `${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}` === '60 20 200 200';
+      }, number.y),
       'PointLine failed to retain the custom SVG node or update its raw value');
       phases.push({phase, ...proof});
     }

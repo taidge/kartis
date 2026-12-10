@@ -201,7 +201,13 @@ fn clip_path_rect_clip_namespaces_and_multi_subpath_remain_one_fill() {
     assert!(
         svg.contains("clip-rule=\"evenodd\"") && svg.contains("clip-path=\"url(#kartis-ns-single-")
     );
-    assert!(svg.contains("viewBox=\"5 6 80 50\"") && path(&svg).matches('M').count() == 2);
+    assert!(
+        svg.contains("<rect x=\"5\" y=\"6\" width=\"80\" height=\"50\"/>")
+            && path(&svg).contains("clip-path=\"url(#kartis-ns-single-kartis-clip-r")
+            && path(&svg).matches('M').count() == 2
+    );
+    assert_eq!(svg.matches("<svg ").count(), 1);
+    assert_eq!(svg.matches("<clipPath ").count(), 2);
     assert_eq!(s, original);
 }
 #[test]
@@ -234,4 +240,28 @@ fn invalid_scene_scope_is_not_reclassified_or_silently_repaired() {
         assert!(render::to_svg(&s).is_err());
         assert!(render::to_canvas_script(&s, "c").is_err());
     }
+}
+#[test]
+fn shared_plot_clip_rects_emit_one_clip_path_without_nested_svg() {
+    let mut s = scene();
+    let plot = ClipRect {
+        x: 5.,
+        y: 6.,
+        width: 80.,
+        height: 50.,
+    };
+    for i in 0..10 {
+        let mut m = mark();
+        m.id = format!("m-{i}");
+        m.clip = Some(plot);
+        s.marks.push(m);
+    }
+    let svg = render::to_svg_with_namespace(&s, "shared").unwrap();
+    assert_eq!(svg.matches("<svg ").count(), 1);
+    assert_eq!(svg.matches("<clipPath ").count(), 1);
+    assert_eq!(
+        svg.matches("clip-path=\"url(#kartis-ns-shared-kartis-clip-r").count(),
+        10
+    );
+    assert!(svg.contains("<rect x=\"5\" y=\"6\" width=\"80\" height=\"50\"/>"));
 }

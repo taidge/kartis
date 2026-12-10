@@ -95,10 +95,12 @@ fn svg_layers_wrap_both_clips_and_canvas_prepares_before_resizing() {
     let profile = MarkBlends::new(&scene, [("mixed", BlendMode::Multiply)]).unwrap();
     let svg = render::to_svg_with_namespace_and_blends(&scene, "plot", &profile).unwrap();
     let group = svg.find("<g style=\"mix-blend-mode:multiply\">").unwrap();
-    let mask = svg.find("<g clip-path=\"url(#kartis-ns-plot-").unwrap();
-    let clip = svg.find("<svg x=\"30\"").unwrap();
+    let mask = svg.find("<g clip-path=\"url(#kartis-ns-plot-kartis-clip-").unwrap();
     let ink = svg.find("<path data-id=\"mixed\"").unwrap();
-    assert!(group < mask && mask < clip && clip < ink);
+    assert!(group < mask && mask < ink);
+    assert!(svg[ink..].contains("clip-path=\"url(#kartis-ns-plot-kartis-clip-r"));
+    assert!(svg.contains("<rect x=\"30\""));
+    assert_eq!(svg.matches("<svg ").count(), 1);
     assert!(svg[..group].contains("isolation:isolate"));
     let script = render::to_canvas_script_with_blends(&scene, "plot", &profile).unwrap();
     let resize = script.find("canvas.width=").unwrap();

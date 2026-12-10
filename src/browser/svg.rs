@@ -175,6 +175,22 @@ fn gradient(document: &web_sys::Document, paint: &FillPaint, id: &str) -> Result
     }
     Ok(output)
 }
+fn clip_rect_definition(document: &web_sys::Document, clip: ClipRect, id: &str) -> Result<Element> {
+    let definition = node(document, "clipPath")?;
+    attr(&definition, "id", id)?;
+    attr(&definition, "clipPathUnits", "userSpaceOnUse")?;
+    let rect = node(document, "rect")?;
+    for (name, value) in [
+        ("x", clip.x),
+        ("y", clip.y),
+        ("width", clip.width),
+        ("height", clip.height),
+    ] {
+        attr(&rect, name, &value.to_string())?;
+    }
+    definition.append_child(&rect).map_err(host)?;
+    Ok(definition)
+}
 fn clip_definition(document: &web_sys::Document, clip: &ClipPath, id: &str) -> Result<Element> {
     let definition = node(document, "clipPath")?;
     attr(&definition, "id", id)?;
@@ -189,7 +205,6 @@ fn clip_definition(document: &web_sys::Document, clip: &ClipPath, id: &str) -> R
 struct MarkNode {
     path: Element,
     title: Element,
-    clip: Option<Element>,
     mask: Option<Element>,
     blend: Option<Element>,
     blend_mode: BlendMode,
@@ -203,7 +218,6 @@ impl MarkNode {
         Ok(Self {
             path,
             title,
-            clip: None,
             mask: None,
             blend: None,
             blend_mode: BlendMode::Normal,
@@ -214,11 +228,7 @@ impl MarkNode {
         self.blend.clone().unwrap_or_else(|| self.clipped())
     }
     fn clipped(&self) -> Element {
-        self.mask
-            .as_ref()
-            .or(self.clip.as_ref())
-            .unwrap_or(&self.path)
-            .clone()
+        self.mask.as_ref().unwrap_or(&self.path).clone()
     }
     fn patch(
         &mut self,
@@ -309,62 +319,30 @@ impl MarkNode {
         }
         if old.is_none_or(|old| old.clip != mark.clip) {
             if let Some(c) = mark.clip {
-                if self.clip.is_none() {
-                    let clip = node(document, "svg")?;
-                    attr(&clip, "overflow", "hidden")?;
-                    clip.append_child(&self.path).map_err(host)?;
-                    if let Some(mask) = &self.mask {
-                        mask.append_child(&clip).map_err(host)?;
-                    }
-                    self.clip = Some(clip);
-                }
-                let clip = self.clip.as_ref().unwrap();
-                ensure_child(clip, &self.path)?;
-                for (name, value) in [
-                    ("x", c.x),
-                    ("y", c.y),
-                    ("width", c.width),
-                    ("height", c.height),
-                ] {
-                    attr(clip, name, &value.to_string())?;
-                }
                 attr(
-                    clip,
-                    "viewBox",
-                    &format!("{} {} {} {}", c.x, c.y, c.width, c.height),
+                    &self.path,
+                    "clip-path",
+                    &format!("url(#{})", scoped(namespace, &c.svg_id())),
                 )?;
-            } else if let Some(clip) = self.clip.clone() {
-                // Keep the structural checkpoint until every fallible operation succeeds.
-                clip.remove_child(&self.path).map_err(host)?;
-                if let Some(mask) = &self.mask {
-                    mask.append_child(&self.path).map_err(host)?;
-                }
-                clip.remove();
-                self.clip = None;
+            } else {
+                unset(&self.path, "clip-path")?;
             }
         }
-        if old.is_none_or(|old| {
-            old.clip_path != mark.clip_path || old.clip.is_some() != mark.clip.is_some()
-        }) {
+        if old.is_none_or(|old| old.clip_path != mark.clip_path) {
             if let Some(clip) = &mark.clip_path {
                 if self.mask.is_none() {
                     let mask = node(document, "g")?;
-                    mask.append_child(self.clip.as_ref().unwrap_or(&self.path))
-                        .map_err(host)?;
+                    mask.append_child(&self.path).map_err(host)?;
                     self.mask = Some(mask);
                 }
-                ensure_child(
-                    self.mask.as_ref().unwrap(),
-                    self.clip.as_ref().unwrap_or(&self.path),
-                )?;
+                ensure_child(self.mask.as_ref().unwrap(), &self.path)?;
                 attr(
                     self.mask.as_ref().unwrap(),
                     "clip-path",
                     &format!("url(#{})", scoped(namespace, &clip.svg_id())),
                 )?;
             } else if let Some(mask) = self.mask.clone() {
-                mask.remove_child(self.clip.as_ref().unwrap_or(&self.path))
-                    .map_err(host)?;
+                mask.remove_child(&self.path).map_err(host)?;
                 mask.remove();
                 self.mask = None;
             }
@@ -755,7 +733,8 @@ impl RetainedSvg {
                 .filter_map(|m| m.clip_path.as_deref())
                 .chain(scene.label_clips.values())
         };
-        let needed_clips: BTreeSet<_> = clip_values().map(ClipPath::svg_id).collect();
+        let mut needed_clips: BTreeSet<_> = clip_values().map(ClipPath::svg_id).collect();
+        needed_clips.extend(paint_marks.iter().filter_map(|m| m.clip).map(ClipRect::svg_id));
         self.clips.retain(|id, node| {
             if needed_clips.contains(id) {
                 true
@@ -768,6 +747,15 @@ impl RetainedSvg {
             let id = clip.svg_id();
             if !self.clips.contains_key(&id) {
                 let definition = clip_definition(&document, clip, &scoped(&self.namespace, &id))?;
+                self.definitions.append_child(&definition).map_err(host)?;
+                self.clips.insert(id, definition);
+            }
+        }
+        for clip in paint_marks.iter().filter_map(|m| m.clip) {
+            let id = clip.svg_id();
+            if !self.clips.contains_key(&id) {
+                let definition =
+                    clip_rect_definition(&document, clip, &scoped(&self.namespace, &id))?;
                 self.definitions.append_child(&definition).map_err(host)?;
                 self.clips.insert(id, definition);
             }

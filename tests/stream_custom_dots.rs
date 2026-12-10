@@ -384,6 +384,7 @@ fn cpu_pixels_and_svg_preserve_the_custom_hole_and_plot_clip() {
     let svg = render::to_svg(&result.scene).unwrap();
     assert!(
         svg.contains("stroke-width=\"3\"")
-            && svg.contains("viewBox=\"11 13 200 160\" overflow=\"hidden\"")
+            && svg.contains("<rect x=\"11\" y=\"13\" width=\"200\" height=\"160\"/>")
+            && svg.contains("clip-path=\"url(#kartis-clip-r")
     );
 }
