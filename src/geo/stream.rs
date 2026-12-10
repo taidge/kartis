@@ -4,7 +4,6 @@
 use super::path::Sampler;
 use super::*;
 use crate::{ClipPath, ClipRule, DrawItem, StrokeDash, ValueFormat};
-#[path = "usa_stream.rs"]
 mod usa_stream;
 pub use usa_stream::*;
 

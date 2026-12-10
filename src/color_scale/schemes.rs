@@ -4,9 +4,7 @@
 //! data follow d3-scale-chromatic 3.1.0, d3-interpolate 3.0.1, and d3-color 3.1.0.
 //! The upstream ISC and ColorBrewer attribution is in the neighboring schemes
 //! directory. No JavaScript or runtime color table loading is required.
-#[path = "schemes/data.rs"]
 mod data;
-#[path = "schemes/trig.rs"]
 mod trig;
 
 use std::f64::consts::PI;

@@ -6,15 +6,10 @@ use glory::Bond;
 
 use super::{funnel_tooltip as tooltip, *};
 
-#[path = "funnel_data.rs"]
 mod data;
-#[path = "funnel_events.rs"]
 mod events;
-#[path = "funnel_layers.rs"]
 mod layers;
-#[path = "funnel_motion.rs"]
 mod motion;
-#[path = "funnel_stage.rs"]
 mod stage;
 pub use data::*;
 pub use events::{
