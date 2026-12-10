@@ -102,9 +102,7 @@ fn features() -> Vec<GeoFeature> {
         .collect()
 }
 fn map() -> ColorMappedGeoLayout {
-    choropleth_with_color_scale(
-        &config(),
-        &features(),
+    ChoroplethConfig::with_color_scale(
         &GeoMapOptions {
             fit: GeoFit::Data,
             border: None,
@@ -112,6 +110,7 @@ fn map() -> ColorMappedGeoLayout {
         },
         &colors(),
     )
+    .build(&config(), &features())
     .unwrap()
 }
 #[test]

@@ -114,15 +114,14 @@ fn source(phase: u8) -> Result<Source> {
                 ]]],
             })
             .collect::<Vec<_>>();
-        let layout = choropleth_with_color_scale(
-            &config,
-            &features,
+        let layout = ChoroplethConfig::with_color_scale(
             &GeoMapOptions {
                 fit: GeoFit::Data,
                 ..Default::default()
             },
             &colors,
-        )?;
+        )
+        .build(&config, &features)?;
         let target = layout.projection.project([-25., 5.])?.unwrap();
         (
             layout.scene,

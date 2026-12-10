@@ -3,6 +3,92 @@ use std::rc::Rc;
 
 use kartis::*;
 
+fn radar_layout_with_point_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    interaction: &RadarInteractionOptions,
+    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+) -> Result<RadarLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut factory)
+        .build(c, axes, data)
+}
+
+fn radar_layout_with_point_label_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    interaction: &RadarInteractionOptions,
+    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
+) -> Result<RadarLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_label_factory(&mut labels)
+        .build(c, axes, data)
+}
+
+fn radar_layout_with_point_and_label_factories(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    interaction: &RadarInteractionOptions,
+    mut geometry: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
+) -> Result<RadarLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut geometry)
+        .with_point_label_factory(&mut labels)
+        .build(c, axes, data)
+}
+
+fn radar_layout_with_value_scale_and_point_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    scale: &RadarValueScaleOptions,
+    interaction: &RadarInteractionOptions,
+    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+) -> Result<RadarScaledLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut factory)
+        .build_with_scale(c, axes, data, scale)
+}
+
+fn radar_layout_with_value_scale_and_point_label_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    scale: &RadarValueScaleOptions,
+    interaction: &RadarInteractionOptions,
+    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
+) -> Result<RadarScaledLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_label_factory(&mut labels)
+        .build_with_scale(c, axes, data, scale)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn radar_layout_with_value_scale_and_point_and_label_factories(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    scale: &RadarValueScaleOptions,
+    interaction: &RadarInteractionOptions,
+    mut geometry: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+    mut labels: impl FnMut(&RadarPointLabelContext<'_>) -> Result<String>,
+) -> Result<RadarScaledLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut geometry)
+        .with_point_label_factory(&mut labels)
+        .build_with_scale(c, axes, data, scale)
+}
+
 fn axes() -> [String; 3] {
     ["speed", "cost <&> Å café", "risk"].map(str::to_owned)
 }

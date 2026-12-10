@@ -1,6 +1,44 @@
 use glory::render::StrokeCap;
 use kartis::*;
 
+fn radar_layout_with_point_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    interaction: &RadarInteractionOptions,
+    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+) -> Result<RadarLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut factory)
+        .build(c, axes, data)
+}
+
+fn radar_layout_with_value_scale(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    scale: &RadarValueScaleOptions,
+    interaction: &RadarInteractionOptions,
+) -> Result<RadarScaledLayout> {
+    RadarLayoutSpec::new(layout, interaction).build_with_scale(c, axes, data, scale)
+}
+
+fn radar_layout_with_value_scale_and_point_factory(
+    c: &ChartConfig,
+    axes: &[String],
+    data: &[RadarSeries],
+    layout: &RadarLayoutOptions,
+    scale: &RadarValueScaleOptions,
+    interaction: &RadarInteractionOptions,
+    mut factory: impl FnMut(&RadarPointContext<'_>) -> Result<RadarPointGeometry>,
+) -> Result<RadarScaledLayout> {
+    RadarLayoutSpec::new(layout, interaction)
+        .with_point_factory(&mut factory)
+        .build_with_scale(c, axes, data, scale)
+}
+
 fn config() -> ChartConfig {
     ChartConfig {
         width: 200.,
