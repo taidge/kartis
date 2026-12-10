@@ -80,8 +80,12 @@ renderer 自身的外部副作用。不支持的方向与透明度组在调用�
 
 ## 浏览器调度与输入
 
-显式选择 `BrowserRenderer::Svg`，通过 `mount_with_motion`、
-`mount_with_factory_and_motion` 或 `mount_with_svg_layers_and_motion` 挂载。
+显式选择 `BrowserRenderer::Svg`，再用
+`BrowserTree::builder(source, config, options).motion(motion)?.mount(root)?` 挂载。
+使用显式 SVG 图层时，在同一个 builder 上调用
+`.svg_layers(program).with_motion(motion)?.mount(root)?`。
+两种切换都会保留已设置的布局工厂。动画 builder 也支持用 `.with_factory(...)`
+接收标准构建上下文，或用 `.with_svg_factory(...)` 接收 SVG 构建上下文。
 `BrowserTreeOptions::default()` 沿用通用图表的默认 renderer，因此 SVG 需明确选择。
 旧静态挂载保持原有契约，不支持事后启用自动 motion。
 
@@ -104,8 +108,8 @@ anchor 使用真实指针。plot 与隐藏 series 仍约束自动选择；最上
 
 ## Glory 组件与字面图层
 
-`mount_with_motion_and_animated_components` 或
-`mount_with_factory_svg_layers_motion_and_animated_components` 创建真实 Glory 组件。
+在动画 builder 上使用 `.with_animated_components(...)` 创建 Glory 组件。
+如果已配置静态控件或组件，两种动画切换都会返回错误。
 `BrowserTreeAnimatedWidgetContext` 提供候选 `initial` 及来自同一已采用快照的
 `frame`、`animated_props` 两个 Bond；构造期间两者为 `None`。应用使用类型化 Node／
 Link／Label 属性定位内容。宿主提供完整 Scene carrier、只应用一次 camera，并按固定
@@ -123,7 +127,7 @@ Bond 同时接收目标层数据与共享 motion；普通 `.custom` 保持目标
 与隐藏 series 更新保留现有组件。存活与候选 Scope 联合限额；宿主提交前失败恢复旧
 publication，Glory 延后 backend 写入失败沿用已提交错误报告边界。
 
-默认原生投影严格检查编辑过的几何。`mount_with_motion_renderer` 系列接收显式逐帧
+默认原生投影严格检查编辑过的几何。动画 builder 的 `.with_renderer(...)` 接收显式逐帧
 presenter，返回 paint 必须引用该候选的确切 `TreeMotionFrame`。普通入口在采用前拒绝
 非标准来源绘制顺序；字面 SVG program 可显式安排顺序。同一 owner 的数值时钟由各
 occurrence 共享，不为每层建立独立 React Spring 引擎。

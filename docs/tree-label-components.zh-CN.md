@@ -48,10 +48,10 @@ BrowserChart 提供 `mount_with_scene_widgets_composed`、
 节点、连线、标签共用 prepare/commit：采用前发生的工厂、构建、放置或绘制错误均保留
 原已接受帧和组件数据。
 
-BrowserTree 的 `mount_with_components` 和 `mount_with_factory_and_components`
-将三类角色接入现有所有者及活动事务。放置函数接收 `TreeActivityComponentContext`，
+用 `BrowserTree::builder(...).with_components(...)` 将三类角色接入现有所有者及活动事务。
+用 `.with_factory(...)` 自定义布局。放置函数接收 `TreeActivityComponentContext`，
 组件工厂接收 `SceneWidgetCompositionContext<TreeActivityComponentData>`。
-标签活动状态使用对应源节点的活动状态。旧 `mount_with_widgets` 入口仍可使用。
+标签活动状态使用对应源节点的活动状态。节点和连线控件可以使用 `.with_widgets(...)`。
 
 测量值描述组件的局部盒。按钮需要填满该盒时，将根设为 `Display::Block`，
 宽高设为 `Length::Percent(100.)`。inline 按钮参与文字行的基线排版，即使容器位置

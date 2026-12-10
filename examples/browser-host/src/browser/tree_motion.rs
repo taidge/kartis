@@ -257,6 +257,53 @@ fn program(m: Rc<Metrics>, repeat: bool) -> Result<BrowserTreeSvgProgram> {
         }))
     })
 }
+fn verify_mount_transitions(
+    root: &web_sys::Element,
+    mut options: BrowserTreeOptions,
+) -> kartis::Result<()> {
+    options.chart.motion = MotionPreference::Reduced;
+    let builder = || BrowserTree::builder(raw(0), config(0), options.clone());
+    let program = BrowserTreeSvgProgram::defaults;
+    let expected = ChartError("authored SVG layout factory rejection".into());
+    let rejected = builder()
+        .with_factory({
+            let expected = expected.clone();
+            move |_| Err(expected.clone())
+        })
+        .svg_layers(program())
+        .mount(root.clone())
+        .err();
+    if rejected != Some(expected) {
+        return Err(ChartError(format!(
+            "SVG transition lost its layout factory: {rejected:?}"
+        )));
+    }
+
+    let plain_motion = builder()
+        .with_widgets(
+            BrowserTreeWidgetOptions::default(),
+            |_| Ok(None),
+            |_| Ok(glory::ui::button()),
+        )
+        .motion(TreeMotionOptions::default());
+    let svg_motion = builder()
+        .svg_layers(program())
+        .with_components(
+            BrowserTreeWidgetOptions::default(),
+            |_| Ok(None),
+            |_| Ok(glory::ui::button()),
+        )
+        .with_motion(TreeMotionOptions::default());
+    for result in [plain_motion, svg_motion] {
+        if !result.is_err_and(|error| error.0.contains("with_animated_components")) {
+            return Err(ChartError(
+                "Tree motion transition must reject static components".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[wasm_bindgen]
 pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsValue> {
     let doc = web_sys::window().unwrap().document().unwrap();
@@ -274,9 +321,11 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
     options.chart.renderer = BrowserRenderer::Svg;
     options.picking = kartis::browser::BrowserTreePicking::Geometry;
     let owner = if profile == 0 {
+        verify_mount_transitions(&root, options.clone()).map_err(js)?;
         BrowserTree::builder(raw(0), config(0), options)
-            .motion(TreeMotionOptions::default())
             .with_factory(move |c| build(&authored, c.config, c.source, c.tree, c.activity, None))
+            .motion(TreeMotionOptions::default())
+            .map_err(js)?
             .mount(root.clone())
     } else if profile == 1 {
         let factory = m.clone();
@@ -293,6 +342,7 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                 )
             })
             .with_motion(TreeMotionOptions::default())
+            .map_err(js)?
             .with_animated_components(BrowserTreeWidgetOptions::default(), move |c| {
                 construct(factory.clone(), c)
             })
@@ -312,6 +362,7 @@ pub fn tree_motion_mount(key: &str, profile: u8) -> std::result::Result<(), JsVa
                 )
             })
             .with_motion(TreeMotionOptions::default())
+            .map_err(js)?
             .with_renderer(move |frame| {
                 rendered.renders.set(rendered.renders.get() + 1);
                 if rendered.fault.get() == 3 {

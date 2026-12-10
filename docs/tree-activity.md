@@ -223,8 +223,8 @@ silently reinterpret an old activity-index vector.
 ## Browser ownership
 
 `kartis::browser::BrowserTree` owns a BrowserChart and its current-node loop.
-Use `mount_with_factory` to create borrowed base/modifier functions inside its
-`BrowserTreeBuildContext` callback, or `mount_with_factory_and_widgets` for
+Use `BrowserTree::builder(...).with_factory(...)` to create borrowed base/modifier
+functions inside its `BrowserTreeBuildContext` callback. Add `.with_widgets(...)` for
 retained `TreeActivityWidgetData` children. `BrowserTreeWidgetOptions` controls
 revision, ink replacement and source ordering. Factory/build/paint failure keeps
 the accepted Scene, activity and retained child data together; a new revision

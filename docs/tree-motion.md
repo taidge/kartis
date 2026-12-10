@@ -102,8 +102,12 @@ from having animation properties.
 
 ## Browser scheduling and input
 
-Select `BrowserRenderer::Svg`, then mount with `mount_with_motion`,
-`mount_with_factory_and_motion` or `mount_with_svg_layers_and_motion`.
+Select `BrowserRenderer::Svg` and use
+`BrowserTree::builder(source, config, options).motion(motion)?.mount(root)?`.
+For literal layers, use `.svg_layers(program).with_motion(motion)?.mount(root)?`
+on the same builder. Both transitions retain the configured layout factory.
+The motion builder also accepts `.with_factory(...)` for the standard build
+context or `.with_svg_factory(...)` for the SVG build context.
 `BrowserTreeOptions::default()` selects the chart's general default renderer;
 the SVG choice is explicit. Existing static mounts retain their contract and
 reject enabling automatic motion later.
@@ -134,9 +138,9 @@ never receive automatic current-source input.
 
 ## Glory components and literal layers
 
-Use `mount_with_motion_and_animated_components` or
-`mount_with_factory_svg_layers_motion_and_animated_components` to construct real
-Glory components. `BrowserTreeAnimatedWidgetContext` provides tentative
+Use `.with_animated_components(...)` on the motion builder to construct Glory
+components. Both motion transitions return an error if static widgets or
+components have already been configured. `BrowserTreeAnimatedWidgetContext` provides tentative
 `initial` data and two Bonds, `frame` and `animated_props`, derived from one
 adopted snapshot. They start at `None` during construction. The application
 positions its content with the typed Node, Link or Label properties. The host
@@ -163,7 +167,7 @@ admission; owned precommit failures restore the prior publication. Deferred
 Glory backend failures retain the existing postcommit reporting boundary.
 
 Default native projection is deliberately strict about edited geometry. The
-`mount_with_motion_renderer` variants accept an explicit per-frame presenter,
+motion builder's `.with_renderer(...)` accepts an explicit per-frame presenter
 whose returned paint must reference that exact candidate `TreeMotionFrame`.
 Ordinary mounts reject noncanonical source draw order before adoption; literal
 SVG programs provide explicit ordering. Numerical properties share one owner

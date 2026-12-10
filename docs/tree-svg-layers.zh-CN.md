@@ -46,9 +46,11 @@ fn program<W: Widget + 'static>(
 
 ## 浏览器 owner 与来源组件
 
-使用 `BrowserTree::mount_with_svg_layers` 或 `mount_with_factory_and_svg_layers` 挂载；通过 `BrowserTreeHandle::set_svg_program` 更换程序，通过 `svg_layer_frame(key)` 读取任一已声明内建／自定义 occurrence 的已接受帧，读取内建层不创建额外子组件。要求 SVG renderer、受控高亮、Transform 视图下的来源 Geometry picking，不支持 crosshair、editable brush 或强制动画。
+使用 `BrowserTree::builder(source, config, options).svg_layers(program).mount(root)?` 挂载。
+在 `.svg_layers(program)` 前设置的布局工厂会保留。需要读取 `layers` 或 `labels_required` 时，在 SVG builder 上调用 `.with_factory(...)`。
+通过 `BrowserTreeHandle::set_svg_program` 更换程序，通过 `svg_layer_frame(key)` 读取任一已声明内建／自定义 occurrence 的已接受帧，读取内建层不创建额外子组件。要求 SVG renderer、受控高亮、Transform 视图下的来源 Geometry picking，不支持 crosshair、editable brush 或强制动画。
 
-`mount_with_factory_and_svg_layers_and_components` 还能组合现有 Node/Link/Label Widgets，要求 `source_ordered: true`。每个 occurrence 都使用覆盖完整 Scene 的 foreignObject 承载容器；普通内建层包含原生 SVG 视图，含来源组件的内建层将原生 SVG 绘制段与 Widget 按来源顺序交错，重复内建层拥有独立组件实例。自定义内容在固定的 viewport 绘图区裁剪内使用 HTML 相机，应用盒子与坐标继续以绘图区为基准。标签不拦截输入；真实绘制的装饰边即使没有规范节点控件，也能遮挡下方自定义子树的输入。
+SVG builder 的 `.with_components(...)` 可以组合现有 Node/Link/Label Widgets，要求 `source_ordered: true`。每个 occurrence 都使用覆盖完整 Scene 的 foreignObject 承载容器；普通内建层包含原生 SVG 视图，含来源组件的内建层将原生 SVG 绘制段与 Widget 按来源顺序交错，重复内建层拥有独立组件实例。自定义内容在固定的 viewport 绘图区裁剪内使用 HTML 相机，应用盒子与坐标继续以绘图区为基准。标签不拦截输入；真实绘制的装饰边即使没有规范节点控件，也能遮挡下方自定义子树的输入。
 
 ## 输入与当前节点
 

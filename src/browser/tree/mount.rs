@@ -12,6 +12,17 @@ use super::*;
 use crate::browser::tree_animated_widgets::AnimatedFactory;
 use crate::tree_motion_paint::{TreeMotionPaintFrame, tree_motion_paint};
 
+fn adapt_layout_factory(mut build: Box<Builder>) -> Box<MotionSourceBuilder> {
+    Box::new(move |context| {
+        build(&BrowserTreeBuildContext {
+            config: context.config,
+            source: context.source,
+            tree: context.tree,
+            activity: context.activity,
+        })
+    })
+}
+
 /// Typed configuration for mounting a standard `BrowserTree`, or transitioning
 /// into a backend-specific Canvas, SVG-layer, or SVG-motion mount.
 pub struct BrowserTreeMount {
@@ -82,40 +93,38 @@ impl BrowserTreeMount {
         }
     }
 
-    /// Transition to an SVG-layer mount accepting a typed `BrowserTreeSvgProgram`.
+    /// Transition to an SVG-layer mount, retaining the configured layout factory.
+    /// Set [BrowserTreeSvgMount::with_factory] to use the SVG program's layer metadata.
     pub fn svg_layers(self, program: BrowserTreeSvgProgram) -> BrowserTreeSvgMount {
         BrowserTreeSvgMount {
             source: self.source,
             config: self.config,
             options: self.options,
-            build: None,
+            build: self.build.map(adapt_layout_factory),
             components: self.components,
             program,
         }
     }
 
     /// Transition to an SVG-motion mount with automatic or manual motion clock.
-    pub fn motion(self, motion: TreeMotionOptions) -> BrowserTreeMotionMount {
-        let build = self.build.map(|mut build| -> Box<MotionSourceBuilder> {
-            Box::new(move |context: &BrowserTreeSvgBuildContext<'_>| {
-                build(&BrowserTreeBuildContext {
-                    config: context.config,
-                    source: context.source,
-                    tree: context.tree,
-                    activity: context.activity,
-                })
-            })
-        });
-        BrowserTreeMotionMount {
+    ///
+    /// Returns an error if static widgets or components have already been configured.
+    /// Configure animated components on the returned motion builder.
+    pub fn motion(self, motion: TreeMotionOptions) -> Result<BrowserTreeMotionMount> {
+        scene::ensure(
+            self.components.is_none(),
+            "Tree motion only supports animated component configuration via with_animated_components",
+        )?;
+        Ok(BrowserTreeMotionMount {
             source: self.source,
             config: self.config,
             options: self.options,
             program: None,
-            build,
+            build: self.build.map(adapt_layout_factory),
             motion,
             renderer: None,
             animated_widgets: None,
-        }
+        })
     }
 
     pub fn mount(self, root: Element) -> Result<BrowserTree> {
@@ -210,8 +219,15 @@ impl BrowserTreeSvgMount {
     }
 
     /// Upgrade this SVG-layer mount into an animated SVG-motion mount.
-    pub fn with_motion(self, motion: TreeMotionOptions) -> BrowserTreeMotionMount {
-        BrowserTreeMotionMount {
+    ///
+    /// Returns an error if static components have already been configured.
+    /// Configure animated components on the returned motion builder.
+    pub fn with_motion(self, motion: TreeMotionOptions) -> Result<BrowserTreeMotionMount> {
+        scene::ensure(
+            self.components.is_none(),
+            "Tree motion only supports animated component configuration via with_animated_components",
+        )?;
+        Ok(BrowserTreeMotionMount {
             source: self.source,
             config: self.config,
             options: self.options,
@@ -220,7 +236,7 @@ impl BrowserTreeSvgMount {
             motion,
             renderer: None,
             animated_widgets: None,
-        }
+        })
     }
 
     pub fn mount(self, root: Element) -> Result<BrowserTree> {
@@ -253,16 +269,9 @@ pub struct BrowserTreeMotionMount {
 impl BrowserTreeMotionMount {
     pub fn with_factory(
         mut self,
-        mut build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
+        build: impl FnMut(&BrowserTreeBuildContext<'_>) -> Result<TreeActivityLayout> + 'static,
     ) -> Self {
-        self.build = Some(Box::new(move |context: &BrowserTreeSvgBuildContext<'_>| {
-            build(&BrowserTreeBuildContext {
-                config: context.config,
-                source: context.source,
-                tree: context.tree,
-                activity: context.activity,
-            })
-        }));
+        self.build = Some(adapt_layout_factory(Box::new(build)));
         self
     }
 
