@@ -12,6 +12,7 @@ mod font_selection;
 mod text_runs;
 mod vertical;
 mod vertical_data;
+#[cfg(feature = "text-wrap")]
 mod wrapping;
 use std::collections::BTreeMap;
 use std::sync::Arc;

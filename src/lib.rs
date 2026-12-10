@@ -164,7 +164,9 @@ pub use sunburst_layout::*;
 pub mod waffle_layout;
 pub use waffle_layout::*;
 pub mod scene;
+#[cfg(feature = "text-wrap")]
 pub mod text_wrap;
+#[cfg(feature = "text-wrap")]
 pub use text_wrap::*;
 pub mod specialized;
 pub use sankey_styles::*;

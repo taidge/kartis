@@ -53,6 +53,7 @@ fn hidden_and_sparse_remap_preserve_only_the_correct_slots() {
     assert_eq!(typography.label_strokes, BTreeMap::from([(5, halo())]));
 }
 
+#[cfg(feature = "text-wrap")]
 #[test]
 fn wrapping_copies_stroke_to_each_line_and_shifts_later_slots() {
     let mut source = scene();

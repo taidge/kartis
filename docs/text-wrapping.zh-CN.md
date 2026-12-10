@@ -2,21 +2,22 @@
 
 [English](text-wrapping.md)
 
-这些 API 自 Kartis 0.2.0 提供。
+这些 API 通过独立的 `text-wrap` Cargo 特性按需启用（默认不开启），正式入口位于 `kartis::text_wrap`。
 自动折行属于 Rust 扩展；原 Nivo 的普通 SVG/Canvas 文字仍是单行入口。
 本实现不等于完整 CSS 排版或完整 UAX #14 断行。
 
-`wrap_label` 接收 Label、解析后的字体、`TextWrapOptions` 和借用的真实测量回调。
-`wrap_scene_label` 仅在整份候选测量、重建并校验成功后替换一个 Scene 标签。
-返回的 `WrappedLabelLines` 包含可直接绘制的各行 Label、绑定原请求的度量及截断状态。
+`text_wrap::wrap_label` 接收 Label、解析后的字体、`text_wrap::TextWrapOptions` 和借用的真实测量回调。
+`text_wrap::wrap_scene_label` 仅在整份候选测量、重建并校验成功后替换一个 Scene 标签。
+返回的 `text_wrap::WrappedLabelLines` 包含可直接绘制的各行 Label、绑定原请求的度量及截断状态。
 
-启用 `raster` 后，`FontRegistry::wrap_label` 和
+同时启用 `raster` 与 `text-wrap` 后，`FontRegistry::wrap_label` 和
 `FontRegistry::wrap_scene_label` 使用实际字体字节和 OpenType shaping 测量；最后一个参数
 是 `MissingGlyphPolicy`。注册、绑定所需字体后可以执行：
 
 ```rust
 # use kartis::*;
 # use kartis::render::raster::*;
+# use kartis::text_wrap::{TextWrapOptions, TextWrapOverflow};
 # fn apply(scene: &mut Scene, fonts: &FontRegistry) -> Result<()> {
 let options = TextWrapOptions {
     max_width: 120.,
