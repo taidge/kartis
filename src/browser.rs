@@ -120,11 +120,13 @@ pub use tree_animated_widgets::{
     BrowserTreeAnimatedWidgetContext, BrowserTreeAnimatedWidgetData,
     BrowserTreeAnimatedWidgetFrame, TreeMotionWidgetProps,
 };
+mod lifecycle;
+mod tooltip_panel;
 mod tree_canvas_frame;
+mod tree_host;
 mod tree_svg_frame;
 mod tree_svg_layers;
 mod tree_tooltip_host;
-mod tree_tooltip_panel;
 pub use tree::{
     BrowserTree, BrowserTreeBuildContext, BrowserTreeCanvasProgram, BrowserTreeDoubleClickBehavior,
     BrowserTreeHandle, BrowserTreeLinkMouseEvent, BrowserTreeLinkMouseHandlers,
@@ -168,6 +170,8 @@ fn client_coordinates(event: &web_sys::MouseEvent) -> (f64, f64) {
 }
 type EventCallback = Box<dyn FnMut(BrowserEvent)>;
 type LayoutCallback = Box<dyn FnMut(f64, f64) -> Result<SceneInteraction>>;
+use lifecycle::{Listener, RafSlot, ResizeGuard};
+use tree_host::{TreeCommand, TreeFrameState, TreeHost};
 type RafCallback = Closure<dyn FnMut(f64)>;
 type ResizeBinding = (ResizeObserver, Closure<dyn FnMut()>);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -451,9 +455,7 @@ enum Input {
             Rc<crate::widget::plot_widgets::composition::CompositionStage>,
         )>,
     ),
-    TreeCanvas(Box<tree_canvas_frame::Candidate>),
-    TreeSvg(Rc<tree_svg_frame::Stage>),
-    TreeTooltip(Box<tree_tooltip_host::Candidate>),
+    Tree(TreeCommand),
     TooltipContent {
         enabled: bool,
         lines: Vec<Vec<TooltipPart>>,
@@ -471,18 +473,6 @@ enum Input {
     ViewportRefresh,
     ViewportRequest(ViewportRequest),
 }
-struct Listener {
-    target: EventTarget,
-    name: &'static str,
-    callback: Closure<dyn FnMut(Event)>,
-}
-impl Drop for Listener {
-    fn drop(&mut self) {
-        let _ = self
-            .target
-            .remove_event_listener_with_callback(self.name, self.callback.as_ref().unchecked_ref());
-    }
-}
 struct State {
     model: SurfaceModel,
     web: WebApp,
@@ -496,7 +486,6 @@ struct State {
     retained_canvas: render::RetainedCanvas,
     svg: Option<svg::RetainedSvg>,
     datum_outline: Option<datum_outline::DatumOutline>,
-    tree_labels_passive: bool,
     tooltip: HtmlElement,
     tooltip_visible: bool,
     tooltip_font: Option<crate::ResolvedFont>,
@@ -518,9 +507,7 @@ struct State {
     blends: Rc<MarkBlends>,
     plot_widgets: Option<Rc<crate::widget::plot_widgets::PlotWidgetsPacket>>,
     staged_widgets: Option<Rc<crate::widget::plot_widgets::composition::CompositionStage>>,
-    tree_canvas: Option<PreparedTreeCanvas>,
-    tree_tooltip: Option<Rc<tree_tooltip_host::Stage>>,
-    tree_svg: Option<Rc<tree_svg_frame::Stage>>,
+    tree: TreeFrameState,
 }
 #[derive(Clone)]
 struct GestureState {
@@ -539,9 +526,7 @@ struct GestureState {
     blends: Rc<MarkBlends>,
     plot_widgets: Option<Rc<crate::widget::plot_widgets::PlotWidgetsPacket>>,
     staged_widgets: Option<Rc<crate::widget::plot_widgets::composition::CompositionStage>>,
-    tree_canvas: Option<PreparedTreeCanvas>,
-    tree_tooltip: Option<Rc<tree_tooltip_host::Stage>>,
-    tree_svg: Option<Rc<tree_svg_frame::Stage>>,
+    tree: TreeFrameState,
 }
 struct Engine {
     viewport: RefCell<Option<ViewportBinding>>,
@@ -557,20 +542,11 @@ struct Engine {
     queue: RefCell<VecDeque<Input>>,
     resize_pending: Cell<bool>,
     pending_reduced: Cell<Option<bool>>,
-    ticket: Cell<Option<i32>>,
-    callback: RefCell<Option<RafCallback>>,
+    raf: RafSlot,
     listeners: RefCell<Vec<Listener>>,
-    observer: RefCell<Option<ResizeBinding>>,
+    observer: RefCell<Option<ResizeGuard>>,
     plot_widgets: RefCell<Option<Rc<plot_widgets::Host>>>,
-    tree_canvas_repaint: RefCell<Option<tree_canvas_frame::Repaint>>,
-    tree_tooltips: RefCell<Option<Rc<tree_tooltip_host::Host>>>,
-    tree_svg_host: RefCell<Option<Rc<tree_svg_layers::Host>>>,
-    tree_svg_sources: RefCell<Option<Rc<plot_widgets::svg_occurrences::Sources>>>,
-    tree_animated_widgets: RefCell<Option<Rc<tree_animated_widgets::AnimatedWidgets>>>,
-    tree_svg_publication: Cell<u64>,
-    tree_svg_retarget_model: RefCell<Option<SurfaceModel>>,
-    tree_svg_mesh_contacts: RefCell<BTreeSet<i32>>,
-    tree_mouse_double_click: RefCell<Option<Event>>,
+    tree: TreeHost,
     state: RefCell<Option<State>>,
     event: RefCell<Option<EventCallback>>,
     event_generation: Cell<u64>,
@@ -981,20 +957,11 @@ impl BrowserChart {
             queue: RefCell::new(VecDeque::new()),
             resize_pending: Cell::new(false),
             pending_reduced: Cell::new(None),
-            ticket: Cell::new(None),
-            callback: RefCell::new(None),
+            raf: RafSlot::new(),
             listeners: RefCell::new(vec![]),
             observer: RefCell::new(None),
             plot_widgets: RefCell::new(None),
-            tree_canvas_repaint: RefCell::new(None),
-            tree_tooltips: RefCell::new(None),
-            tree_svg_host: RefCell::new(None),
-            tree_svg_sources: RefCell::new(None),
-            tree_animated_widgets: RefCell::new(None),
-            tree_svg_publication: Cell::new(0),
-            tree_svg_retarget_model: RefCell::new(None),
-            tree_svg_mesh_contacts: RefCell::new(BTreeSet::new()),
-            tree_mouse_double_click: RefCell::new(None),
+            tree: TreeHost::new(),
             state: RefCell::new(None),
             event: RefCell::new(None),
             event_generation: Cell::new(0),
@@ -1015,9 +982,9 @@ impl BrowserChart {
             engine: engine.clone(),
         };
         let weak = Rc::downgrade(&engine);
-        *engine.callback.borrow_mut() = Some(Closure::new(move |time: f64| {
+        engine.raf.set_callback(Closure::new(move |time: f64| {
             if let Some(engine) = weak.upgrade() {
-                engine.ticket.set(None);
+                let _ = engine.raf.take_ticket();
                 if let Err(error) = engine.frame(time) {
                     engine.emit(BrowserEvent::Error(error));
                 }
@@ -1160,7 +1127,6 @@ impl BrowserChart {
             retained_canvas: render::RetainedCanvas::default(),
             svg: None,
             datum_outline: None,
-            tree_labels_passive,
             tooltip,
             tooltip_visible: false,
             tooltip_font: None,
@@ -1182,9 +1148,12 @@ impl BrowserChart {
             blends: Rc::new(blends),
             plot_widgets: widget_layout,
             staged_widgets: None,
-            tree_canvas,
-            tree_tooltip: None,
-            tree_svg: None,
+            tree: TreeFrameState {
+                labels_passive: tree_labels_passive,
+                canvas: tree_canvas,
+                tooltip: None,
+                svg: None,
+            },
         });
         let mut initial_svg = None;
         if let Some(initial) = tree_svg {
@@ -1199,10 +1168,10 @@ impl BrowserChart {
                 current,
                 motion,
             } = initial;
-            engine.tree_svg_publication.set(publication);
+            engine.tree.svg_publication.set(publication);
             let packet = components.as_ref().map(|m| m.layout.clone());
             if let Some(components) = components {
-                *engine.tree_svg_sources.borrow_mut() = Some(
+                *engine.tree.svg_sources.borrow_mut() = Some(
                     plot_widgets::svg_occurrences::Sources::new(document.clone(), components),
                 );
             }
@@ -1212,7 +1181,7 @@ impl BrowserChart {
                     .as_ref()
                     .map_or(0, |(options, _)| options.revision);
                 if let Some((options, factory)) = motion.widgets {
-                    *engine.tree_animated_widgets.borrow_mut() =
+                    *engine.tree.animated_widgets.borrow_mut() =
                         Some(tree_animated_widgets::AnimatedWidgets::new(
                             document.clone(),
                             options,
@@ -1245,7 +1214,7 @@ impl BrowserChart {
                 )?
             };
             initial_svg = Some(stage.clone());
-            engine.try_enqueue(Input::TreeSvg(stage))?;
+            engine.try_enqueue(Input::Tree(TreeCommand::Svg(stage)))?;
         }
         engine.listen(controls)?;
         engine.enqueue(Input::Resize);
@@ -1552,9 +1521,7 @@ impl BrowserHandle {
     }
     pub fn flush(&self) -> Result<()> {
         let e = self.engine()?;
-        if let Some(ticket) = e.ticket.take() {
-            e.window.cancel_animation_frame(ticket).map_err(host)?;
-        }
+        e.raf.cancel_checked(&e.window)?;
         let now = e.window.performance().map_or(0., |p| p.now());
         e.frame(now)
     }
@@ -1618,16 +1585,8 @@ impl Engine {
         )
     }
     fn request(&self) -> Result<()> {
-        if self.alive.get() && self.ticket.get().is_none() {
-            let callback = self.callback.borrow();
-            let callback = callback
-                .as_ref()
-                .ok_or_else(|| ChartError("browser frame callback unavailable".into()))?;
-            self.ticket.set(Some(
-                self.window
-                    .request_animation_frame(callback.as_ref().unchecked_ref())
-                    .map_err(host)?,
-            ));
+        if self.alive.get() {
+            self.raf.schedule(&self.window)?;
         }
         Ok(())
     }
@@ -1752,12 +1711,8 @@ impl Engine {
         }
         self.native_press.set(None);
         self.retired_native_press.set(None);
-        if let Some(ticket) = self.ticket.take() {
-            let _ = self.window.cancel_animation_frame(ticket);
-        }
-        if let Some((observer, _)) = self.observer.borrow_mut().take() {
-            observer.disconnect();
-        }
+        self.raf.cancel_and_clear(&self.window);
+        self.observer.borrow_mut().take();
         self.listeners.borrow_mut().clear();
         let queued = std::mem::take(&mut *self.queue.borrow_mut());
         drop(queued);
@@ -1769,22 +1724,7 @@ impl Engine {
         self.viewport_configured.set(false);
         self.viewport_domains.set(None);
         self.viewport_controller.borrow_mut().take();
-        self.tree_canvas_repaint.borrow_mut().take();
-        self.tree_svg_retarget_model.borrow_mut().take();
-        self.tree_svg_mesh_contacts.borrow_mut().clear();
-        self.tree_mouse_double_click.borrow_mut().take();
-        if let Some(sources) = self.tree_svg_sources.borrow_mut().take() {
-            sources.stop();
-        }
-        if let Some(animated) = self.tree_animated_widgets.borrow_mut().take() {
-            animated.stop();
-        }
-        if let Some(host) = self.tree_svg_host.borrow_mut().take() {
-            host.stop();
-        }
-        if let Some(host) = self.tree_tooltips.borrow_mut().take() {
-            host.stop();
-        }
+        self.tree.stop();
         let state = self.state.borrow_mut().take();
         if let Some(state) = state {
             self.cancel_captures(&state.surface);
@@ -1850,30 +1790,19 @@ impl Engine {
                 .and_then(|target| target.dyn_into::<Element>().ok())
                 .is_some_and(|element| {
                     element
-                        .closest(".kartis-plot-widget-slot, .kartis-tree-svg-custom-host")
+                        .closest(".kartis-plot-widget-slot")
                         .ok()
                         .flatten()
                         .is_some()
+                        || TreeHost::is_custom_layer_target(&element)
                 })
             {
                 return;
             }
             callback(event);
         });
-        let options = web_sys::AddEventListenerOptions::new();
-        options.set_passive(false);
-        target
-            .add_event_listener_with_callback_and_add_event_listener_options(
-                name,
-                callback.as_ref().unchecked_ref(),
-                &options,
-            )
-            .map_err(host)?;
-        self.listeners.borrow_mut().push(Listener {
-            target,
-            name,
-            callback,
-        });
+        let listener = Listener::attach_non_passive(target, name, callback)?;
+        self.listeners.borrow_mut().push(listener);
         Ok(())
     }
     fn listen(self: &Rc<Self>, controls: HtmlElement) -> Result<()> {
@@ -1929,11 +1858,12 @@ impl Engine {
                 && let Some(stage) = engine.tree_svg_stage()
                 && let Some(target) = event.target().and_then(|t| t.dyn_into::<Element>().ok())
                 && stage.root().contains(Some(&target))
-                && target
-                    .closest(".kartis-plot-widget-slot, .kartis-tree-svg-custom-host")
+                && (target
+                    .closest(".kartis-plot-widget-slot")
                     .ok()
                     .flatten()
                     .is_some()
+                    || TreeHost::is_custom_layer_target(&target))
             {
                 engine.enqueue(Input::PlotWidgetFocus {
                     restoring: engine.processing.get(),
@@ -1947,10 +1877,11 @@ impl Engine {
                 .and_then(|target| target.dyn_into::<Element>().ok())
                 .is_some_and(|element| {
                     element
-                        .closest(".kartis-plot-widget-slot, .kartis-tree-svg-custom-host")
+                        .closest(".kartis-plot-widget-slot")
                         .ok()
                         .flatten()
                         .is_some()
+                        || TreeHost::is_custom_layer_target(&element)
                 })
                 && let Some(engine) = weak.upgrade()
             {
@@ -1999,13 +1930,7 @@ impl Engine {
                 e.captured.set(Some(p.pointer_id()));
             }
             let _ = target.set_pointer_capture(p.pointer_id());
-            if source_mesh {
-                e.tree_svg_mesh_contacts.borrow_mut().insert(p.pointer_id());
-            } else {
-                e.tree_svg_mesh_contacts
-                    .borrow_mut()
-                    .remove(&p.pointer_id());
-            }
+            e.tree.record_mesh_contact(p.pointer_id(), source_mesh);
             let _ = target.focus();
             event.prevent_default();
             e.enqueue(Input::Pointer {
@@ -2042,7 +1967,7 @@ impl Engine {
                 touch,
                 client: client_coordinates(p),
                 brush: false,
-                source_mesh: e.tree_svg_mesh_contacts.borrow().contains(&p.pointer_id())
+                source_mesh: e.tree.has_mesh_contact(p.pointer_id())
                     || e.tree_svg_mesh_target(&event),
             });
         })?;
@@ -2071,10 +1996,7 @@ impl Engine {
                     touch: false,
                     client: client_coordinates(p),
                     brush: false,
-                    source_mesh: e
-                        .tree_svg_mesh_contacts
-                        .borrow_mut()
-                        .remove(&p.pointer_id()),
+                    source_mesh: e.tree.take_mesh_contact(p.pointer_id()),
                 });
             } else if e.touches.borrow_mut().remove(&p.pointer_id()) {
                 e.enqueue(Input::Pointer {
@@ -2083,10 +2005,7 @@ impl Engine {
                     touch: true,
                     client: (0., 0.),
                     brush: false,
-                    source_mesh: e
-                        .tree_svg_mesh_contacts
-                        .borrow_mut()
-                        .remove(&p.pointer_id()),
+                    source_mesh: e.tree.take_mesh_contact(p.pointer_id()),
                 });
             }
         })?;
@@ -2116,7 +2035,7 @@ impl Engine {
                 touch,
                 client: client_coordinates(p),
                 brush: false,
-                source_mesh: e.tree_svg_mesh_contacts.borrow().contains(&p.pointer_id()),
+                source_mesh: e.tree.has_mesh_contact(p.pointer_id()),
             });
         })?;
         for (name, kind) in [
@@ -2136,9 +2055,7 @@ impl Engine {
                     && e.retired_native_press.get() == Some(p.pointer_id())
                 {
                     e.retired_native_press.set(None);
-                    e.tree_svg_mesh_contacts
-                        .borrow_mut()
-                        .remove(&p.pointer_id());
+                    let _ = e.tree.take_mesh_contact(p.pointer_id());
                     return;
                 }
                 let touch = e.touches.borrow_mut().remove(&p.pointer_id());
@@ -2157,10 +2074,7 @@ impl Engine {
                     touch,
                     client: client_coordinates(p),
                     brush: false,
-                    source_mesh: e
-                        .tree_svg_mesh_contacts
-                        .borrow_mut()
-                        .remove(&p.pointer_id()),
+                    source_mesh: e.tree.take_mesh_contact(p.pointer_id()),
                 });
             })?;
         }
@@ -2193,11 +2107,7 @@ impl Engine {
         let weak = Rc::downgrade(self);
         self.add(surface.clone().into(), "dblclick", move |event| {
             if let Some(e) = weak.upgrade() {
-                if e.tree_mouse_double_click
-                    .borrow_mut()
-                    .take()
-                    .is_some_and(|owned| owned == event)
-                {
+                if e.tree.take_matching_double_click(&event) {
                     return;
                 }
                 event.prevent_default();
@@ -2234,14 +2144,11 @@ impl Engine {
             }
         })?;
         let weak = Rc::downgrade(self);
-        let callback = Closure::<dyn FnMut()>::new(move || {
+        *self.observer.borrow_mut() = Some(ResizeGuard::observe(&surface, move || {
             if let Some(e) = weak.upgrade() {
                 e.enqueue(Input::Resize);
             }
-        });
-        let observer = ResizeObserver::new(callback.as_ref().unchecked_ref()).map_err(host)?;
-        observer.observe(&surface);
-        *self.observer.borrow_mut() = Some((observer, callback));
+        })?);
         let weak = Rc::downgrade(self);
         self.add(self.window.clone().into(), "resize", move |_| {
             if let Some(e) = weak.upgrade() {
@@ -2295,8 +2202,7 @@ impl Engine {
             .iter()
             .filter_map(|input| match input {
                 Input::PlotWidgetComposition(candidate) => Some(candidate.2.clone()),
-                Input::TreeCanvas(candidate) => candidate.composition.as_ref().map(|c| c.1.clone()),
-                Input::TreeTooltip(candidate) => candidate.source_stage.clone(),
+                Input::Tree(cmd) => cmd.composition_stage(),
                 _ => None,
             })
             .collect();
@@ -2311,25 +2217,21 @@ impl Engine {
         let _tooltip_lifetimes: Vec<_> = inputs
             .iter()
             .filter_map(|input| match input {
-                Input::TreeTooltip(c) => Some(c.stage.clone()),
+                Input::Tree(cmd) => cmd.tooltip_stage(),
                 _ => None,
             })
             .collect();
         let _svg_lifetimes: Vec<_> = inputs
             .iter()
             .filter_map(|input| match input {
-                Input::TreeSvg(stage) => Some(stage.clone()),
-                Input::TreeTooltip(candidate) => match candidate.input.as_deref() {
-                    Some(Input::TreeSvg(stage)) => Some(stage.clone()),
-                    _ => None,
-                },
+                Input::Tree(cmd) => cmd.svg_stage(),
                 _ => None,
             })
             .collect();
         let tooltip_only = !inputs.is_empty()
             && inputs
                 .iter()
-                .all(|input| matches!(input,Input::TreeTooltip(c)if c.input.is_none()));
+                .all(|input| matches!(input, Input::Tree(cmd) if cmd.is_tooltip_only()));
         let _staged_lifetimes = staged_lifetimes;
         let mut events = vec![];
         let blended = self
@@ -2364,9 +2266,7 @@ impl Engine {
         // Retain the accepted input/model state until its owned decoration has
         // passed complete Scene admission, including cumulative dash work.
         let mut paint_checkpoint = self.state.borrow().as_ref().and_then(|s| {
-            (s.tree_canvas.is_some()
-                || s.tree_svg.is_some()
-                || s.tree_tooltip.is_some()
+            (s.tree.is_active()
                 || blended
                 || s.model.editable_brush().is_some()
                 || inputs.iter().any(|i| matches!(i, Input::EditableBrush(_)))
@@ -2376,9 +2276,7 @@ impl Engine {
                         i,
                         Input::InteractionScene(_)
                             | Input::Layout(_)
-                            | Input::TreeCanvas(_)
-                            | Input::TreeSvg(_)
-                            | Input::TreeTooltip(_)
+                            | Input::Tree(_)
                             | Input::TooltipContent { .. }
                             | Input::Resize
                             | Input::ViewportRequest(_)
@@ -2412,9 +2310,7 @@ impl Engine {
                         && !s.model.dragging()
                         && s.model.editable_brush().is_none()
                         && s.plot_widgets.is_none()
-                        && s.tree_tooltip.is_none()
-                        && s.tree_svg.is_none()
-                        && s.tree_canvas.is_none()
+                        && !s.tree.is_active()
                         && !s.overlay_enabled(s.model.interaction_data())
                 })
                 .map(|s| s.tooltip_ids(&s.model))
@@ -2430,7 +2326,7 @@ impl Engine {
                 return Ok(());
             }
             let (input, tooltip_candidate) = match input {
-                Input::TreeTooltip(candidate) => {
+                Input::Tree(TreeCommand::Tooltip(candidate)) => {
                     let tree_tooltip_host::Candidate { input, stage, .. } = *candidate;
                     if let Some(input) = input {
                         (*input, Some(stage))
@@ -2442,14 +2338,14 @@ impl Engine {
                                 .validate(&s.tree_tooltip_model()?)
                                 .and_then(|()| {
                                     scene::ensure(
-                                        s.tree_tooltip.as_ref().is_none_or(|old| {
+                                        s.tree.tooltip.as_ref().is_none_or(|old| {
                                             old.source_generation == stage.source_generation
                                         }),
                                         "Tree tooltip-only source generation is stale",
                                     )
                                 })
                                 .map(|()| {
-                                    s.tree_tooltip = Some(stage);
+                                    s.tree.tooltip = Some(stage);
                                 })
                         };
                         if let Err(error) = result {
@@ -2672,8 +2568,8 @@ impl Engine {
             }
             let refresh_layout = matches!(&input, Input::Hidden(_) | Input::LegendToggle(_));
             let explicit = native_press::explicit_change(&input)
-                || matches!(&input, Input::TreeCanvas(_) | Input::TreeSvg(_));
-            let raw_input = matches!(&input, Input::TreeCanvas(_) | Input::TreeSvg(_));
+                || matches!(&input, Input::Tree(cmd) if cmd.is_raw_frame());
+            let raw_input = matches!(&input, Input::Tree(cmd) if cmd.is_raw_frame());
             let terminal = match &input {
                 Input::Pointer {
                     kind: PointerKind::Up | PointerKind::Cancel,
@@ -2698,15 +2594,14 @@ impl Engine {
                 Input::Scene(..)
                     | Input::InteractionScene(_)
                     | Input::Layout(_)
-                    | Input::TreeCanvas(_)
-                    | Input::TreeSvg(_)
                     | Input::PlotWidgetLayout(_)
                     | Input::ContourScene(..)
-            ) || matches!(&input,Input::PlotWidgetComposition(c)if c.0.is_some());
+            ) || matches!(&input, Input::Tree(cmd) if cmd.is_raw_frame())
+                || matches!(&input, Input::PlotWidgetComposition(c) if c.0.is_some());
             match s.process(input, &self.window) {
                 Ok(mut changes) => {
                     if source_replacement {
-                        s.tree_tooltip = None;
+                        s.tree.tooltip = None;
                     }
                     if let Some(stage) = tooltip_candidate {
                         if let Err(error) = s
@@ -2718,7 +2613,7 @@ impl Engine {
                             events.push(BrowserEvent::Error(error));
                             continue;
                         }
-                        s.tree_tooltip = Some(stage);
+                        s.tree.tooltip = Some(stage);
                     }
                     if let Some(previous) = previous
                         && (refresh_layout
@@ -2823,7 +2718,7 @@ impl Engine {
                     let interaction = s.model.active_interaction(&ids);
                     s.paint_tooltip(&ids, interaction.as_ref())?;
                     if let Some(stage) = &stage {
-                        s.tree_tooltip = Some(stage.clone());
+                        s.tree.tooltip = Some(stage.clone());
                     }
                 }
                 if let Some(stage) = &stage {
@@ -3167,7 +3062,7 @@ impl Engine {
                     if let Some(stage) = &tooltip_stage
                         && let Some(s) = self.state.borrow_mut().as_mut()
                     {
-                        s.tree_tooltip = Some(stage.clone());
+                        s.tree.tooltip = Some(stage.clone());
                     }
                 }
                 Err(error) => {
@@ -3300,7 +3195,7 @@ impl Engine {
                             || tooltip_stage.is_some()
                             || paint_checkpoint
                                 .as_ref()
-                                .is_some_and(|(s, _)| s.tree_canvas.is_some()))
+                                .is_some_and(|(s, _)| s.tree.canvas.is_some()))
                             && let Some((accepted, focused)) = paint_checkpoint.take()
                         {
                             let mut state = self.state.borrow_mut();
@@ -3543,9 +3438,7 @@ impl State {
             blends: self.blends.clone(),
             plot_widgets: self.plot_widgets.clone(),
             staged_widgets: self.staged_widgets.clone(),
-            tree_canvas: self.tree_canvas.clone(),
-            tree_tooltip: self.tree_tooltip.clone(),
-            tree_svg: self.tree_svg.clone(),
+            tree: self.tree.clone(),
         }
     }
     fn restore_gesture(&mut self, state: GestureState) {
@@ -3563,9 +3456,7 @@ impl State {
         self.blends = state.blends;
         self.plot_widgets = state.plot_widgets;
         self.staged_widgets = state.staged_widgets;
-        self.tree_canvas = state.tree_canvas;
-        self.tree_tooltip = state.tree_tooltip;
-        self.tree_svg = state.tree_svg;
+        self.tree = state.tree;
     }
     fn coordinates(&self, client: (f64, f64)) -> Result<(f64, f64)> {
         let r = self.surface.get_bounding_client_rect();
@@ -3617,8 +3508,8 @@ impl State {
             Ok(events)
         } else {
             let changes = self.model.set_scene_with_interaction(scene, interaction)?;
-            self.tree_canvas = None;
-            self.tree_svg = None;
+            self.tree.canvas = None;
+            self.tree.svg = None;
             if !self.blends.is_empty() {
                 self.blends = Rc::default();
             }
@@ -3629,7 +3520,7 @@ impl State {
         }
     }
     fn process(&mut self, input: Input, window: &Window) -> Result<Vec<SurfaceEvent>> {
-        if self.tree_svg.is_some() {
+        if self.tree.svg.is_some() {
             scene::ensure(
                 !matches!(
                     &input,
@@ -3638,14 +3529,14 @@ impl State {
                         | Input::Layout(_)
                         | Input::ContourScene(..)
                         | Input::BlendedAnimation(_)
-                        | Input::TreeCanvas(_)
+                        | Input::Tree(TreeCommand::Canvas(_))
                         | Input::PlotWidgetLayout(_)
                         | Input::PlotWidgetComposition(_)
                 ),
                 "Tree SVG source changes require its unified owner",
             )?;
         }
-        if self.tree_canvas.is_some() {
+        if self.tree.canvas.is_some() {
             let animated = match &input {
                 Input::Scene(_, animate) => *animate,
                 Input::InteractionScene(c) => c.2,
@@ -3685,9 +3576,11 @@ impl State {
                 self.options.tooltip_options.value_format = value_format;
                 Ok(Vec::new())
             }
-            Input::TreeTooltip(_) => Err(ChartError("Tree tooltip bundle was not unpacked".into())),
-            Input::TreeCanvas(candidate) => self.process_tree_canvas(*candidate),
-            Input::TreeSvg(stage) => self.process_tree_svg(stage),
+            Input::Tree(TreeCommand::Tooltip(_)) => {
+                Err(ChartError("Tree tooltip bundle was not unpacked".into()))
+            }
+            Input::Tree(TreeCommand::Canvas(candidate)) => self.process_tree_canvas(*candidate),
+            Input::Tree(TreeCommand::Svg(stage)) => self.process_tree_svg(stage),
             Input::EditableBrush(command) => self.process_editable_brush(command, window),
             Input::Pointer {
                 kind,
@@ -3859,7 +3752,7 @@ impl State {
                 self.admit_interaction_scene(&candidate.scene, candidate.interaction.as_ref())?;
                 modes.validate(&candidate.scene)?;
                 let changes = self.model.set_layout(candidate)?;
-                self.tree_canvas = None;
+                self.tree.canvas = None;
                 self.blends = Rc::new(modes);
                 self.motion = None;
                 self.last_time = None;
@@ -3879,7 +3772,7 @@ impl State {
                 };
                 changes.extend(model.set_widget_replacements(packet.replace_ink().clone())?);
                 self.model = model;
-                self.tree_canvas = None;
+                self.tree.canvas = None;
                 self.plot_widgets = Some(Rc::new(packet));
                 self.staged_widgets = Some(stage);
                 self.blends = Rc::default();
@@ -3898,7 +3791,7 @@ impl State {
                 let (candidate, layout) = *candidate;
                 let (model, changes) = self.plot_widget_layout_candidate(candidate, &layout)?;
                 self.model = model;
-                self.tree_canvas = None;
+                self.tree.canvas = None;
                 self.plot_widgets = Some(Rc::new(layout));
                 self.blends = Rc::default();
                 self.motion = None;
@@ -4062,7 +3955,7 @@ impl State {
             self.tooltip_font = Some(font);
         }
         if !self.options.tooltip
-            || self.tree_tooltip.as_ref().is_some_and(|tip| tip.managed())
+            || self.tree.tooltip.as_ref().is_some_and(|tip| tip.managed())
             || tooltip_ids.is_empty()
         {
             return self.hide_tooltip();
@@ -4256,12 +4149,12 @@ impl State {
                 .map_err(host)?;
         }
         let validated = render::ValidatedScene::assume_validated(&scene);
-        if self.tree_svg.is_some() || self.source_ordered() {
+        if self.tree.svg.is_some() || self.source_ordered() {
             self.retained_canvas.invalidate();
             // The registered source-order plane tree is prepared and committed
             // outside State borrows, together with its real Widget scopes.
         } else if let Some(canvas) = &self.canvas {
-            if let Some(raw) = &self.tree_canvas {
+            if let Some(raw) = &self.tree.canvas {
                 self.retained_canvas.invalidate();
                 raw.blit(canvas)?;
             } else if let Some(prepared) = prepared_canvas {
@@ -4291,7 +4184,7 @@ impl State {
                     .owner_document()
                     .ok_or_else(|| ChartError("SVG surface has no document".into()))?;
                 let mut svg = svg::RetainedSvg::new_in(self.surface.as_ref(), &document)?;
-                if self.tree_labels_passive {
+                if self.tree.labels_passive {
                     svg.make_labels_passive();
                 }
                 self.svg = Some(svg);
@@ -4337,7 +4230,7 @@ impl State {
         if let Some(host) = &self.editable_host {
             host.publish(&self.surface, self.model.editable_brush(), &scene)?;
         }
-        let role = if self.tree_svg.is_some()
+        let role = if self.tree.svg.is_some()
             || self.source_ordered()
             || self.model.editable_brush().is_some()
         {

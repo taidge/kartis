@@ -5,7 +5,7 @@ use std::any::TypeId;
 use glory::Bond;
 
 use super::funnel::{BrowserFunnelMouseOccurrence, BrowserFunnelSvgHit, SourceEnvelope};
-use super::tree_tooltip_panel::{PanelComponent, PanelContent, PanelHost, PanelStage, Payload};
+use super::tooltip_panel::{PanelComponent, PanelContent, PanelHost, PanelStage, Payload};
 use super::*;
 
 /// The shared natural-size nine-anchor alignment vocabulary. Funnel positioning

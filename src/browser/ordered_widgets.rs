@@ -922,7 +922,7 @@ impl State {
             self.model.paint_transform(),
         )?;
         let source_hit_ids =
-            if self.tree_labels_passive && self.options.renderer == BrowserRenderer::Svg {
+            if self.tree.labels_passive && self.options.renderer == BrowserRenderer::Svg {
                 let mut projected = self.model.clone();
                 let order = self
                     .model
@@ -948,7 +948,7 @@ impl State {
             hidden: self.model.hidden().clone(),
             view: self.model.paint_transform(),
             renderer: self.options.renderer,
-            tree_labels_passive: self.tree_labels_passive,
+            tree_labels_passive: self.tree.labels_passive,
             helpers,
             language: inherited(&self.surface, "lang"),
             source_hit_ids,

@@ -66,7 +66,7 @@ impl BrowserChart {
 }
 impl Engine {
     pub(super) fn set_tree_canvas_repaint(&self, callback: Repaint) {
-        *self.tree_canvas_repaint.borrow_mut() = Some(callback);
+        *self.tree.canvas_repaint.borrow_mut() = Some(callback);
     }
     /// Temporarily expose only the accepted model while application renderers
     /// prepare pixels for a native input's candidate view/hidden/DPR.
@@ -79,7 +79,7 @@ impl Engine {
             let Some(s) = state.as_ref() else {
                 return Ok(());
             };
-            let Some(bitmap) = &s.tree_canvas else {
+            let Some(bitmap) = &s.tree.canvas else {
                 return Ok(());
             };
             let mut options = bitmap.options().clone();
@@ -104,7 +104,7 @@ impl Engine {
             )
         };
         let producer =
-            self.tree_canvas_repaint.borrow().clone().ok_or_else(|| {
+            self.tree.canvas_repaint.borrow().clone().ok_or_else(|| {
                 ChartError("raw Tree Canvas repaint producer is unavailable".into())
             })?;
         let (candidate, focused, frame, options) = work;
@@ -131,7 +131,8 @@ impl Engine {
         validate_bitmap(candidate.model.scene(), &bitmap)?;
         bitmap.inherit_admission(
             candidate
-                .tree_canvas
+                .tree
+                .canvas
                 .as_ref()
                 .expect("candidate raw bitmap"),
         );
@@ -141,7 +142,7 @@ impl Engine {
             .ok_or_else(|| ChartError("browser chart stopped".into()))?;
         s.restore_gesture(candidate);
         s.focused = focused;
-        s.tree_canvas = Some(bitmap);
+        s.tree.canvas = Some(bitmap);
         Ok(())
     }
     pub(super) fn raw_bitmap_matches(&self, bitmap: &PreparedTreeCanvas) -> bool {
@@ -150,7 +151,7 @@ impl Engine {
             .ok()
             .and_then(|s| {
                 s.as_ref()
-                    .and_then(|s| s.tree_canvas.as_ref().map(|old| old.same_admission(bitmap)))
+                    .and_then(|s| s.tree.canvas.as_ref().map(|old| old.same_admission(bitmap)))
             })
             .unwrap_or(false)
     }
@@ -158,7 +159,7 @@ impl Engine {
         self.state
             .try_borrow()
             .ok()
-            .and_then(|s| s.as_ref().and_then(|s| s.tree_canvas.clone()))
+            .and_then(|s| s.as_ref().and_then(|s| s.tree.canvas.clone()))
     }
 }
 impl State {
@@ -188,7 +189,7 @@ impl State {
         };
         // All fallible model/slot checks precede the accepted State mutation.
         self.model = model;
-        self.tree_canvas = Some(bitmap);
+        self.tree.canvas = Some(bitmap);
         if let Some((packet, stage)) = composition {
             self.plot_widgets = Some(packet);
             self.staged_widgets = Some(stage);
@@ -200,7 +201,7 @@ impl State {
         Ok(changes)
     }
     pub(super) fn validate_tree_canvas_paint(&self, dpr: f64) -> Result<()> {
-        if let Some(raw) = &self.tree_canvas {
+        if let Some(raw) = &self.tree.canvas {
             policy(&self.options, self.plot_widgets.as_deref())?;
             validate_bitmap(self.model.scene(), raw)?;
             scene::ensure(
