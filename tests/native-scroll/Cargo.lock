@@ -1285,7 +1285,6 @@ dependencies = [
  "glory",
  "libm",
  "spade",
- "unicode-segmentation",
 ]
 
 [[package]]
