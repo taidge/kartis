@@ -147,7 +147,7 @@ back every NoteContext field in the browser. The shared native model tests
 cover that complete borrowed context separately.
 
 Thin-dot pixel checks use one fixed reference method for every author pose and
-browser. The portable [reference helper](../scripts/acceptance-funnel-dot-reference.mjs)
+browser. The portable [reference helper](../scripts/reference/acceptance-funnel-dot-reference.mjs)
 executes the pinned original Nivo `DotAnnotationOutline.tsx` through a cold
 numeric Spring/JSX adapter and draws its actual native SVG circles in a separate
 browser process. The original source, license, commit and hashes are retained in

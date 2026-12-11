@@ -157,19 +157,19 @@ The page exposes `window.hostFixture` after WASM startup and sets
 - `dispatch_control`: exercise typed programmatic input and animation
   interruption without bypassing the controller's input queue.
 
-`scripts/host-browser-acceptance.js` is a reusable Playwright page function for
+`scripts/browser/host-browser-acceptance.js` is a reusable Playwright page function for
 real pointer, wheel, keyboard, brush, resize, animation, and cleanup acceptance.
 It also verifies failed RAF admission, lost capture, hidden-host cancellation,
 multiple primary pointer types, malformed wheel input and dynamic reduced motion.
 The fixture uses only local deterministic data and requires no network services.
 
-The CLI also loads `scripts/touch-browser-acceptance.js` as its third function
+The CLI also loads `scripts/browser/touch-browser-acceptance.js` as its third function
 argument. It uses Chrome's touch injection to verify real primary/nonprimary
 PointerEvents, both captures, pinch anchors, handoff to one finger, tap
 suppression, third contacts, resize failure paths and active stop/Drop cleanup.
 This is browser-level emulation, not physical touchscreen hardware acceptance.
 
-The fourth argument is `scripts/viewport-browser-acceptance.js`. It exercises
+The fourth argument is `scripts/browser/viewport-browser-acceptance.js`. It exercises
 actual domain relayout, fixed axes, hit testing, resize, rejected final Up/TouchEnd,
 callback replacement/stop, presentation CSS and IANA samples.
 Use `BrowserHandle::viewport_controller()` to copy the accepted controller when
@@ -178,7 +178,7 @@ replacing a callback; reconstructing it from rounded pixels can lose a last bit.
 The Rust data-layout callback is in `src/lib.rs` (`viewport_scene` and
 `install_viewport_binding`).
 
-The fifth argument is `scripts/svg-browser-acceptance.js`. It verifies retained
+The fifth argument is `scripts/browser/svg-browser-acceptance.js`. It verifies retained
 SVG root/mark/label identity through animation, zero subtree mutations for an
 unchanged frame, path preservation across clip/topology changes, paint order,
 retirement and remount. BrowserChart no longer replaces its SVG on every frame.

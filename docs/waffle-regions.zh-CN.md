@@ -54,6 +54,6 @@ Nivo 的 SVG/HTML area 层使用透明事件几何，Canvas 按完整 cell 查�
 `areaComponent` prop；本入口未新增组 Widget 工厂、React spring 属性、任意实时
 组件导出或 GPU/worker 渲染。
 
-浏览器验收脚本为 `scripts/waffle-regions-acceptance.mjs`，`--chromium-only`
+浏览器验收脚本为 `scripts/acceptance/waffle-regions-acceptance.mjs`，`--chromium-only`
 执行 CI 子集；共享场景见 `examples/shared/waffle_regions.rs`。
 这些 API 自 Kartis 0.2.0 提供。

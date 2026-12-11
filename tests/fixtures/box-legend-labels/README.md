@@ -5,8 +5,8 @@
 This fixture executes complete original Nivo 0.99.0 `useBoxPlot`, `getLegendData` and `useBoxPlotTransition` bodies, their original summary/scale/color helpers, and the original core `getPropertyAccessor` / `usePropertyAccessor`. A JSON caption descriptor is converted to an actual function passed as `legendLabel`. The original accessor returns that same function; the original legend helper calls it on actual summaries. Expected legend rows are the original helper's results, including text-based deduplication.
 
 ```text
-node scripts/box-legend-labels-reference.mjs <released-D3-node_modules>
-node scripts/box-legend-labels-reference.mjs <released-D3-node_modules> --check
+node scripts/reference/box-legend-labels-reference.mjs <released-D3-node_modules>
+node scripts/reference/box-legend-labels-reference.mjs <released-D3-node_modules> --check
 ```
 
 The optional `--shared-vendor <directory>` argument selects the unchanged [shared original source bundle](../box-colorby-hover/README.md). The producer does not install packages. It uses Node TypeScript erasure and the asserted released D3 modules; complete dependency source hashes are recorded. Nivo source and its [MIT license](../box-colorby-hover/vendor/nivo-LICENSE) are reused. The new core property source is preserved in `vendor/`. Released Lodash 4.17.21 is preserved byte-for-byte as `vendor/lodash.cjs` (only the filename changes from the package's `lodash.js`) with its [license](vendor/lodash-LICENSE). Its real `uniqBy`, `sortBy`, `isFunction`, `get` and `isPlainObject` run; none are replacement algorithms. Source provenance and hashes are in `vendor/source-pins.json`.

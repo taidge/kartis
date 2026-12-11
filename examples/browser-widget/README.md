@@ -20,7 +20,7 @@ returned `target_directory`. It inherits the caller's Cargo and temporary paths.
 Generated browser files live in ignored `pkg/`. Open `http://localhost:8813`.
 `window.fixture` exposes acceptance hooks; fixture
 startup sets `window.fixtureReady`. The repository's
-`scripts/widget-browser-acceptance.js` is a Playwright-style acceptance function
+`scripts/browser/widget-browser-acceptance.js` is a Playwright-style acceptance function
 that accepts a connected `page`.
 
 The chart uses fixed logical pixels. Owned labels follow legend visibility;

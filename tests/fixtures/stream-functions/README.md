@@ -1,6 +1,6 @@
 # Stream function configuration source reference
 
-Run `node scripts/stream-function-reference.mjs --frozen` to verify the frozen reference.
+Run `node scripts/reference/stream-function-reference.mjs --frozen` to verify the frozen reference.
 
 The snapshot contains complete Nivo 0.99.0 Stream, shared getter source, package metadata and full MIT licenses. The verifier checks all source/license/producer/compiler hashes and executes the original function passthrough helpers, enhanced-layer/slice/context computations, dot creation, default dot/area JSX and layer gates.
 

@@ -34,11 +34,11 @@ After installing pinned project packages, verification needs no checkout, Git,
 network or writes:
 
 ```sh
-node scripts/swarm-node-widget-reference.mjs --frozen
+node scripts/reference/swarm-node-widget-reference.mjs --frozen
 ```
 
 An optional fixture directory follows `--frozen`. Regeneration is separate:
 
 ```sh
-node scripts/swarm-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/swarm-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

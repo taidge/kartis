@@ -3,7 +3,7 @@
 本夹具实际执行 Nivo 0.99.0，commit `0dae2c32052a573f9f1d66ec1b453b572119b265`。32 个主 profile 和 8 个资格例来自完整原始 BoxPlot hooks、分层、统计、几何生成和图例函数。原 property accessor 与真正的 Lodash 4.17.21 均实际执行；期望图例行没有用替代的去重、排序或路径读取算法生成。
 
 ```sh
-node scripts/box-legend-factory-reference.mjs node_modules --check
+node scripts/reference/box-legend-factory-reference.mjs node_modules --check
 ```
 
 参数提供已发布的 D3 包：d3-scale 4.0.2、d3-interpolate 3.0.1、d3-array 3.2.5、d3-color 3.1.0、d3-format 3.1.3，以及依赖的 d3-time、d3-time-format、internmap。`reference.json` 记录源码、运行库和生成器的哈希。`vendor/source-pins.json` 记录原始路径与出处；冻结源码附完整上游许可证。

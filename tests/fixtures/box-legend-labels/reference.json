@@ -3,7 +3,7 @@
   "nivoVersion": "0.99.0",
   "nivoCommit": "0dae2c32052a573f9f1d66ec1b453b572119b265",
   "lodashVersion": "4.17.21",
-  "producerSHA256": "31f8a11242ab06b31702f61b1e52c4ae4139964194d4d3fe1e4a75cd6a2acd06",
+  "producerSHA256": "fd97eb7a3e4ad0c7cc8609bd99006b65d718661a522c95ff2ba73cefd2a48c83",
   "counts": {
     "profiles": 30,
     "qualificationSnapshots": 7,

@@ -6,8 +6,8 @@
   "scalarRecords": 16,
   "weightedValueDifferences": 1112,
   "csvSha256": "ec2f7e6d1700d83e6ea7c58bbe63e5e50d6c5e0e27b12b7f89c343fded9e23b4",
-  "producer": "scripts/boxplot-summary-interpolation-reference.mjs",
-  "command": "node scripts/boxplot-summary-interpolation-reference.mjs <node_modules> [--check]",
+  "producer": "scripts/reference/boxplot-summary-interpolation-reference.mjs",
+  "command": "node scripts/reference/boxplot-summary-interpolation-reference.mjs <node_modules> [--check]",
   "scope": "Actual original summarizeDistribution and generateBoxPlots/createTimeScale or linear factory. Four legal large narrow UTC regions16offsets×16widths, both supplied root witnesses with independent/both fixed endpoints, finite scalar/local duplicates/signedzero/constantMAX. Original native arithmetic and Date domains/query pixels are frozen exactly; no handwritten quantile oracle.",
   "dependencies": {
     "d3-scale": "4.0.2",

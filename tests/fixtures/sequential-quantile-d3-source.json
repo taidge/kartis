@@ -172,7 +172,7 @@
     ],
     "arrayQuantileAndBisectSource": "Preserved in the complete unmodified d3-array 3.2.5 distribution segment; no separately prepared array source directory is claimed."
   },
-  "producerSha256": "da7a0d931a2b7f757fdd5b94a2499190a531009094436031909abaefc3936ae6",
+  "producerSha256": "fe9aec157ffb05771c16b2b2236a395b471dba741ff95542c7da8f3d3d648f05",
   "fixtures": {
     "sequential-quantile-d3.json": {
       "bytes": 10632337,

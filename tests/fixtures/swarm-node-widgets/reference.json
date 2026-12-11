@@ -46,8 +46,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/swarm-node-widget-reference.mjs",
-    "sha256": "ff343890e678beab4b76bcb5d09efc278b8fc084b4cd1e8fa7d3f6e1d313aeef"
+    "file": "scripts/reference/swarm-node-widget-reference.mjs",
+    "sha256": "c911acd8a1036959e77830c86374e52665a3029b65dcfbc272c542a05440701d"
   },
   "compiler": {
     "package": "playwright",

@@ -83,8 +83,8 @@
     }
   },
   "producer": {
-    "file": "scripts/bump-point-widget-reference.mjs",
-    "sha256": "8179305fe11770580509b99c4a4de18528401bc7dd38bd1695b127a619da2cd5"
+    "file": "scripts/reference/bump-point-widget-reference.mjs",
+    "sha256": "d0844319a89dbd53aacb7b74466dc61ea10eab05c8461ef69f9a609a1016ba7c"
   },
   "execution": {
     "castPointScale": "const castPointScale = <Input extends StringValue>(scale: D3ScalePoint<Input>) => {\n    const typedScale = scale as ScalePoint<Input>\n    typedScale.type = 'point'\n\n    return typedScale\n};",

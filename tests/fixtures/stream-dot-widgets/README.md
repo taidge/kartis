@@ -20,13 +20,13 @@ nullable series and slice placeholders; enabled numeric zero remains eligible.
 Regenerate with Node 24 or newer after installing the pinned project packages:
 
 ```sh
-node scripts/stream-dot-widget-reference.mjs <nivo-checkout>
+node scripts/reference/stream-dot-widget-reference.mjs <nivo-checkout>
 ```
 
 CI verifies the frozen reference using the preserved original source files:
 
 ```sh
-node scripts/stream-dot-widget-reference.mjs --frozen
+node scripts/reference/stream-dot-widget-reference.mjs --frozen
 ```
 
 An optional fixture-directory argument follows `--frozen`. This mode checks

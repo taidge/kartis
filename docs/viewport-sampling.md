@@ -1,12 +1,12 @@
 # Exact viewport screenshot sampling
 
-`scripts/acceptance-viewport.mjs` provides read-only capture and sampling for
+`scripts/acceptance/acceptance-viewport.mjs` provides read-only capture and sampling for
 browser verification. It captures the whole configured viewport, records the
 surface's actual DOM rectangle and DPR, and maps logical surface points to
 physical PNG indices with one floor operation.
 
 ```javascript
-import {captureViewport,rgbaAtLogical} from '../scripts/acceptance-viewport.mjs';
+import {captureViewport,rgbaAtLogical} from '../scripts/acceptance/acceptance-viewport.mjs';
 await surface.scrollIntoViewIfNeeded();
 const capture = await captureViewport(page, surface);
 const sample = rgbaAtLogical(capture, {
@@ -34,7 +34,7 @@ Treating 261/260 as a content scale can select an adjacent row. The existing
 callers. Historical reports are preserved; this tool does not retroactively
 validate or invalidate every older sample.
 
-The standalone `scripts/viewport-capture-acceptance.mjs` verifies fractional
+The standalone `scripts/acceptance/viewport-capture-acceptance.mjs` verifies fractional
 origins, positive nonuniform scaling and scroll without Kartis rendering.
 It uses native CSS colors, a physical-pixel-coded Canvas and a separately laid
 out native point marker. Unscrolled coordinates also have fixed independent
@@ -58,7 +58,7 @@ diagnostics establish a browser compositing/text path explanation for that
 carrier, not uniform arbitrary text equality or a change to production flags.
 See [verification](verification.md).
 
-`node scripts/native-text-compositor-diagnostic.mjs` runs a portable native-only
+`node scripts/acceptance/native-text-compositor-diagnostic.mjs` runs a portable native-only
 probe with explicit English document language, fixed synthetic text and geometry.
 It records default and diagnostic non-LCD profiles separately, including font0
 and black-text controls. It does not load the chart host or declare a universal

@@ -3,7 +3,7 @@
 The producer executes complete original Nivo 0.99.0 hooks, transitions, inherited and ordinal colour generators, defs binding, and JSX render component bodies from commit `0dae2c32052a573f9f1d66ec1b453b572119b265`. Original sources and the full Nivo licence are pinned under `vendor`. Existing BoxPlot compute/scale and colour fixtures and their D3 licences are reused by relative repository paths.
 
 ```sh
-node scripts/radial-box-stroke-reference.mjs <scale-node_modules> <shape-node_modules> --check
+node scripts/reference/radial-box-stroke-reference.mjs <scale-node_modules> <shape-node_modules> --check
 ```
 
 Supply the released packages recorded in `reference.json`. The project-pinned Playwright 1.56.1 provides its existing Babel TypeScript/JSX transform; no React application, animation engine, browser, dependency installation, or pixel renderer is started by this producer.

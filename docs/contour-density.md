@@ -221,9 +221,9 @@ or Canvas nodes and publish the typed layout. Contour extraction has no
 JavaScript runtime dependency. GPU computation, workers, polygon repair and
 automatic topology-changing morphs are not implemented here.
 
-The [original-function checker](../scripts/contour-density-reference.mjs) runs
+The [original-function checker](../scripts/reference/contour-density-reference.mjs) runs
 vendored **d3-contour 4.0.2** and **d3-array 3.2.4**, without npm or another
-source checkout: `node scripts/contour-density-reference.mjs --check`.
+source checkout: `node scripts/reference/contour-density-reference.mjs --check`.
 The frozen references contain 546 grid records, 500 density records and
 844,260 exact Float32 cells. These figures describe original-function reference
 checks, not completed browser acceptance.

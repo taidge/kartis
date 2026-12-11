@@ -65,4 +65,4 @@ assert!(svg.contains("<pattern"));
 
 示例将显式空值绘制为条纹菱形，将零值绘制为空心圆，将正值绘制为渐变菱形。第二帧激活空值单元并淡化其余单元。同一批 Rust Scene 同时供 SVG、CanvasScript 和 CPU raster 使用。图表标签关闭，以单独验证几何与画笔；本示例不建立通用字体一致性结论。
 
-[`scripts/heatmap-custom.js`](../scripts/heatmap-custom.js) 是面向生成页面的异步 Playwright page 校验函数。调用者提供并导航 page 后再执行该函数。它检查类型化源值、实际 SVG 几何、解码 SVG 与 Canvas 的整帧平均通道误差小于 0.5、源坐标处的图案/渐变/空心像素，以及篡改后恢复的 DOM/Canvas 负控。返回值包含几何、像素证据和用于保存产物的 PNG data URL。固定消费场景在 DPR 1/2 下验证；浏览器事件、任意 Widget factory 和物理设备行为不在此检查范围内。
+[`scripts/acceptance/heatmap-custom.js`](../scripts/acceptance/heatmap-custom.js) 是面向生成页面的异步 Playwright page 校验函数。调用者提供并导航 page 后再执行该函数。它检查类型化源值、实际 SVG 几何、解码 SVG 与 Canvas 的整帧平均通道误差小于 0.5、源坐标处的图案/渐变/空心像素，以及篡改后恢复的 DOM/Canvas 负控。返回值包含几何、像素证据和用于保存产物的 PNG data URL。固定消费场景在 DPR 1/2 下验证；浏览器事件、任意 Widget factory 和物理设备行为不在此检查范围内。

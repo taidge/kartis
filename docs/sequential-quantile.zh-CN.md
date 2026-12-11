@@ -215,7 +215,7 @@ HeatMap 和 Calendar 在计算后的单元、日期及提示数据中保留可�
 
 ## 原函数证据与当前范围
 
-`node scripts/continuous-quantile-reference.mjs --check` 使用保留的原版
+`node scripts/reference/continuous-quantile-reference.mjs --check` 使用保留的原版
 d3-scale 4.0.2 / d3-array 3.2.5 bundle，无需 npm 或其他源码检出。
 不可变参考包含 124 组分布，其中有限、n>=2 的对照范围为 109 组分布和 7,021 次有限排名查询。
 独立的 `continuous-quantile-overflow-reference.mjs --check` 保留六个边界案例，

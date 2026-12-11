@@ -332,7 +332,7 @@ Chrome、Firefox、Playwright WebKit、Edge 的独立专项均完成 SVG/Canvas 
 
 新增八项全功能专项（最小功能七项）。独立 d3-scale 4.0.2 的 42 组配置、
 1,672 条冻结记录对比真实查询、R7 阈值、首尾无界档、重复边界和按颜色反查；
-`node scripts/discrete-color-reference.mjs --check` 再次运行原函数并只读核对。
+`node scripts/reference/discrete-color-reference.mjs --check` 再次运行原函数并只读核对。
 额外覆盖隐藏后重算分位、作者阈值保持、nullable HeatMap/Calendar/Choropleth、
 极端有限值、单色与空样本、有限图例窗口、真实 CPU 图例像素和拒绝事务。
 既有连续色标保持原有相等性与输出，不记录无关样本分布。
@@ -536,14 +536,14 @@ Chrome 五组 CLI 复验通过。Firefox、WebKit 和 Edge 各通过 45 套，�
 
 WebKit 唯一失败为平行坐标的 Canvas 悬停。实测数据按钮 B 离开后，图面命中已绘制的虚线 A，Glory 迟到的按钮离开事件又清除了 A。Browser 现按实际指针区域接收按钮进入，并在图面拥有悬停时保留图面拾取状态。隔离构建 `16aad349e68c4ce79912ba1ce955c3faa5db94126acc7e6412c9938f5f034202` 在四个浏览器均通过原平行坐标专项和新增的 SVG/Canvas 事件顺序回归。旧矩阵和修复专项分别归档为 `target/gallery/cross-browser-scatter-before-hover-owner-report.json` 和 `target/gallery/parallel-hover-ownership-after-report.json`。
 
-`scripts/scatter-reference.mjs --check`执行本地Nivo0.99.0实际`scatterplot/src/compute.ts`的`computePoints/getNodeSizeGenerator`及`scales`实际pipeline/factories，只适配宿主/lodash；D3 runtime为scale4.0.2/array3.2.5/time3.1.1。冻结`scatter-nivo.csv`的76点中66个可绘输出逐raw/indices/pixel/diameter核对，另10个负尺寸外推要求Rust明确Err；`scatter-domains.csv`有18个域记录。Nivo reverse记录domain、Rust记录range的差别明确，但实际映射坐标一致。
+`scripts/reference/scatter-reference.mjs --check`执行本地Nivo0.99.0实际`scatterplot/src/compute.ts`的`computePoints/getNodeSizeGenerator`及`scales`实际pipeline/factories，只适配宿主/lodash；D3 runtime为scale4.0.2/array3.2.5/time3.1.1。冻结`scatter-nivo.csv`的76点中66个可绘输出逐raw/indices/pixel/diameter核对，另10个负尺寸外推要求Rust明确Err；`scatter-domains.csv`有18个域记录。Nivo reverse记录domain、Rust记录range的差别明确，但实际映射坐标一致。
 
 182静态Scene已生成并全部validate，Chrome/Firefox独立完整静态验收实际通过，保留旧176与全部原阈值；新6项`scatterGeometry`验证默认9直径/自动nice域、动态外推8..40、filled900面积与origin、hollow/真实clip、UTC leap day/反向Y、typed身份与PointY方向。报告`target/gallery/scatter-gallery-chrome-report.json`的mean为0.03981625362484736、max0.33926888020833335；Firefox150.0.2报告`scatter-gallery-firefox-report.json`为0.17183551897321434、max0.6044194878472222，保留gallery独立3.5阈值。三组`gallery182-scatter-{sizes,glyphs,axes}.png`为静态状态快照，不冒充动态测量/交互证据。
 
 可独立复核（不构建浏览器pkg）：
 
 ```powershell
-node scripts/scatter-reference.mjs --check
+node scripts/reference/scatter-reference.mjs --check
 cargo test --locked --all-features --test it_cartesian scatter_layout::
 cargo test --locked --all-features --test it_cartesian scatter_profiles::
 cargo test --locked --all-features --test it_interaction viewport_ordinal_y::
@@ -560,10 +560,10 @@ cargo test --locked --no-default-features --test it_interaction viewport_ordinal
 
 MSRV另有实际native证据：`rustc 1.95.0 (59807616e 2026-04-14)`运行`cargo +1.95.0 check --locked --all-features --all-targets`，exit0，日志`target/msrv-1.95-latest.log`；同工具链的`cargo +1.95.0 check --locked --no-default-features --all-targets`也exit0，日志`target/msrv-1.95-minimal-latest.log`。该工具链仅已安装native target，未运行1.95 WASM构建或测试，不将这一check扩称完整MSRV跨平台验收。下文历史轮次的“MSRV未另测”仅描述其当时状态。
 
-已实际通过：glyph6项all-features/4项no-default、geo_glyphs7/6（合计13/10，含CPU3），native/WASM lib严格Clippy；既有Geo62项回归通过。`scripts/glyph-reference.mjs --check`读取实际workspace Cargo metadata target_directory中的d3-shape3.2.0，252组/1440记录包含14种符号、6种size（含0）、3种rotation；冻结CSV逐source SHA记录来源。CPU独立验证filled面积、stroke感知size不等墨迹面积、零长Butt/Round/Square端帽，以及Geo真实mask外无墨迹。可只读复核：
+已实际通过：glyph6项all-features/4项no-default、geo_glyphs7/6（合计13/10，含CPU3），native/WASM lib严格Clippy；既有Geo62项回归通过。`scripts/reference/glyph-reference.mjs --check`读取实际workspace Cargo metadata target_directory中的d3-shape3.2.0，252组/1440记录包含14种符号、6种size（含0）、3种rotation；冻结CSV逐source SHA记录来源。CPU独立验证filled面积、stroke感知size不等墨迹面积、零长Butt/Round/Square端帽，以及Geo真实mask外无墨迹。可只读复核：
 
 ```powershell
-node scripts/glyph-reference.mjs --check
+node scripts/reference/glyph-reference.mjs --check
 cargo test --locked --all-features --test it_rendering glyph::
 cargo test --locked --all-features --test it_geography geo_glyphs::
 ```
@@ -618,13 +618,13 @@ Geo专项有三处验收定位修正，未改库或阈值：missing颜色图例�
 | `relations` | 10 / 9 | 134条实际Nivo predicate oracle；显式图身份、Tree/Network/Chord/Sankey集合、同向parallel、hidden/current替换与authored paint恢复、Network edge Surface可达、CPU |
 | `crosshair` unit | 3 / 3 | full-frame decorated Scene、tiny/正常/zero dash、混排与原帧不变、累计dash资源拒绝 |
 
-Radar参考脚本为`scripts/radar-slices-reference.mjs`，执行本地Nivo0.99.0 `RadarSlices.tsx`中实际分区语句和`RadarSlice.tsx`中sort/reverse语句，不重写一份JS算法作自我对照。冻结CSV分别记录源SHA256 `25e9f38d515176e41ac72a33a039106b0489cc39d98fa5b1c2a25b3019fde974`与`6daf0c9f679eadf0c220a402b030cbea0535726a66a00483646535974131fe96`；再生成命令`node scripts/radar-slices-reference.mjs E:/Repos/nivo/packages/radar/src/`会更新fixture，并非只读检查。它们是开发参考，不进入Rust或浏览器运行依赖。其余源码归属和冻结参考见[third-party notices](third-party-notices.md)。
+Radar参考脚本为`scripts/reference/radar-slices-reference.mjs`，执行本地Nivo0.99.0 `RadarSlices.tsx`中实际分区语句和`RadarSlice.tsx`中sort/reverse语句，不重写一份JS算法作自我对照。冻结CSV分别记录源SHA256 `25e9f38d515176e41ac72a33a039106b0489cc39d98fa5b1c2a25b3019fde974`与`6daf0c9f679eadf0c220a402b030cbea0535726a66a00483646535974131fe96`；再生成命令`node scripts/reference/radar-slices-reference.mjs E:/Repos/nivo/packages/radar/src/`会更新fixture，并非只读检查。它们是开发参考，不进入Rust或浏览器运行依赖。其余源码归属和冻结参考见[third-party notices](third-party-notices.md)。
 
-Pie开发参考使用`scripts/pie-layout-reference.mjs`，执行d3-shape3.2.0实际pie/arc和Nivo hooks/boundingBox；`--check`逐字对照冻结264行。Relations的`scripts/relations-reference.mjs`执行实际Nivo tree hooks、chord hooks、Sankey选择predicate，React适配不重写选择算法，134行含独立祖先/后代开关及平行边/孤点。冻结CSV记录完整源SHA；可只读复核：
+Pie开发参考使用`scripts/reference/pie-layout-reference.mjs`，执行d3-shape3.2.0实际pie/arc和Nivo hooks/boundingBox；`--check`逐字对照冻结264行。Relations的`scripts/reference/relations-reference.mjs`执行实际Nivo tree hooks、chord hooks、Sankey选择predicate，React适配不重写选择算法，134行含独立祖先/后代开关及平行边/孤点。冻结CSV记录完整源SHA；可只读复核：
 
 ```powershell
-node scripts/pie-layout-reference.mjs E:/Repos/nivo --check
-node scripts/relations-reference.mjs E:/Repos/nivo --check
+node scripts/reference/pie-layout-reference.mjs E:/Repos/nivo --check
+node scripts/reference/relations-reference.mjs E:/Repos/nivo --check
 ```
 
 Pie脚本按其workspace Cargo metadata读取已安装的本地d3-shape3.2.0参考，不重定向target或自动安装依赖。
@@ -659,17 +659,17 @@ Radar sixphase means为0.001798828125/0.001798828125、0.00359912109375/0.002816
 | `delaunay` | 11（含CPU1）；no-default10 | 20组非退化实际D3拓扑oracle；独立i128空圆/不交叉/Euler/CCW断言、重复/共线/共圆、MAX/subnormal/20000sites、实际点与边像素 |
 | `geo_stream` 与独立 `geo_stream_audit` | 主9（含CPU1）+peer5；no-default合计13 | 314个TM点、2573个默认graticule点、61个stream点的实际D3 oracle；dense2001采样、4万scale误差、fit/overlay、微小弧/horizon/tiny seam保真及预算事务 |
 
-Marimekko generator为`scripts/marimekko-reference.mjs`，读取本地Nivo0.99.0实际`hooks.ts`与`scales/src/linearScale.ts`，只替换React/color/accessor等宿主适配；冻结CSV记录源SHA256和D3scale4.0.2/array3.2.5/shape3.2.0版本。Nice generator为`scripts/linear-nice-reference.mjs`。Delaunay参考为`scripts/generate-delaunay-reference.mjs`与`tests/fixtures/delaunay_d3.rs`，实际参考版本d3-delaunay6.0.4、delaunator5.1.0、robust-predicates3.0.3；其20组输入用精确整数检查排除共线三点和共圆四点，避免把歧义对角线当作唯一golden。Geo使用`scripts/geo-stream-reference.mjs`及d3-geo3.1.1。四个脚本均按自身所属workspace metadata解析reference target；Delaunay的`--check`只读重生成对比已从父cwd实际逐字通过20组，不写冻结fixture。
+Marimekko generator为`scripts/reference/marimekko-reference.mjs`，读取本地Nivo0.99.0实际`hooks.ts`与`scales/src/linearScale.ts`，只替换React/color/accessor等宿主适配；冻结CSV记录源SHA256和D3scale4.0.2/array3.2.5/shape3.2.0版本。Nice generator为`scripts/reference/linear-nice-reference.mjs`。Delaunay参考为`scripts/reference/generate-delaunay-reference.mjs`与`tests/fixtures/delaunay_d3.rs`，实际参考版本d3-delaunay6.0.4、delaunator5.1.0、robust-predicates3.0.3；其20组输入用精确整数检查排除共线三点和共圆四点，避免把歧义对角线当作唯一golden。Geo使用`scripts/reference/geo-stream-reference.mjs`及d3-geo3.1.1。四个脚本均按自身所属workspace metadata解析reference target；Delaunay的`--check`只读重生成对比已从父cwd实际逐字通过20组，不写冻结fixture。
 
 从kartis workspace复核/再生成开发参考（不属于图表运行依赖）：
 
 ```powershell
 $referenceTarget = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).target_directory
 npm install --prefix (Join-Path $referenceTarget 'd3-delaunay-reference') --no-audit --no-fund d3-delaunay@6.0.4 delaunator@5.1.0 robust-predicates@3.0.3
-node scripts/generate-delaunay-reference.mjs --check
-node scripts/linear-nice-reference.mjs
-node scripts/marimekko-reference.mjs E:/Repos/nivo
-node scripts/geo-stream-reference.mjs
+node scripts/reference/generate-delaunay-reference.mjs --check
+node scripts/reference/linear-nice-reference.mjs
+node scripts/reference/marimekko-reference.mjs E:/Repos/nivo
+node scripts/reference/geo-stream-reference.mjs
 ```
 
 后面三个再生成命令会写对应CSV，需要已有指定版本的本地参考包；不是一次只读验收，也不会由本库自动下载/执行Node。
@@ -752,7 +752,7 @@ Typed API、兼容入口和剩余范围见 [architecture.md](architecture.md) �
 ```powershell
 $taskTarget = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).target_directory
 npm install --prefix (Join-Path $taskTarget 'd3-color-reference') --no-save --package-lock=false d3-scale@4.0.2 d3-interpolate@3.0.1 d3-color@3.1.0
-node scripts/color-scale-reference.mjs
+node scripts/reference/color-scale-reference.mjs
 ```
 
 生成脚本同样在实际workspace读取metadata，并动态导入该目录下参考包，不硬编码target或重定向Cargo/TEMP/cache。
@@ -2098,7 +2098,7 @@ Artificial Memory dispatch is not operating-system input evidence.
 The complete native runs pass 1,627 minimal-feature tests and 1,943 all-feature
 tests, plus 18 doctests. Rust 1.95 WASM and strict native/consumer Clippy checks
 pass. Browser input is checked separately by
-`scripts/raster-chart-bindings-acceptance.mjs`, which uses actual Glory web
+`scripts/acceptance/raster-chart-bindings-acceptance.mjs`, which uses actual Glory web
 input on the Image's parent View and does not install an application pointer
 bridge. Its Chromium DPR1/2 gate is included in CI with report artifacts.
 
@@ -3631,7 +3631,7 @@ source/package fences. This bounded regression is recorded in
 `target/tree-input-lifecycle-activity-regression-focus/execution.json`; it does not
 replace the historical full activity receipt.
 
-`scripts/tree-ui-errors-acceptance.mjs` adds four retained dynamic-UI error
+`scripts/acceptance/tree-ui-errors-acceptance.mjs` adds four retained dynamic-UI error
 cases per browser: SVG/Canvas crossed with source-order/overlay composition.
 The final script passes all eight actual Chromium/WebKit cases. A real Glory
 Style validation error occurs only after same-revision data adoption. The
@@ -4147,7 +4147,7 @@ reduced／finish、未归属标签、禁用边与源工厂不重放。定向首�
 `artifacts/verification/tree-spring-targeted-first/`。展示直径按独立通道限制，未以坐标
 假定 Circle 组成而重写尺寸；独立无阻尼共振正控验证坐标达到限制时直径轨道仍保留。
 
-真实参考脚本 `scripts/tree-motion-reference.mjs` 从指定 Nivo 快照提取并执行 Node／Link／
+真实参考脚本 `scripts/reference/tree-motion-reference.mjs` 从指定 Nivo 快照提取并执行 Node／Link／
 Label 六个 regular／leave 函数及 keys／options 闭包，也核对原始 UID、端点引用与标签映射。
 四输入、56 角色行的源码／MIT／commit、输入、输出和提取位置在 `tree-spring-reference-first/`；
 独立复跑主文件逐字节一致，实际运行退出 0。该参考不执行 React Spring 时间积分。
@@ -4779,7 +4779,7 @@ waiting retry or pixel allowance.
 The fixed patterned triangle case also retains its original two sample locations
 and channel tolerance of one. Firefox's native SVG pattern rendering disproved
 the former assumption that a motif-center pixel must be its pure fill color.
-`scripts/waffle-svg-pattern-reference.mjs` now builds a separate native reference
+`scripts/reference/waffle-svg-pattern-reference.mjs` now builds a separate native reference
 only from author allocation, geometry, palette and pattern parameters, in the
 same browser/DPR and carrier configuration. The complete authored 8-by-8 CSS
 pixel tile is compared with exact RGBA in addition to the two sample gates.

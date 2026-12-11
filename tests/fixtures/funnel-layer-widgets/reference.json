@@ -95,8 +95,8 @@
     }
   },
   "producer": {
-    "file": "scripts/funnel-layer-widget-reference.mjs",
-    "sha256": "4171372192f0d477ae9e09521754f4cb6d76d657a1a3bf05d29df1497987babb"
+    "file": "scripts/reference/funnel-layer-widget-reference.mjs",
+    "sha256": "3a769be8a68c7db089bab59566162b7a41cfe123d495506428c2686129d34156"
   },
   "compiler": {
     "package": "playwright",
