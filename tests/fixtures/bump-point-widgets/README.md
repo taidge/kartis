@@ -32,7 +32,7 @@ coordinate tolerance of `1e-12`. It is not a React or arbitrary extra-props test
 After installing pinned project packages, use Node 24 or newer:
 
 ```sh
-node scripts/bump-point-widget-reference.mjs --frozen
+node scripts/reference/bump-point-widget-reference.mjs --frozen
 ```
 
 An optional fixture directory follows `--frozen`. This mode only reads frozen
@@ -41,5 +41,5 @@ original expressions, and compares all results and the point sidecar exactly.
 It neither invokes Git nor rewrites files. Regeneration is separate:
 
 ```sh
-node scripts/bump-point-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/bump-point-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

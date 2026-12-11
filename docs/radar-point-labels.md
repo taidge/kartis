@@ -173,7 +173,7 @@ Run from the crate workspace:
 
 ```powershell
 cargo metadata --no-deps --format-version 1
-node scripts/radar-point-label-reference.mjs --check
+node scripts/reference/radar-point-label-reference.mjs --check
 cargo test --offline --no-default-features --test it_chart_families radar_point_labels::
 cargo test --offline --all-features --test it_chart_families radar_point_labels::
 cargo run --offline --example radar_point_labels -- target/radar-point-label-export

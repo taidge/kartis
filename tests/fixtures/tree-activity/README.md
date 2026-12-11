@@ -6,10 +6,10 @@ Verify the frozen reference using the pinned project dependencies:
 
 ```sh
 npm ci
-node scripts/tree-activity-reference.mjs --frozen
+node scripts/reference/tree-activity-reference.mjs --frozen
 ```
 
-Verification reads the frozen files and existing compiler package. It does not require an upstream checkout, Git, a network request, or fixture writes. The optional fixture-directory argument supports isolated integrity checks. Regeneration uses `node scripts/tree-activity-reference.mjs <nivo-checkout> <output-directory>`.
+Verification reads the frozen files and existing compiler package. It does not require an upstream checkout, Git, a network request, or fixture writes. The optional fixture-directory argument supports isolated integrity checks. Regeneration uses `node scripts/reference/tree-activity-reference.mjs <nivo-checkout> <output-directory>`.
 
 The recipes execute the original current-node setter, node and link hooks, four modifiers, fixed-depth color inheritance, label computation, node mouse handlers, mesh event handlers, and SVG/Canvas mesh transport expressions. They cover every combination of the four highlight flags, neutral/focused/cleared state, function/scalar/unspecified modifiers, zero results, and original numeric threshold boundaries.
 

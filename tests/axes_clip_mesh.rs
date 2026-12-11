@@ -431,11 +431,9 @@ fn domain_crossing_line_is_retained_and_clipped_in_every_backend() {
     };
     assert_eq!(commands.len(), 2);
     assert!(scene.marks.iter().all(|m| !m.id.starts_with("point-")));
-    assert!(
-        render::to_svg(&scene)
-            .unwrap()
-            .contains("viewBox=\"64 32 712 356\"")
-    );
+    let svg = render::to_svg(&scene).unwrap();
+    assert!(svg.contains("<rect x=\"64\" y=\"32\" width=\"712\" height=\"356\"/>"));
+    assert!(svg.contains("clip-path=\"url(#kartis-clip-r"));
     let script = render::to_canvas_script(&scene, "plot").unwrap();
     assert!(script.contains("ctx.rect(64,32,712,356);ctx.clip();"));
     assert!(glory::ssr::render(chart(scene)).is_ok());

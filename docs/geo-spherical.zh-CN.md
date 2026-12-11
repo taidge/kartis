@@ -43,7 +43,7 @@ let perimeter_rad = geo_spherical_length(
 
 ## 独立检查
 
-可迁移的 `scripts/geo-spherical-gallery-geometry.js` 接收 Playwright page 并返回报告。它调用已固定原版 D3 重新生成圆样本、独立投影作者输入，检查距离/面积/长度元数据和明确单位，检查真实填充/符号像素，并以既有平均通道误差 <0.5 门槛比较解码 SVG 图像与真实 Canvas 导出。大圆边界采样误差门槛为 0.5 像素，实际顶点归属另用密集 oracle 检查。错源坐标、错误面积、错误颜色和 Canvas 内部像素均有真实变异反例。这些检查仅覆盖两个展示场景，不声称证明任意拓扑或交互式 BrowserChart 行为。
+可迁移的 `scripts/browser/geo-spherical-gallery-geometry.js` 接收 Playwright page 并返回报告。它调用已固定原版 D3 重新生成圆样本、独立投影作者输入，检查距离/面积/长度元数据和明确单位，检查真实填充/符号像素，并以既有平均通道误差 <0.5 门槛比较解码 SVG 图像与真实 Canvas 导出。大圆边界采样误差门槛为 0.5 像素，实际顶点归属另用密集 oracle 检查。错源坐标、错误面积、错误颜色和 Canvas 内部像素均有真实变异反例。这些检查仅覆盖两个展示场景，不声称证明任意拓扑或交互式 BrowserChart 行为。
 
 ## 重心与包含判断
 

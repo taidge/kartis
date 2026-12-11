@@ -148,7 +148,8 @@ fn exact_pick_uses_authored_ink_while_nearest_and_slices_use_data_positions() {
     let svg = render::to_svg(&layout.scene).unwrap();
     assert!(svg.contains("M76 54L88 54L88 66L76 66Z"));
     assert!(svg.contains(r#"stroke="rgba(174,34,97,1)""#));
-    assert!(svg.contains(r#"viewBox="20 20 80 80""#));
+    assert!(svg.contains(r#"<rect x="20" y="20" width="80" height="80"/>"#));
+    assert!(svg.contains(r#"clip-path="url(#kartis-clip-r"#));
 }
 
 #[test]

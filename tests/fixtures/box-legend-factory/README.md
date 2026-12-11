@@ -3,7 +3,7 @@
 This fixture executes Nivo 0.99.0 commit `0dae2c32052a573f9f1d66ec1b453b572119b265`. It contains 32 profiles and eight qualifications produced by the complete original BoxPlot hooks, stratification, summary, generation and legend functions. The original property accessor and genuine Lodash 4.17.21 execute; no substitute deduplication, sorting or property lookup algorithm generates expected legend rows.
 
 ```sh
-node scripts/box-legend-factory-reference.mjs node_modules --check
+node scripts/reference/box-legend-factory-reference.mjs node_modules --check
 ```
 
 The argument supplies released D3 packages: d3-scale 4.0.2, d3-interpolate 3.0.1, d3-array 3.2.5, d3-color 3.1.0 and d3-format 3.1.3, plus their d3-time, d3-time-format and internmap dependencies. `reference.json` records the source/runtime hashes and the generator hash. `vendor/source-pins.json` records original paths and provenance; complete upstream licenses accompany the frozen sources.

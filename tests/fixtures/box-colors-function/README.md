@@ -7,8 +7,8 @@ This fixture executes the complete pinned Nivo `getOrdinalColorScale`, BoxPlot h
 Regenerate or check from the package root:
 
 ```text
-node scripts/box-colors-function-reference.mjs <released-D3-node_modules>
-node scripts/box-colors-function-reference.mjs <released-D3-node_modules> --check
+node scripts/reference/box-colors-function-reference.mjs <released-D3-node_modules>
+node scripts/reference/box-colors-function-reference.mjs <released-D3-node_modules> --check
 ```
 
 The producer checks released D3 package versions and pins their complete JavaScript/JSON/license resources. `reference.json` contains original source hashes, runtime hashes and adapter limits. `values.json` contains 32 primary profiles and 16 qualifications. There are 49 primary cold snapshots because the active-state qualification explicitly invokes the original hook twice; 32 additional repeated invocations check deterministic output. Counts of boxes, color calls and legend rows describe the primary snapshots only.

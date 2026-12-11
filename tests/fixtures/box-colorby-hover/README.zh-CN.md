@@ -2,7 +2,7 @@
 
 本夹具执行 Nivo 0.99.0 完整的 `useLevels`、`useBoxPlot`、`getLegendData`、`useBoxPlotTransition` 函数体，以及原始序数色、继承色、统计和比例尺函数。`vendor/` 保留原文件、MIT 许可证、提交号及字节哈希。
 
-运行 `node scripts/box-colorby-hover-reference.mjs <released-D3-node_modules>` 生成结果，追加 `--check` 验证结果。依赖 Node TypeScript 类型擦除及发布版 D3 scale 4.0.2、interpolate 3.0.1、array 3.2.5、color 3.1.0，不安装新依赖。本参考没有执行 Babel/TSX、挂载后的 React 生命周期、Spring 动画、原图例组件或像素渲染。
+运行 `node scripts/reference/box-colorby-hover-reference.mjs <released-D3-node_modules>` 生成结果，追加 `--check` 验证结果。依赖 Node TypeScript 类型擦除及发布版 D3 scale 4.0.2、interpolate 3.0.1、array 3.2.5、color 3.1.0，不安装新依赖。本参考没有执行 Babel/TSX、挂载后的 React 生命周期、Spring 动画、原图例组件或像素渲染。
 
 `values.json.profiles` 有 32 组输入：group/subGroup 取色、正向/反向完整分类顺序、四种源数据、默认/显式 `group` 属性图例标签。每组保留完整观测、色盘、基态、由真实先前计算项激活的状态和已核对的恢复结果。完整色盘预热由原 hook 自己执行，包括预留空键；记录实际 D3 序数域。两个非空图例配置真实调用原 helper，保留数字索引 ID、文字、颜色和顺序。原图例按文字去重，且只包括实际盒项。`sourceKey` 是把原数字索引对应到输入域的适配注释，不是原生字段。
 

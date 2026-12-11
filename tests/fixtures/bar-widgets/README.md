@@ -27,7 +27,7 @@ computed bars, actual paint, and the optional value-label role.
 After installing pinned project packages, use Node 24 or newer:
 
 ```sh
-node scripts/bar-widget-reference.mjs --frozen
+node scripts/reference/bar-widget-reference.mjs --frozen
 ```
 
 An optional fixture-directory argument follows `--frozen`. Verification checks
@@ -36,5 +36,5 @@ results exactly. It requires no Git checkout and never rewrites fixtures.
 Regeneration is separate:
 
 ```sh
-node scripts/bar-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/bar-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

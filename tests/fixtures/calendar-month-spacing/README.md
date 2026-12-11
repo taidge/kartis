@@ -1,6 +1,6 @@
 # Original Calendar month-spacing reference
 
-`node scripts/calendar-month-spacing-reference.mjs <released-node_modules>` generates the reference; append `--check` to verify it. No dependency installation occurs. The producer runs a child with explicit `TZ=UTC`, then executes the complete unmodified Nivo0.99 `computeLayout`, `bindDaysData`, year/month legend-position functions and original `alignBox`. Real Lodash4.17.21 and complete original D3 UMD distributions are used. Original source and licenses are retained in [vendor](vendor/source-pins.json). Runtime package source hashes are in [reference.json](reference.json).
+`node scripts/reference/calendar-month-spacing-reference.mjs <released-node_modules>` generates the reference; append `--check` to verify it. No dependency installation occurs. The producer runs a child with explicit `TZ=UTC`, then executes the complete unmodified Nivo0.99 `computeLayout`, `bindDaysData`, year/month legend-position functions and original `alignBox`. Real Lodash4.17.21 and complete original D3 UMD distributions are used. Original source and licenses are retained in [vendor](vendor/source-pins.json). Runtime package source hashes are in [reference.json](reference.json).
 
 Pinned existing packages: d3-time3.1.1, d3-time-format4.1.1 and d3-array3.2.5. The dist-only package form is deliberate; no translated calendar/time implementation substitutes for the original functions.
 

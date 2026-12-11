@@ -43,7 +43,7 @@ A 25° radius circle is demonstrated as actual drawable geometry. A successful c
 
 ## Independent checks
 
-The portable `scripts/geo-spherical-gallery-geometry.js` consumes a Playwright page and returns a report. From the pinned original D3 bundle it regenerates circle samples, independently projects authored inputs, checks distance/area/length metadata and explicit units, verifies actual fill/symbol pixels, and compares decoded SVG-image and real Canvas export with the existing mean-channel-error threshold <0.5. It checks the sampled geodesic boundary at 0.5 px and uses a separate dense oracle for actual vertex membership. Wrong source coordinates, area values, colors, and Canvas interior pixels are real mutation negative controls. These checks cover the two demonstration scenes; they do not establish arbitrary topology or interactive BrowserChart behavior.
+The portable `scripts/browser/geo-spherical-gallery-geometry.js` consumes a Playwright page and returns a report. From the pinned original D3 bundle it regenerates circle samples, independently projects authored inputs, checks distance/area/length metadata and explicit units, verifies actual fill/symbol pixels, and compares decoded SVG-image and real Canvas export with the existing mean-channel-error threshold <0.5. It checks the sampled geodesic boundary at 0.5 px and uses a separate dense oracle for actual vertex membership. Wrong source coordinates, area values, colors, and Canvas interior pixels are real mutation negative controls. These checks cover the two demonstration scenes; they do not establish arbitrary topology or interactive BrowserChart behavior.
 
 ## Centroid and containment
 

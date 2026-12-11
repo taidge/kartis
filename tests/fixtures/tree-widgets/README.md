@@ -1,6 +1,6 @@
 # Tree component source reference
 
-Verify the frozen reference with `node scripts/tree-widget-reference.mjs --frozen`.
+Verify the frozen reference with `node scripts/reference/tree-widget-reference.mjs --frozen`.
 
 The snapshot includes complete Nivo 0.99.0 Tree source files, package metadata and its full MIT license. The verifier checks source, license, producer and pinned TSX compiler hashes and re-executes the original UID/computed-data hooks, node/link creation and transition recipes, default JSX, event-handler recipes, Canvas rendering functions and layer dispatch expressions.
 

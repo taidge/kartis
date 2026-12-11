@@ -159,8 +159,8 @@
     }
   ],
   "producer": {
-    "file": "scripts/hierarchy-node-widget-reference.mjs",
-    "sha256": "f7973aea8fa5b1f97d78facda76139fab89661fafb6aec00d452b16411f1d3a9"
+    "file": "scripts/reference/hierarchy-node-widget-reference.mjs",
+    "sha256": "8a3a6a3dda01ad1249149249538397a96cdc547e419eced5e333b0ac80d80f76"
   },
   "compiler": {
     "package": "playwright",

@@ -66,8 +66,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/tree-widget-reference.mjs",
-    "sha256": "e60c6bebea504f278acd1d148379e80c2ac70d3bc99197531be3c400c2fb99cb"
+    "file": "scripts/reference/tree-widget-reference.mjs",
+    "sha256": "cc658236f8aede330c35120dfbeeb2f6c49d75b26ab13f7a0f6050dd03651131"
   },
   "compiler": {
     "package": "playwright",

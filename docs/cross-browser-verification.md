@@ -824,7 +824,7 @@ capture/lost capture, hidden-container suspension and same-size wake, current
 topology/labels/selection, replacement refusal, late force failure, Error-callback
 reentry, idle RAF, Stop/Drop and restoration of the DOM baseline.
 
-The runner is [cross-browser-acceptance.mjs](../scripts/cross-browser-acceptance.mjs).
+The runner is [cross-browser-acceptance.mjs](../scripts/browser/cross-browser-acceptance.mjs).
 Its machine-readable output from this run is
 `target/gallery/cross-browser-report.json`, containing each original verifier's
 full result, actual browser version, executable selection and launch failures,
@@ -1015,7 +1015,7 @@ With those servers running, execute from the kartis workspace:
 
 ```powershell
 $target = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).target_directory
-node scripts/cross-browser-acceptance.mjs --browsers firefox,webkit,edge --output (Join-Path $target 'gallery/cross-browser-report.json')
+node scripts/browser/cross-browser-acceptance.mjs --browsers firefox,webkit,edge --output (Join-Path $target 'gallery/cross-browser-report.json')
 ```
 
 The report directory must already exist. Use `--gallery`, `--widget`, `--host`
@@ -1526,7 +1526,7 @@ Nivo function replay and the Chromium component gate are part of CI.
 ## Waffle group regions: current focused matrix
 
 Chrome, Firefox, WebKit and Edge passed DPR 1/2 for both SVG and Canvas in
-`scripts/waffle-regions-acceptance.mjs`: 128 frames, 160 trusted input groups,
+`scripts/acceptance/waffle-regions-acceptance.mjs`: 128 frames, 160 trusted input groups,
 64 rejected candidates and 400 interior RGBA samples (maximum channel error 0,
 allowed ±1). The independent CI subset repeats Chromium at both DPRs with the
 same driver/helper/WASM/glue fingerprints.

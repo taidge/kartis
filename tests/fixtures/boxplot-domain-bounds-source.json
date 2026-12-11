@@ -3,8 +3,8 @@
   "records": 48,
   "csvSha256": "afd4636ef2d8d137d43826473c4ff106c5c2898e1eb22281fc4a866ee3a090ff",
   "scope": "Actual original Nivo independent minValue/maxValue and original linear/band scale factories. Quantile endpoints 0/1 isolate endpoint selection from the existing Kartis extrema versus default-Nivo-summary policy. Nivo reverse-domain normalized to Kartis reverse-range. Empty nonzero fallback is a Rust extension and is tested separately, not claimed identical.",
-  "producer": "scripts/boxplot-domain-bounds-reference.mjs",
-  "command": "node scripts/boxplot-domain-bounds-reference.mjs <node_modules> [--check]",
+  "producer": "scripts/reference/boxplot-domain-bounds-reference.mjs",
+  "command": "node scripts/reference/boxplot-domain-bounds-reference.mjs <node_modules> [--check]",
   "dependencies": {
     "d3-scale": "4.0.2",
     "d3-array": "3.2.5",

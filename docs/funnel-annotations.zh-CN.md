@@ -129,7 +129,7 @@ custom-note 日志读取实际 key、spec/source 索引、原始值位模式及�
 浏览器逐字段读回全部 NoteContext。共享原生模型测试另行覆盖完整借用上下文。
 
 细 dot 像素检查在全部作者 pose 与浏览器中使用同一固定参考方法。便携
-[参考 helper](../scripts/acceptance-funnel-dot-reference.mjs) 通过冷态数值
+[参考 helper](../scripts/reference/acceptance-funnel-dot-reference.mjs) 通过冷态数值
 Spring/JSX adapter 执行锁定的原始 Nivo `DotAnnotationOutline.tsx`，并在独立浏览器
 进程绘制其真实原生 SVG circle。原源码、许可证、commit 和 hash 保留在
 [source index](../tests/fixtures/funnel-annotations/original/source-index.json)。

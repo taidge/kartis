@@ -1,6 +1,6 @@
 # Tree 组件原始源码参考
 
-运行 `node scripts/tree-widget-reference.mjs --frozen` 验证冻结参考。
+运行 `node scripts/reference/tree-widget-reference.mjs --frozen` 验证冻结参考。
 
 快照包含完整的 Nivo 0.99.0 Tree 原文件、包元数据与完整 MIT 许可。验证器检查源码、许可、producer 与固定 TSX 编译器的哈希，重新执行原始 UID／计算数据 hooks、节点／连线创建和 transition 配方、默认 JSX、事件处理配方、Canvas 绘制函数及图层分发表达式。
 

@@ -79,9 +79,9 @@ It does not run React reconciliation, SpringValues or transition timing. Nivo's
 omissions are explicit Rust contracts, not claimed Nivo filtering equivalents.
 
 Run `cargo run --example scatter_widgets` for a complete Memory application.
-The browser driver is `scripts/scatter-widgets-acceptance.mjs`; CI uses
+The browser driver is `scripts/acceptance/scatter-widgets-acceptance.mjs`; CI uses
 `--chromium-only`. Original source verification uses
-`node scripts/scatter-node-widget-reference.mjs --frozen` without a checkout or
+`node scripts/reference/scatter-node-widget-reference.mjs --frozen` without a checkout or
 network access. SVG/PNG Scene exports preserve source ink and omit arbitrary
 live Widget content. Automatic springs, React animated props, arbitrary Widget
 exports, native same-layer input and GPU/worker remain open. Published 0.1.0

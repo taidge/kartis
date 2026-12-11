@@ -29,11 +29,11 @@ Widget 是 custom-layer 适配及 Glory 扩展，不是原版逐阶段组件属�
 安装固定版本项目依赖后，验证不需要源码检出目录、Git、网络或写入文件：
 
 ```sh
-node scripts/funnel-layer-widget-reference.mjs --frozen
+node scripts/reference/funnel-layer-widget-reference.mjs --frozen
 ```
 
 `--frozen` 后可指定另一份参考目录。重新生成使用独立命令：
 
 ```sh
-node scripts/funnel-layer-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/funnel-layer-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

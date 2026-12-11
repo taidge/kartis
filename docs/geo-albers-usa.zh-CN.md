@@ -181,8 +181,8 @@ canonical 控件事务均有专项验收。像素探针避开抗锯齿边缘，�
 参考为 d3-geo 3.1.1 `projection/albersUsa.js`、圆锥子投影及
 `clip/{rectangle,line,buffer,rejoin}.js`（ISC）。冻结参考清单和生成器位于
 `tests/fixtures/geo-usa-kernel`、`tests/fixtures/geo-rect-clip`、
-`scripts/geo-usa-reference.mjs` 与 `scripts/geo-rect-clip-reference.mjs`。
-独立地图流／fit 参考由 `scripts/geo-usa-map-reference.mjs` 生成，保存在
+`scripts/reference/geo-usa-reference.mjs` 与 `scripts/reference/geo-rect-clip-reference.mjs`。
+独立地图流／fit 参考由 `scripts/reference/geo-usa-map-reference.mjs` 生成，保存在
 `tests/fixtures/geo-usa-map`。
-线路／经纬网参考为 `scripts/geo-usa-stream-reference.mjs` 与
+线路／经纬网参考为 `scripts/reference/geo-usa-stream-reference.mjs` 与
 `tests/fixtures/geo-usa-stream`。

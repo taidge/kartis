@@ -178,7 +178,7 @@ D3 饱和映射，`clamp=false` 在显示域外返回 unknown。
 离散档位明确拒绝，调用者可先生成离散色板。
 
 独立 d3-scale 4.0.2 参考已有 42 组配置、1,672 条实际查询/阈值/反查记录；
-`scripts/discrete-color-reference.mjs --check` 只读验证冻结结果。原生专项还检查
+`scripts/reference/discrete-color-reference.mjs --check` 只读验证冻结结果。原生专项还检查
 隐藏后的分位重算、固定业务阈值、nullable 消费者、实际 CPU 图例像素和事务拒绝。
 本批浏览器与完整检查的最终证据单独记录在 verification，不沿用旧矩阵数量。
 
