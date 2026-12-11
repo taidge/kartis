@@ -7,8 +7,8 @@
 在包根目录重新生成或检查：
 
 ```text
-node scripts/box-colors-function-reference.mjs <released-D3-node_modules>
-node scripts/box-colors-function-reference.mjs <released-D3-node_modules> --check
+node scripts/reference/box-colors-function-reference.mjs <released-D3-node_modules>
+node scripts/reference/box-colors-function-reference.mjs <released-D3-node_modules> --check
 ```
 
 producer 检查已发布 D3 包的版本，并固定其完整 JavaScript、JSON 和许可证资源。`reference.json` 包含原源码哈希、运行时哈希及适配器限制。`values.json` 包含 32 个主要配置和 16 个资格案例。active 状态资格案例明确调用原 hook 两次，因此共 49 个主要冷快照；另执行 32 次重复调用检查结果确定性。box、颜色调用和图例行的计数仅统计主要快照。

@@ -80,7 +80,7 @@ WASM 下载/编译**。后台其他应用、JIT、GC、CPU 调频和 Chrome 内�
 脚本通过 `cargo metadata --no-deps --format-version 1` 获取产物路径，不重定向缓存。
 然后用本地静态服务提供 `examples/browser-host/`（默认 `http://127.0.0.1:8814`）。
 
-`scripts/density-browser-acceptance.js` 导出可复用 `(page) => report` 函数；调用者先加载
+`scripts/browser/density-browser-acceptance.js` 导出可复用 `(page) => report` 函数；调用者先加载
 host 页面并等待 `window.hostReady`。脚本建立自己的 density root/guard，完成后移除，
 恢复原有 panel 与 reduced-motion 设置。原有 host fixture 的 Entries 不被替换。
 

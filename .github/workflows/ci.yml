@@ -85,7 +85,7 @@ jobs:
           tar -xzf "$tool_dir/actionlint.tar.gz" -C "$tool_dir" actionlint
           "$tool_dir/actionlint" -shellcheck="" -pyflakes="" .github/workflows/*.yml
       - name: Test release verification gates
-        run: python scripts/test_release.py
+        run: python scripts/tests/test_release.py
 
   native-chart-scroll:
     name: Native chart trackpad gestures
@@ -278,19 +278,19 @@ jobs:
         shell: bash
         run: |
           cargo run --locked --all-features --example waffle_custom -- "$TARGET_DIR/waffle-ci"
-          node scripts/waffle-custom-acceptance.mjs "$TARGET_DIR/waffle-ci" "$TARGET_DIR/waffle-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-ci/browser.log"
+          node scripts/acceptance/waffle-custom-acceptance.mjs "$TARGET_DIR/waffle-ci" "$TARGET_DIR/waffle-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-ci/browser.log"
           cargo run --locked --all-features --example calendar_year_legend -- "$TARGET_DIR/calendar-years-ci"
-          node scripts/calendar-year-legend-acceptance.mjs "$TARGET_DIR/calendar-years-ci" "$TARGET_DIR/calendar-years-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/calendar-years-ci/browser.log"
+          node scripts/acceptance/calendar-year-legend-acceptance.mjs "$TARGET_DIR/calendar-years-ci" "$TARGET_DIR/calendar-years-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/calendar-years-ci/browser.log"
           cargo run --locked --all-features --example bullet_custom -- "$TARGET_DIR/bullet-ci"
-          node scripts/bullet-custom-acceptance.mjs "$TARGET_DIR/bullet-ci" "$TARGET_DIR/bullet-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-ci/browser.log"
+          node scripts/acceptance/bullet-custom-acceptance.mjs "$TARGET_DIR/bullet-ci" "$TARGET_DIR/bullet-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-ci/browser.log"
           cargo run --locked --all-features --example bump_endpoint_labels -- "$TARGET_DIR/bump-endpoints-ci"
-          node scripts/bump-endpoint-labels-acceptance.mjs "$TARGET_DIR/bump-endpoints-ci" "$TARGET_DIR/bump-endpoints-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-endpoints-ci/browser.log"
+          node scripts/acceptance/bump-endpoint-labels-acceptance.mjs "$TARGET_DIR/bump-endpoints-ci" "$TARGET_DIR/bump-endpoints-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-endpoints-ci/browser.log"
           cargo run --locked --all-features --example geo_usa_primitives -- "$TARGET_DIR/geo-usa-primitives-ci"
-          node scripts/geo-usa-primitives-acceptance.mjs "$TARGET_DIR/geo-usa-primitives-ci" "$TARGET_DIR/geo-usa-primitives-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-primitives-ci/browser.log"
+          node scripts/acceptance/geo-usa-primitives-acceptance.mjs "$TARGET_DIR/geo-usa-primitives-ci" "$TARGET_DIR/geo-usa-primitives-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-primitives-ci/browser.log"
           cargo run --locked --all-features --example geo_usa_maps -- "$TARGET_DIR/geo-usa-maps-ci"
-          node scripts/geo-usa-maps-acceptance.mjs "$TARGET_DIR/geo-usa-maps-ci" "$TARGET_DIR/geo-usa-maps-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-maps-ci/browser.log"
+          node scripts/acceptance/geo-usa-maps-acceptance.mjs "$TARGET_DIR/geo-usa-maps-ci" "$TARGET_DIR/geo-usa-maps-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-maps-ci/browser.log"
           cargo run --locked --all-features --example geo_usa_streams -- "$TARGET_DIR/geo-usa-streams-ci"
-          node scripts/geo-usa-streams-acceptance.mjs "$TARGET_DIR/geo-usa-streams-ci" "$TARGET_DIR/geo-usa-streams-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-streams-ci/browser.log"
+          node scripts/acceptance/geo-usa-streams-acceptance.mjs "$TARGET_DIR/geo-usa-streams-ci" "$TARGET_DIR/geo-usa-streams-ci/browser-report.json" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-streams-ci/browser.log"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: browser-host-producer
@@ -307,10 +307,10 @@ jobs:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          node scripts/node-link-custom-reference.mjs --check 2>&1 | tee "$TARGET_DIR/node-link-reference-ci.log"
+          node scripts/reference/node-link-custom-reference.mjs --check 2>&1 | tee "$TARGET_DIR/node-link-reference-ci.log"
           cargo run --locked --all-features --example swarm_custom -- "$TARGET_DIR/swarm-custom-export"
-          node scripts/swarm-custom-acceptance.mjs "$TARGET_DIR/swarm-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-custom-ci.log"
-          node scripts/network-link-custom-acceptance.mjs "$TARGET_DIR/network-link-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-custom-ci.log"
+          node scripts/acceptance/swarm-custom-acceptance.mjs "$TARGET_DIR/swarm-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-custom-ci.log"
+          node scripts/acceptance/network-link-custom-acceptance.mjs "$TARGET_DIR/network-link-custom-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-custom-ci.log"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/wasm-bindgen
@@ -326,7 +326,7 @@ jobs:
           cargo build --locked --manifest-path examples/browser-widget/Cargo.toml --target wasm32-unknown-unknown --release
           widget_target="$(cargo metadata --locked --manifest-path examples/browser-widget/Cargo.toml --no-deps --format-version 1 | python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           wasm-bindgen "$widget_target/wasm32-unknown-unknown/release/kartis_widget_fixture.wasm" --target web --out-dir examples/browser-widget/pkg --out-name widget
-          node scripts/raster-chart-bindings-acceptance.mjs "$TARGET_DIR/raster-chart-bindings-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/raster-chart-bindings-ci.log"
+          node scripts/acceptance/raster-chart-bindings-acceptance.mjs "$TARGET_DIR/raster-chart-bindings-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/raster-chart-bindings-ci.log"
       - name: Preserve browser verification reports
         if: ${{ !cancelled() && steps.output.outputs.target_dir != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -401,55 +401,55 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$TARGET_DIR/geo-usa-host-ci" "$TARGET_DIR/piecewise-repeated-host-ci"
-          node scripts/geo-usa-host-acceptance.mjs "$TARGET_DIR/geo-usa-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-host-ci/browser.log"
-          node scripts/piecewise-repeated-wasm-acceptance.mjs "$TARGET_DIR/piecewise-repeated-wasm-ci" 2>&1 | tee "$TARGET_DIR/piecewise-repeated-wasm-ci.log"
-          node scripts/piecewise-repeated-host-acceptance.mjs "$TARGET_DIR/piecewise-repeated-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/piecewise-repeated-host-ci/browser.log"
-          node scripts/bullet-widgets-acceptance.mjs "$TARGET_DIR/bullet-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-widgets-ci.log"
-          node scripts/widget-composition-acceptance.mjs "$TARGET_DIR/widget-composition-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-composition-ci.log"
-          node scripts/ordered-widgets-acceptance.mjs "$TARGET_DIR/ordered-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/ordered-widgets-ci.log"
-          node scripts/widget-source-values-acceptance.mjs "$TARGET_DIR/widget-raw-bits-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-raw-bits-ci.log"
-          node scripts/viewport-capture-acceptance.mjs "$TARGET_DIR/viewport-capture-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/viewport-capture-ci.log"
+          node scripts/acceptance/geo-usa-host-acceptance.mjs "$TARGET_DIR/geo-usa-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/geo-usa-host-ci/browser.log"
+          node scripts/acceptance/piecewise-repeated-wasm-acceptance.mjs "$TARGET_DIR/piecewise-repeated-wasm-ci" 2>&1 | tee "$TARGET_DIR/piecewise-repeated-wasm-ci.log"
+          node scripts/acceptance/piecewise-repeated-host-acceptance.mjs "$TARGET_DIR/piecewise-repeated-host-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/piecewise-repeated-host-ci/browser.log"
+          node scripts/acceptance/bullet-widgets-acceptance.mjs "$TARGET_DIR/bullet-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bullet-widgets-ci.log"
+          node scripts/acceptance/widget-composition-acceptance.mjs "$TARGET_DIR/widget-composition-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-composition-ci.log"
+          node scripts/acceptance/ordered-widgets-acceptance.mjs "$TARGET_DIR/ordered-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/ordered-widgets-ci.log"
+          node scripts/acceptance/widget-source-values-acceptance.mjs "$TARGET_DIR/widget-raw-bits-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/widget-raw-bits-ci.log"
+          node scripts/acceptance/viewport-capture-acceptance.mjs "$TARGET_DIR/viewport-capture-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/viewport-capture-ci.log"
       - name: Verify Cartesian and grid live Widget suites
         if: matrix.suite == 'chart-widgets'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          node scripts/heatmap-widgets-acceptance.mjs "$TARGET_DIR/heatmap-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/heatmap-widgets-ci.log"
-          node scripts/waffle-widgets-acceptance.mjs "$TARGET_DIR/waffle-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-widgets-ci.log"
-          node scripts/stream-dot-widget-reference.mjs --frozen
-          node scripts/stream-widgets-acceptance.mjs "$TARGET_DIR/stream-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-widgets-ci.log"
-          node scripts/waffle-regions-acceptance.mjs "$TARGET_DIR/waffle-regions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-regions-ci.log"
-          node scripts/scatter-node-widget-reference.mjs --frozen
-          node scripts/scatter-widgets-acceptance.mjs "$TARGET_DIR/scatter-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/scatter-widgets-ci.log"
-          node scripts/bar-widget-reference.mjs --frozen
-          node scripts/bar-widgets-acceptance.mjs "$TARGET_DIR/bar-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bar-widgets-ci.log"
-          node scripts/bump-point-widget-reference.mjs --frozen
-          node scripts/bump-widgets-acceptance.mjs "$TARGET_DIR/bump-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-widgets-ci.log"
-          node scripts/stream-function-reference.mjs --frozen
-          node scripts/stream-functions-acceptance.mjs "$TARGET_DIR/stream-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-functions-ci.log"
+          node scripts/acceptance/heatmap-widgets-acceptance.mjs "$TARGET_DIR/heatmap-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/heatmap-widgets-ci.log"
+          node scripts/acceptance/waffle-widgets-acceptance.mjs "$TARGET_DIR/waffle-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-widgets-ci.log"
+          node scripts/reference/stream-dot-widget-reference.mjs --frozen
+          node scripts/acceptance/stream-widgets-acceptance.mjs "$TARGET_DIR/stream-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-widgets-ci.log"
+          node scripts/acceptance/waffle-regions-acceptance.mjs "$TARGET_DIR/waffle-regions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/waffle-regions-ci.log"
+          node scripts/reference/scatter-node-widget-reference.mjs --frozen
+          node scripts/acceptance/scatter-widgets-acceptance.mjs "$TARGET_DIR/scatter-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/scatter-widgets-ci.log"
+          node scripts/reference/bar-widget-reference.mjs --frozen
+          node scripts/acceptance/bar-widgets-acceptance.mjs "$TARGET_DIR/bar-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bar-widgets-ci.log"
+          node scripts/reference/bump-point-widget-reference.mjs --frozen
+          node scripts/acceptance/bump-widgets-acceptance.mjs "$TARGET_DIR/bump-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-widgets-ci.log"
+          node scripts/reference/stream-function-reference.mjs --frozen
+          node scripts/acceptance/stream-functions-acceptance.mjs "$TARGET_DIR/stream-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-functions-ci.log"
       - name: Verify hierarchy, network, Tree, Funnel, and Swarm Widget suites
         if: matrix.suite == 'tree-funnel-swarm'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: |
-          node scripts/hierarchy-node-widget-reference.mjs --frozen
-          node scripts/hierarchy-widgets-acceptance.mjs "$TARGET_DIR/hierarchy-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/hierarchy-widgets-ci.log"
-          node scripts/network-node-widget-reference.mjs --frozen
-          node scripts/network-widgets-acceptance.mjs "$TARGET_DIR/network-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-widgets-ci.log"
-          node scripts/network-link-widget-reference.mjs --frozen
-          node scripts/network-link-widgets-acceptance.mjs "$TARGET_DIR/network-link-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-widgets-ci.log"
-          node scripts/tree-function-reference.mjs --frozen
-          node scripts/tree-functions-acceptance.mjs "$TARGET_DIR/tree-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-functions-ci.log"
-          node scripts/tree-activity-reference.mjs --frozen
-          node scripts/tree-activity-acceptance.mjs "$TARGET_DIR/tree-activity-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-activity-ci.log"
-          node scripts/tree-widget-reference.mjs --frozen
-          node scripts/tree-widgets-acceptance.mjs "$TARGET_DIR/tree-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-widgets-ci.log"
-          node scripts/funnel-layer-widget-reference.mjs --frozen
-          node scripts/funnel-widgets-acceptance.mjs "$TARGET_DIR/funnel-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/funnel-widgets-ci.log"
-          node scripts/swarm-node-widget-reference.mjs --frozen
-          node scripts/swarm-widgets-acceptance.mjs "$TARGET_DIR/swarm-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-widgets-ci.log"
+          node scripts/reference/hierarchy-node-widget-reference.mjs --frozen
+          node scripts/acceptance/hierarchy-widgets-acceptance.mjs "$TARGET_DIR/hierarchy-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/hierarchy-widgets-ci.log"
+          node scripts/reference/network-node-widget-reference.mjs --frozen
+          node scripts/acceptance/network-widgets-acceptance.mjs "$TARGET_DIR/network-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-widgets-ci.log"
+          node scripts/reference/network-link-widget-reference.mjs --frozen
+          node scripts/acceptance/network-link-widgets-acceptance.mjs "$TARGET_DIR/network-link-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-widgets-ci.log"
+          node scripts/reference/tree-function-reference.mjs --frozen
+          node scripts/acceptance/tree-functions-acceptance.mjs "$TARGET_DIR/tree-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-functions-ci.log"
+          node scripts/reference/tree-activity-reference.mjs --frozen
+          node scripts/acceptance/tree-activity-acceptance.mjs "$TARGET_DIR/tree-activity-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-activity-ci.log"
+          node scripts/reference/tree-widget-reference.mjs --frozen
+          node scripts/acceptance/tree-widgets-acceptance.mjs "$TARGET_DIR/tree-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-widgets-ci.log"
+          node scripts/reference/funnel-layer-widget-reference.mjs --frozen
+          node scripts/acceptance/funnel-widgets-acceptance.mjs "$TARGET_DIR/funnel-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/funnel-widgets-ci.log"
+          node scripts/reference/swarm-node-widget-reference.mjs --frozen
+          node scripts/acceptance/swarm-widgets-acceptance.mjs "$TARGET_DIR/swarm-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/swarm-widgets-ci.log"
       - name: Preserve browser widget reports
         if: ${{ !cancelled() && steps.output.outputs.target_dir != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -509,57 +509,57 @@ jobs:
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-input-lifecycle-acceptance.mjs "$TARGET_DIR/tree-input-lifecycle-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-input-lifecycle-ci.log"
+        run: node scripts/acceptance/tree-input-lifecycle-acceptance.mjs "$TARGET_DIR/tree-input-lifecycle-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-input-lifecycle-ci.log"
       - name: Verify retained UI error recovery after commit
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-ui-errors-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-ui-errors-ci" 2>&1 | tee "$TARGET_DIR/tree-ui-errors-ci.log"
+        run: node scripts/acceptance/tree-ui-errors-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-ui-errors-ci" 2>&1 | tee "$TARGET_DIR/tree-ui-errors-ci.log"
       - name: Verify real Tree label components
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-label-components-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-label-components-ci" 2>&1 | tee "$TARGET_DIR/tree-label-components-ci.log"
+        run: node scripts/acceptance/tree-label-components-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-label-components-ci" 2>&1 | tee "$TARGET_DIR/tree-label-components-ci.log"
       - name: Verify fixed-Scene nonuniform label placement
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/scene-label-affine-acceptance.mjs --chromium-only --out="$TARGET_DIR/scene-label-affine-ci" 2>&1 | tee "$TARGET_DIR/scene-label-affine-ci.log"
+        run: node scripts/acceptance/scene-label-affine-acceptance.mjs --chromium-only --out="$TARGET_DIR/scene-label-affine-ci" 2>&1 | tee "$TARGET_DIR/scene-label-affine-ci.log"
       - name: Verify native Tree Canvas callbacks and shared state
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-canvas-native-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-native-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-native-ci.log"
+        run: node scripts/acceptance/tree-canvas-native-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-native-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-native-ci.log"
       - name: Verify sealed Tree Canvas owner transactions
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-canvas-owner-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-owner-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-owner-ci.log"
+        run: node scripts/acceptance/tree-canvas-owner-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-owner-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-owner-ci.log"
       - name: Verify native Canvas and retained Tree components together
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-canvas-widgets-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-widgets-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-ci.log"
+        run: node scripts/acceptance/tree-canvas-widgets-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-widgets-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-ci.log"
       - name: Verify rollback after candidate Canvas paint and DOM refusal
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-canvas-widgets-late-dom-acceptance.mjs --chromium-only --dpr=1 --out="$TARGET_DIR/tree-canvas-widgets-late-dom-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-late-dom-ci.log"
+        run: node scripts/acceptance/tree-canvas-widgets-late-dom-acceptance.mjs --chromium-only --dpr=1 --out="$TARGET_DIR/tree-canvas-widgets-late-dom-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-late-dom-ci.log"
       - name: Verify origin-tainted candidate rejection
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-canvas-taint-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-taint-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-taint-ci.log"
+        run: node scripts/acceptance/tree-canvas-taint-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-taint-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-taint-ci.log"
       - name: Verify native Tree tooltips and retained presentation components
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-tooltip-ci.log"
+        run: node scripts/acceptance/tree-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-tooltip-ci.log"
       - name: Verify literal Tree SVG layers and retained Glory subtrees
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-svg-layers-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-svg-layers-ci" 2>&1 | tee "$TARGET_DIR/tree-svg-layers-ci.log"
+        run: node scripts/acceptance/tree-svg-layers-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-svg-layers-ci" 2>&1 | tee "$TARGET_DIR/tree-svg-layers-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -630,7 +630,7 @@ jobs:
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-events-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-events-ci" 2>&1 | tee "$TARGET_DIR/tree-events-ci.log"
+        run: node scripts/acceptance/tree-events-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-events-ci" 2>&1 | tee "$TARGET_DIR/tree-events-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -681,7 +681,7 @@ jobs:
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-link-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-link-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-link-tooltip-ci.log"
+        run: node scripts/acceptance/tree-link-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-link-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-link-tooltip-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -757,67 +757,67 @@ jobs:
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/data-controls-acceptance.mjs "$TARGET_DIR/browser-extensions-ci/producer/pkg"
+        run: node scripts/acceptance/data-controls-acceptance.mjs "$TARGET_DIR/browser-extensions-ci/producer/pkg"
       - name: Verify Tree spring at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-motion-acceptance.mjs --engine=chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/tree-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-tree-motion.log"
+        run: node scripts/acceptance/tree-motion-acceptance.mjs --engine=chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/tree-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-tree-motion.log"
       - name: Verify ordinary Tree annotations at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/tree-motion-extras-acceptance.mjs --chromium-only --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/tree-extras" 2>&1 | tee "$TARGET_DIR/browser-extensions-tree-extras.log"
+        run: node scripts/acceptance/tree-motion-extras-acceptance.mjs --chromium-only --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/tree-extras" 2>&1 | tee "$TARGET_DIR/browser-extensions-tree-extras.log"
       - name: Verify Waffle functions and live Widgets at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/waffle-functions-acceptance.mjs --chromium-only --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/waffle-functions" 2>&1 | tee "$TARGET_DIR/browser-extensions-waffle-functions.log"
+        run: node scripts/acceptance/waffle-functions-acceptance.mjs --chromium-only --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/waffle-functions" 2>&1 | tee "$TARGET_DIR/browser-extensions-waffle-functions.log"
       - name: Verify literal Waffle SVG layers at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'tree-waffle' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/waffle-svg-layers-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/waffle-svg-layers" 2>&1 | tee "$TARGET_DIR/browser-extensions-waffle-svg-layers.log"
+        run: node scripts/acceptance/waffle-svg-layers-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/waffle-svg-layers" 2>&1 | tee "$TARGET_DIR/browser-extensions-waffle-svg-layers.log"
       - name: Verify literal Funnel SVG layers at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-layers' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-svg-layers-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-svg-layers" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-svg-layers.log"
+        run: node scripts/acceptance/funnel-svg-layers-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-svg-layers" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-svg-layers.log"
       - name: Verify native Funnel hooks and tooltips at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-layers' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-interactions-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-interactions" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-interactions.log"
+        run: node scripts/acceptance/funnel-interactions-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-interactions" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-interactions.log"
       - name: Verify bound Funnel annotations at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-layers' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-annotations-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-annotations" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-annotations.log"
+        run: node scripts/acceptance/funnel-annotations-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-annotations" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-annotations.log"
       - name: Verify opaque Funnel application data at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-layers' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-data-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-data" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-data.log"
+        run: node scripts/acceptance/funnel-data-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-data" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-data.log"
       - name: Verify Funnel property springs at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-motion' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-motion-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-motion.log"
+        run: node scripts/acceptance/funnel-motion-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-motion.log"
       - name: Verify dormant Funnel springs at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-dormant' }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
-        run: node scripts/funnel-dormant-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-dormant" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-dormant.log"
+        run: node scripts/acceptance/funnel-dormant-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-dormant" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-dormant.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

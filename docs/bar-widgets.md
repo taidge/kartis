@@ -87,8 +87,8 @@ Rust source-series/category modeling, clipping eligibility and zero-label
 policies remain explicit Rust contracts rather than prop-by-prop equivalence.
 
 `cargo run --example bar_widgets` runs a complete Memory application. The browser
-acceptance driver is `scripts/bar-widgets-acceptance.mjs`; CI uses
-`--chromium-only`. `node scripts/bar-widget-reference.mjs --frozen` verifies the
+acceptance driver is `scripts/acceptance/bar-widgets-acceptance.mjs`; CI uses
+`--chromium-only`. `node scripts/reference/bar-widget-reference.mjs --frozen` verifies the
 original sources without a checkout or network. Scene/SVG/PNG exports retain
 authored source paint and omit arbitrary live Widget content. Automatic springs,
 React animated props, arbitrary component exports, native same-layer input and

@@ -38,11 +38,11 @@ After installing the pinned project packages, verification needs no checkout,
 Git, network or filesystem writes:
 
 ```sh
-node scripts/funnel-layer-widget-reference.mjs --frozen
+node scripts/reference/funnel-layer-widget-reference.mjs --frozen
 ```
 
 An optional fixture directory follows `--frozen`. Regeneration is separate:
 
 ```sh
-node scripts/funnel-layer-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/funnel-layer-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

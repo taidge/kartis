@@ -244,7 +244,7 @@ IDs or application selection identity.
 
 ## Original-function evidence and current scope
 
-`node scripts/continuous-quantile-reference.mjs --check` executes the preserved
+`node scripts/reference/continuous-quantile-reference.mjs --check` executes the preserved
 original d3-scale 4.0.2 / d3-array 3.2.5 bundle without npm or another checkout.
 The immutable reference covers 124 distributions; the finite n>=2 comparison
 profile has 109 distributions and 7,021 finite rank queries. The separate

@@ -34,8 +34,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/scatter-node-widget-reference.mjs",
-    "sha256": "ded4b53593cefd8c7929257fefe32ee6a88d40b4b930a98e4ed1d2a6ead0114f"
+    "file": "scripts/reference/scatter-node-widget-reference.mjs",
+    "sha256": "75e540a98ec80f6c64931b945806632ca8b7d1c9d3c54b517b1b73e4e5103e91"
   },
   "execution": {
     "getNodeKey": "const getNodeKey = <RawDatum extends ScatterPlotDatum>(node: ScatterPlotNodeData<RawDatum>) =>\n    node.id;",

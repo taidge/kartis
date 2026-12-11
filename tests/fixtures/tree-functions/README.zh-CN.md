@@ -1,6 +1,6 @@
 # Tree 函数配置原始源码参考
 
-运行 `node scripts/tree-function-reference.mjs --frozen` 验证冻结参考。
+运行 `node scripts/reference/tree-function-reference.mjs --frozen` 验证冻结参考。
 
 快照包含完整 Nivo 0.99.0 Tree hooks、类型、标签定位、默认值、SVG／Canvas 父组件和角色绘制器，以及共享 getter 源码、包元数据和三份完整 MIT 许可。全部源码／许可／producer／编译器字节均校验哈希，并重新执行原函数透传、节点／连线计算、标签定位和 SVG／Canvas 标签调度表达式。
 

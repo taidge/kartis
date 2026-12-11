@@ -26,11 +26,11 @@ Kartis 提供当前 `ForceNodeState` 快照，而非任意原始 Nivo `InputNode
 安装固定版本的项目依赖后，验证不需要源码检出目录、Git、网络或写入文件：
 
 ```sh
-node scripts/network-node-widget-reference.mjs --frozen
+node scripts/reference/network-node-widget-reference.mjs --frozen
 ```
 
 `--frozen` 后可指定另一份参考目录。重新生成使用独立命令：
 
 ```sh
-node scripts/network-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/network-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

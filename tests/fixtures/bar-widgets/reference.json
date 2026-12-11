@@ -42,8 +42,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/bar-widget-reference.mjs",
-    "sha256": "92d1ba158672defd79795b2218b100a06aa2a621b868036eb242646703d06325"
+    "file": "scripts/reference/bar-widget-reference.mjs",
+    "sha256": "3565dc973d120ceafca2ad4a0645054dc79d708f101d8d22f72352938fb3857c"
   },
   "execution": {
     "barsWithValue": "() =>\n            bars\n                .filter((bar): bar is ComputedBarDatumWithValue<D> => bar.data.value !== null)\n                .map((bar, index) => ({\n                    ...bar,\n                    index,\n                }))",

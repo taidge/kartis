@@ -1,5 +1,5 @@
 {
-  "generator": "scripts/nonlinear-color-reference.mjs",
+  "generator": "scripts/reference/nonlinear-color-reference.mjs",
   "package": "d3-scale",
   "version": "4.0.2",
   "sources": {

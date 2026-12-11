@@ -64,8 +64,8 @@ Nivo 在创建 `barComponent` 前排除 null，保留零值。bars 图层开关�
 继续作为明确的 Rust 合同，不冒称逐 prop 等价。
 
 `cargo run --example bar_widgets` 运行完整 Memory 应用。浏览器验收脚本为
-`scripts/bar-widgets-acceptance.mjs`，CI 使用 `--chromium-only`。
-`node scripts/bar-widget-reference.mjs --frozen` 无需 checkout 或网络即可核验原源码。
+`scripts/acceptance/bar-widgets-acceptance.mjs`，CI 使用 `--chromium-only`。
+`node scripts/reference/bar-widget-reference.mjs --frozen` 无需 checkout 或网络即可核验原源码。
 Scene/SVG/PNG 导出保留原画笔，不包含任意实时组件。自动 spring、React animated props、
 任意组件导出、原生同层输入及 GPU/worker 仍保留。已发布 0.1.0 尚不包含这些 API。
 

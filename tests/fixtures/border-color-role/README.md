@@ -2,7 +2,7 @@
 
 The producer executes the pinned original Nivo0.99.0 inherited-color generator and hook, the original Bar hook and grouped/stacked generators, HeatMap computeCells/useCellsStyle, and the original Bar/HeatMap Canvas function bodies. It reuses the existing original source fixtures and full Nivo/D3 licenses already present in this project. New original files are unmodified under vendor, with exact hashes and upstream paths in vendor/source-pins.json.
 
-    node scripts/border-color-role-reference.mjs <scale-color-node_modules> <shape-node_modules> --check
+    node scripts/reference/border-color-role-reference.mjs <scale-color-node_modules> <shape-node_modules> --check
 
 Provide existing d3-scale4.0.2, d3-interpolate3.0.1, d3-array3.2.5, d3-color3.1.0 and d3-shape3.2.0 modules. No dependency installation is performed. The producer uses each existing package's declared module entry (including dist-only releases) and pins the entries and selected implementation files. Without --check it regenerates values.json/reference.json. --reference-root selects existing shared project fixtures when reproducing from a standalone source stage; the default is the project containing this script.
 
