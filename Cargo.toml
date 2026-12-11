@@ -1,6 +1,6 @@
 [package]
 name = "kartis"
-version = "0.10.1"
+version = "0.11.0"
 edition = "2024"
 # The files in tests/ are modules of the integration suites below.
 autotests = false

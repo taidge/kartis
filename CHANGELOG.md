@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
-- Chart widgets and demos now require Glory 0.11. Native tests use Apace 0.5.
+- Chart widgets and demos use Glory 0.11.0 from crates.io. Native tests use Apace 0.5. Update both Kartis and Glory when passing Glory widgets into Kartis.
+- Browser Tree mounts and Radar and Choropleth configuration use typed builders and option structs. Imports of less common types may need to point to their defining modules. Enable `text-wrap` when using the text-wrapping APIs.
+- SVG marks that share a plot clip reuse a single rectangular clip definition in static and browser rendering.
+- The showcase adds live palette swatches, editable JSON for supported charts, a Glory mount example, and streaming WASM loading progress.
 
 ## 0.10.1
 
