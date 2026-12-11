@@ -72,6 +72,11 @@ def main():
     package.mkdir()
     run([bindgen, str(target / "wasm32-unknown-unknown/release/kartis_site.wasm"),
          "--target", "web", "--out-dir", str(package), "--out-name", "kartis_site"])
+    wasm_opt = shutil.which("wasm-opt")
+    wasm_file = package / "kartis_site_bg.wasm"
+    if wasm_opt and wasm_file.exists():
+        run([wasm_opt, "-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
+             str(wasm_file), "-o", str(wasm_file)])
     # Include path boundaries and lengths as well as every actual file byte.
     # Bindgen's JS, WASM and snippets always move together with the app and CSS.
     digest = hashlib.sha256()

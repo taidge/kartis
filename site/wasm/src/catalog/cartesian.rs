@@ -151,18 +151,221 @@ fn lines(seed: u32) -> Vec<Series> {
         })
         .collect()
 }
-pub(super) fn sample(
+fn parse_series(value: &serde_json::Value) -> Result<Vec<Series>> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| ChartError("Expected a JSON array of series objects".into()))?;
+    if items.is_empty() {
+        return Err(ChartError("At least one series is required".into()));
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each series needs a non-empty string \"id\"".into()))?;
+        let pts = item
+            .get("data")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| ChartError("Each series needs a \"data\" array of {x, y}".into()))?;
+        if pts.is_empty() {
+            return Err(ChartError("Series \"data\" must not be empty".into()));
+        }
+        let mut points = Vec::with_capacity(pts.len());
+        for pt in pts {
+            let x = pt
+                .get("x")
+                .and_then(|v| v.as_f64())
+                .filter(|n| n.is_finite())
+                .ok_or_else(|| ChartError("Each point needs a finite numeric \"x\"".into()))?;
+            let y = pt
+                .get("y")
+                .and_then(|v| v.as_f64())
+                .filter(|n| n.is_finite())
+                .ok_or_else(|| ChartError("Each point needs a finite numeric \"y\"".into()))?;
+            points.push(Point::new(x, y));
+        }
+        out.push(Series::new(id, points));
+    }
+    Ok(out)
+}
+
+pub(super) fn parse_category_bars(
+    value: &serde_json::Value,
+) -> Result<(Vec<String>, Vec<BarSeries>)> {
+    let cats = value
+        .get("categories")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| ChartError("Expected {\"categories\": [...], \"series\": [...]}".into()))?;
+    if cats.is_empty() {
+        return Err(ChartError("\"categories\" must not be empty".into()));
+    }
+    let categories: Vec<String> = cats
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| ChartError("Every category must be a non-empty string".into()))
+        })
+        .collect::<Result<_>>()?;
+    let items = value
+        .get("series")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| ChartError("Expected a \"series\" array".into()))?;
+    if items.is_empty() {
+        return Err(ChartError("At least one series is required".into()));
+    }
+    let mut series = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each series needs a non-empty string \"id\"".into()))?;
+        let vals = item
+            .get("values")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| ChartError("Each series needs a \"values\" array".into()))?;
+        if vals.len() != categories.len() {
+            return Err(ChartError(format!(
+                "Series \"{id}\" values length ({}) must match categories length ({})",
+                vals.len(),
+                categories.len()
+            )));
+        }
+        let values: Vec<Option<f64>> = vals
+            .iter()
+            .map(|v| {
+                if v.is_null() {
+                    Ok(None)
+                } else {
+                    v.as_f64()
+                        .filter(|n| n.is_finite())
+                        .map(Some)
+                        .ok_or_else(|| ChartError("Values must be finite numbers or null".into()))
+                }
+            })
+            .collect::<Result<_>>()?;
+        series.push(BarSeries::new(id, values));
+    }
+    Ok((categories, series))
+}
+
+fn parse_radar(value: &serde_json::Value) -> Result<(Vec<String>, Vec<RadarSeries>)> {
+    let dims = value
+        .get("dimensions")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| ChartError("Expected {\"dimensions\": [...], \"series\": [...]}".into()))?;
+    if dims.len() < 3 {
+        return Err(ChartError("Radar requires at least 3 dimensions".into()));
+    }
+    let dimensions: Vec<String> = dims
+        .iter()
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .ok_or_else(|| ChartError("Each dimension must be a non-empty string".into()))
+        })
+        .collect::<Result<_>>()?;
+    let items = value
+        .get("series")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| ChartError("Expected a \"series\" array".into()))?;
+    if items.is_empty() {
+        return Err(ChartError("At least one series is required".into()));
+    }
+    let mut series = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each series needs a non-empty string \"id\"".into()))?;
+        let vals = item
+            .get("values")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| ChartError("Each series needs a \"values\" array".into()))?;
+        if vals.len() != dimensions.len() {
+            return Err(ChartError(format!(
+                "Series \"{id}\" values length ({}) must match dimensions length ({})",
+                vals.len(),
+                dimensions.len()
+            )));
+        }
+        let values: Vec<f64> = vals
+            .iter()
+            .map(|v| {
+                v.as_f64()
+                    .filter(|n| n.is_finite())
+                    .ok_or_else(|| ChartError("Radar values must be finite numbers".into()))
+            })
+            .collect::<Result<_>>()?;
+        series.push(RadarSeries::new(id, values));
+    }
+    Ok((dimensions, series))
+}
+
+fn parse_bump(value: &serde_json::Value) -> Result<Vec<BumpSeries>> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| ChartError("Expected a JSON array of bump series".into()))?;
+    if items.is_empty() {
+        return Err(ChartError("At least one series is required".into()));
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each series needs a non-empty string \"id\"".into()))?;
+        let pts = item
+            .get("data")
+            .and_then(|v| v.as_array())
+            .ok_or_else(|| ChartError("Each series needs a \"data\" array".into()))?;
+        if pts.is_empty() {
+            return Err(ChartError("Series \"data\" must not be empty".into()));
+        }
+        let mut points = Vec::with_capacity(pts.len());
+        for pt in pts {
+            let x = pt
+                .get("x")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| ChartError("Each bump point needs a string \"x\"".into()))?;
+            let rank = pt
+                .get("rank")
+                .and_then(|v| v.as_f64())
+                .filter(|n| n.is_finite() && *n >= 1.)
+                .ok_or_else(|| {
+                    ChartError("Each bump point needs a numeric \"rank\" >= 1".into())
+                })?;
+            points.push(BumpDatum::new(x, rank));
+        }
+        out.push(BumpSeries::new(id, points));
+    }
+    Ok(out)
+}
+
+pub(super) fn sample_with_custom(
     kind: &str,
     c: &ChartConfig,
     seed: u32,
     variant: &str,
     bump: BumpControls,
     settings: &Settings,
+    custom_data: Option<&serde_json::Value>,
 ) -> Result<Sample> {
     let p = phase(seed);
     let (mut scene, data, code) = match kind {
         "line" | "area" => {
-            let source = lines(seed);
+            let source = match custom_data {
+                Some(value) => parse_series(value)?,
+                None => lines(seed),
+            };
             let data=json!(source.iter().map(|s|json!({"id":s.id,"data":s.data.iter().map(|p|json!({"x":p.x,"y":p.y})).collect::<Vec<_>>()})).collect::<Vec<_>>());
             let curve = match variant {
                 "linear" => Curve::Linear,
@@ -180,7 +383,7 @@ pub(super) fn sample(
                         area: kind == "area",
                         points: settings.get("points") != "off",
                         y_scale: cart_controls::scale(settings.get("y-scale")),
-                        y_domain: Some([0., 75.]),
+                        y_domain: custom_data.is_none().then_some([0., 75.]),
                         ..Default::default()
                     },
                 )?,
@@ -220,8 +423,10 @@ pub(super) fn sample(
             )
         }
         "bar" | "stream" | "marimekko" => {
-            let categories = categories();
-            let source = bars(seed);
+            let (categories, source) = match custom_data {
+                Some(value) => parse_category_bars(value)?,
+                None => (categories(), bars(seed)),
+            };
             let data = json!({"categories":categories,"series":source.iter().map(|s|json!({"id":s.id,"values":s.values})).collect::<Vec<_>>()});
             if kind == "bar" {
                 (
@@ -335,28 +540,31 @@ pub(super) fn sample(
             }
         }
         "scatter" => {
-            let source = RANK_SERIES
-                .into_iter()
-                .enumerate()
-                .map(|(j, id)| {
-                    Series::new(
-                        id,
-                        (0..16)
-                            .map(|i| {
-                                let x = 8.
-                                    + ((i * 17 + j * 23) % 84) as f64
-                                    + (p + i as f64).sin() * 3.;
-                                Point::new(
-                                    x,
-                                    12. + x * 0.55
-                                        + (i as f64 * 2.3 + p).sin() * 14.
-                                        + j as f64 * 4.,
-                                )
-                            })
-                            .collect(),
-                    )
-                })
-                .collect::<Vec<_>>();
+            let source = match custom_data {
+                Some(value) => parse_series(value)?,
+                None => RANK_SERIES
+                    .into_iter()
+                    .enumerate()
+                    .map(|(j, id)| {
+                        Series::new(
+                            id,
+                            (0..16)
+                                .map(|i| {
+                                    let x = 8.
+                                        + ((i * 17 + j * 23) % 84) as f64
+                                        + (p + i as f64).sin() * 3.;
+                                    Point::new(
+                                        x,
+                                        12. + x * 0.55
+                                            + (i as f64 * 2.3 + p).sin() * 14.
+                                            + j as f64 * 4.,
+                                    )
+                                })
+                                .collect(),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            };
             let data=json!(source.iter().map(|s|json!({"id":s.id,"data":s.data.iter().map(|p|json!({"x":p.x,"y":p.y})).collect::<Vec<_>>()})).collect::<Vec<_>>());
             (
                 scatter(
@@ -370,8 +578,8 @@ pub(super) fn sample(
                         },
                         x_scale: cart_controls::scale(settings.get("x-scale")),
                         y_scale: cart_controls::scale(settings.get("y-scale")),
-                        x_domain: Some([0., 100.]),
-                        y_domain: Some([0., 100.]),
+                        x_domain: custom_data.is_none().then_some([0., 100.]),
+                        y_domain: custom_data.is_none().then_some([0., 100.]),
                         ..Default::default()
                     },
                 )?,
@@ -390,21 +598,28 @@ pub(super) fn sample(
             )
         }
         "radar" => {
-            let dimensions = ["Speed", "Quality", "Reach", "Cost", "Growth"].map(str::to_owned);
-            let source = [
-                RadarSeries::new(
-                    "North",
-                    (0..5)
-                        .map(|i| 65. + (p + f64::from(i)).sin() * 22.)
-                        .collect(),
+            let (dimensions, source) = match custom_data {
+                Some(value) => parse_radar(value)?,
+                None => (
+                    ["Speed", "Quality", "Reach", "Cost", "Growth"]
+                        .map(str::to_owned)
+                        .to_vec(),
+                    vec![
+                        RadarSeries::new(
+                            "North",
+                            (0..5)
+                                .map(|i| 65. + (p + f64::from(i)).sin() * 22.)
+                                .collect(),
+                        ),
+                        RadarSeries::new(
+                            "South",
+                            (0..5)
+                                .map(|i| 63. + (p * 0.8 + f64::from(i) * 1.8).cos() * 24.)
+                                .collect(),
+                        ),
+                    ],
                 ),
-                RadarSeries::new(
-                    "South",
-                    (0..5)
-                        .map(|i| 63. + (p * 0.8 + f64::from(i) * 1.8).cos() * 24.)
-                        .collect(),
-                ),
-            ];
+            };
             let data = json!({"dimensions":dimensions,"series":source.iter().map(|s|json!({"id":s.id,"values":s.values})).collect::<Vec<_>>()});
             (
                 radar(
@@ -444,23 +659,26 @@ pub(super) fn sample(
                     "Bump line width must be between 1 and 12 pixels".into(),
                 ));
             }
-            let source = ["North", "South", "West"]
-                .into_iter()
-                .enumerate()
-                .map(|(j, id)| {
-                    BumpSeries::new(
-                        id,
-                        (0..6)
-                            .map(|i| {
-                                BumpDatum::new(
-                                    format!("Q{}", i + 1),
-                                    1. + ((i + j + seed as usize % 3) % 3) as f64,
-                                )
-                            })
-                            .collect(),
-                    )
-                })
-                .collect::<Vec<_>>();
+            let source = match custom_data {
+                Some(value) => parse_bump(value)?,
+                None => ["North", "South", "West"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(j, id)| {
+                        BumpSeries::new(
+                            id,
+                            (0..6)
+                                .map(|i| {
+                                    BumpDatum::new(
+                                        format!("Q{}", i + 1),
+                                        1. + ((i + j + seed as usize % 3) % 3) as f64,
+                                    )
+                                })
+                                .collect(),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            };
             let data=json!(source.iter().map(|s|json!({"id":s.id,"data":s.data.iter().map(|d|json!({"x":key_json(&d.x),"rank":d.rank})).collect::<Vec<_>>()})).collect::<Vec<_>>());
             macro_rules! bump_options {
                 ($options:expr) => {

@@ -2,7 +2,7 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     Blob, BlobPropertyBag, CanvasRenderingContext2d, HtmlAnchorElement, HtmlCanvasElement,
-    HtmlImageElement, HtmlInputElement, Url,
+    HtmlImageElement, HtmlInputElement, HtmlTextAreaElement, Url,
 };
 
 use super::*;
@@ -20,7 +20,10 @@ pub(crate) fn change_setting(control: &catalog::Control, value: String) -> Resul
     if value == control.choices[0].0 {
         settings.0.remove(control.key);
     } else {
-        settings.0.insert(control.key.into(), value);
+        settings.0.insert(control.key.into(), value.clone());
+    }
+    if control.key == "palette" {
+        shell::update_swatches(&current.slug, &value)?;
     }
     layout(current.variant, settings)
 }
@@ -134,7 +137,89 @@ fn theme() -> Result {
         navigation::previews(theme)?;
     }
     crate::configure_theme(theme)?;
+    let s = selection();
+    shell::retheme_pickers(
+        theme,
+        &s.preset,
+        &s.slug,
+        &s.variant,
+        &s.settings,
+        DETAIL.get(),
+    )?;
     sync()
+}
+
+pub(super) fn set_data_editable(editable: bool) -> Result {
+    hidden("edit-data", !editable)?;
+    hidden("data-editor-wrap", true)?;
+    hidden("data-output", false)?;
+    hidden("data-error", true)?;
+    attr(&el("edit-data")?, "aria-expanded", "false")?;
+    text("edit-data", "Edit JSON")
+}
+
+fn toggle_data_editor() -> Result {
+    let opening = html("data-editor-wrap")?.hidden();
+    if opening {
+        events::set_auto(false)?;
+    }
+    hidden("data-editor-wrap", !opening)?;
+    hidden("data-output", opening)?;
+    hidden("data-error", true)?;
+    attr(
+        &el("edit-data")?,
+        "aria-expanded",
+        if opening { "true" } else { "false" },
+    )?;
+    text("edit-data", if opening { "View JSON" } else { "Edit JSON" })?;
+    if opening {
+        let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+        editor.set_value(&crate::input_json()?);
+        editor.focus()?;
+    }
+    Ok(())
+}
+
+fn apply_data_editor() -> Result {
+    let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+    match crate::apply_custom_json(&editor.value()) {
+        Ok(()) => {
+            hidden("data-error", true)?;
+            editor.set_value(&crate::input_json()?);
+            panels()?;
+            sync()
+        }
+        Err(err) => {
+            let msg = err.as_string().unwrap_or_else(|| format!("{err:?}"));
+            text("data-error", &msg)?;
+            hidden("data-error", false)
+        }
+    }
+}
+
+fn reset_data_editor() -> Result {
+    crate::reset_custom_json()?;
+    hidden("data-error", true)?;
+    let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+    editor.set_value(&crate::input_json()?);
+    panels()?;
+    sync()
+}
+
+fn set_code_mode(mode: &str) -> Result {
+    CODE_MODE.set(if mode == "glory" { "glory" } else { "core" });
+    apply_nodes("[data-code-mode]", |node| {
+        attr(
+            &node,
+            "aria-pressed",
+            if node.get_attribute("data-code-mode").as_deref() == Some(CODE_MODE.get()) {
+                "true"
+            } else {
+                "false"
+            },
+        )
+    })?;
+    panels()
 }
 
 pub(super) fn set_viewport(width: &str) -> Result {
@@ -326,8 +411,38 @@ pub(super) fn click(node: &Element, event: &web_sys::Event) -> Result {
         set_viewport(&width)?;
         return mount(&selection());
     }
+    if let Some(mode) = node.get_attribute("data-code-mode") {
+        return set_code_mode(&mode);
+    }
+    if node.class_list().contains("group-toggle") {
+        if let Some(fieldset) = node.closest("fieldset")? {
+            let collapsed = fieldset.get_attribute("data-collapsed").as_deref() == Some("true");
+            let next = !collapsed;
+            attr(
+                &fieldset,
+                "data-collapsed",
+                if next { "true" } else { "false" },
+            )?;
+            attr(node, "aria-expanded", if next { "false" } else { "true" })?;
+            let title = node.text_content().unwrap_or_default();
+            let base = title.trim_end_matches([' ', '▾', '▸']);
+            node.set_text_content(Some(&format!("{base} {}", if next { "▸" } else { "▾" })));
+        }
+        return Ok(());
+    }
     match node.id().as_str() {
-        "new-data" => shuffle_data(),
+        "new-data" => {
+            shuffle_data()?;
+            hidden("data-error", true)?;
+            if !html("data-editor-wrap")?.hidden() {
+                let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+                editor.set_value(&crate::input_json()?);
+            }
+            Ok(())
+        }
+        "edit-data" => toggle_data_editor(),
+        "apply-data" => apply_data_editor(),
+        "reset-data" => reset_data_editor(),
         "auto-demo" => events::set_auto(!AUTO.get()),
         "replay-entrance" => {
             crate::replay_entrance()?;

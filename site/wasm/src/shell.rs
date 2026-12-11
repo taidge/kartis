@@ -11,7 +11,7 @@ use crate::{catalog, navigation, page};
 thread_local! {
     static SPRING_PRESET: std::cell::Cell<Option<Cage<Option<String>>>> = const { std::cell::Cell::new(None) };
     static SHELL: RefCell<Option<WebApp>> = const { RefCell::new(None) };
-    static CONFIGURATION: RefCell<Option<(WebApp, WebApp)>> = const { RefCell::new(None) };
+    static CONFIGURATION: RefCell<Option<(WebApp, WebApp, WebApp)>> = const { RefCell::new(None) };
 }
 
 const DOCS: &str = concat!(
@@ -88,10 +88,75 @@ fn label(control: &str) -> ui::View {
     })))
 }
 
+fn sapid_theme(mode: &str) -> sapid::Theme {
+    let mut theme = if mode == "dark" {
+        let mut t = sapid::Theme::green_dark();
+        t.surface = glory::style::Color(24, 34, 32, 255);
+        t.input = glory::style::Color(24, 34, 32, 255);
+        t.foreground = glory::style::Color(237, 244, 236, 255);
+        t.muted = glory::style::Color(180, 199, 188, 255);
+        t.accent = glory::style::Color(158, 219, 189, 255);
+        t.accent_soft = glory::style::Color(35, 59, 51, 255);
+        t.border = glory::style::Color(105, 129, 115, 255);
+        t
+    } else {
+        let mut t = sapid::Theme::green_light();
+        t.surface = glory::style::Color(255, 255, 255, 255);
+        t.input = glory::style::Color(255, 255, 255, 255);
+        t.foreground = glory::style::Color(21, 43, 37, 255);
+        t.muted = glory::style::Color(78, 98, 91, 255);
+        t.accent = glory::style::Color(20, 101, 81, 255);
+        t.accent_soft = glory::style::Color(82, 161, 123, 64);
+        t.border = glory::style::Color(161, 179, 168, 255);
+        t
+    };
+    theme.focus_ring = glory::style::Color(213, 119, 55, 255);
+    theme.radius = 6.;
+    if let Ok(tokens) = theme
+        .tokens
+        .clone()
+        .with_typography(
+            sapid::TypographyRole::Control,
+            sapid::Size::Medium,
+            sapid::TypographyMetrics {
+                font_size: 16.,
+                line_height: 22.4,
+                weight: Some(400.),
+            },
+        )
+        .and_then(|tokens| {
+            tokens.with_typography(
+                sapid::TypographyRole::Label,
+                sapid::Size::Medium,
+                sapid::TypographyMetrics {
+                    font_size: 14.,
+                    line_height: 21.,
+                    weight: Some(550.),
+                },
+            )
+        })
+        .and_then(|tokens| {
+            tokens.with_control(
+                sapid::Size::Medium,
+                sapid::ControlMetrics {
+                    min_height: 38.,
+                    padding_x: 11.,
+                    padding_y: 6.,
+                    radius_scale: 1.,
+                },
+            )
+        })
+    {
+        theme.tokens = tokens;
+    }
+    theme
+}
+
 fn picker<F, G>(
     key: &str,
     caption: &'static str,
     choices: &'static [(&str, &str)],
+    theme_mode: &str,
     configure: F,
     changed: G,
 ) -> ui::View
@@ -100,12 +165,11 @@ where
     G: Fn(String) -> Result<(), JsValue> + Copy + 'static,
 {
     let namespace = key.to_owned();
-    let theme = sapid::Theme {
-        accent_soft: glory::style::Color(82, 161, 123, 64),
-        ..sapid::Theme::light()
-    };
-    block(key, "chart-picker").fill(sapid::field(key).theme(theme).label(caption).control(
-        move |field| {
+    let theme = sapid_theme(theme_mode);
+    let field_view = sapid::field(key)
+        .theme(theme)
+        .label(caption)
+        .control(move |field| {
             let select = sapid::select(&namespace)
                 .field(field)
                 .options(
@@ -121,18 +185,25 @@ where
                     }
                 });
             configure(select)
-        },
-    ))
+        });
+    if key == "chart-option-palette" {
+        block(key, "chart-picker").fill((field_view, block("palette-swatches", "palette-swatches")))
+    } else {
+        block(key, "chart-picker").fill(field_view)
+    }
 }
 
-fn spring_picker() -> impl Widget {
-    ui::widget(|scope| {
-        let preset = scope.cage(Some("default".to_owned()));
+fn spring_picker(theme_mode: &str, initial_preset: &str) -> impl Widget + use<> {
+    let theme_mode = theme_mode.to_owned();
+    let initial_preset = initial_preset.to_owned();
+    ui::widget(move |scope| {
+        let preset = scope.cage(Some(initial_preset.clone()));
         SPRING_PRESET.set(Some(preset));
         picker(
             "spring-preset",
             "Spring preset",
             SPRINGS,
+            &theme_mode,
             move |select| select.value(preset),
             page::change_spring,
         )
@@ -366,7 +437,7 @@ fn settings() -> impl Widget {
                     ui::view().role(Role::Section).fill((
                         heading(3, "motion-title", "Motion"),
                         check("animation-enabled", "Animate updates"),
-                        spring_picker(),
+                        block("spring-field", ""),
                         STIFFNESS.widget(),
                         DAMPING.widget(),
                         button("replay-entrance", "small-button", "Replay entrance"),
@@ -427,16 +498,54 @@ fn detail() -> impl Widget {
 }
 
 fn source_panel(panel: &str, title: &str) -> impl Widget + use<> {
-    block(&format!("panel-{panel}"), "source-panel")
+    if panel == "code" {
+        return block("panel-code", "source-panel")
+            .role(Role::TabPanel)
+            .fill((
+                block("", "source-caption").fill((
+                    text("", title),
+                    block("", "source-caption-actions").fill((
+                        block("", "code-mode-switch")
+                            .role(Role::Group)
+                            .name("Code snippet detail")
+                            .fill((
+                                button("code-mode-core", "", "Core call"),
+                                button("code-mode-glory", "", "Glory mount"),
+                            )),
+                        button("copy-code", "text-button", "Copy"),
+                    )),
+                )),
+                text("code-output", "")
+                    .kind(TextKind::Code)
+                    .class("source-code"),
+            ));
+    }
+    block("panel-data", "source-panel")
         .role(Role::TabPanel)
         .fill((
             block("", "source-caption").fill((
                 text("", title),
-                button(&format!("copy-{panel}"), "text-button", "Copy"),
+                block("", "source-caption-actions").fill((
+                    button("edit-data", "text-button", "Edit JSON"),
+                    button("copy-data", "text-button", "Copy"),
+                )),
             )),
-            text(&format!("{panel}-output"), "")
+            text("data-output", "")
                 .kind(TextKind::Code)
                 .class("source-code"),
+            block("data-editor-wrap", "data-editor-wrap").fill((
+                block("data-editor-slot", ""),
+                block("data-error", "error").role(Role::Alert),
+                block("", "editor-actions").fill((
+                    button("apply-data", "download-button", "Apply JSON"),
+                    button("reset-data", "small-button", "Reset sample"),
+                    text(
+                        "data-edit-hint",
+                        "Edit values and apply to animate the live chart.",
+                    )
+                    .class("editor-hint"),
+                )),
+            )),
         ))
 }
 
@@ -554,9 +663,33 @@ pub(crate) fn mount(root: Element) -> Result<(), JsValue> {
         "bump-controls",
         "panel-code",
         "panel-data",
+        "data-editor-wrap",
+        "data-error",
     ] {
         attributes(&doc, key, &[("hidden", "")])?;
     }
+    for (key, mode, selected) in [
+        ("code-mode-core", "core", "true"),
+        ("code-mode-glory", "glory", "false"),
+    ] {
+        attributes(
+            &doc,
+            key,
+            &[("data-code-mode", mode), ("aria-pressed", selected)],
+        )?;
+    }
+    attributes(&doc, "edit-data", &[("aria-expanded", "false")])?;
+    let textarea = doc.create_element("textarea")?;
+    for (k, v) in [
+        ("id", "data-editor"),
+        ("class", "data-editor"),
+        ("rows", "12"),
+        ("spellcheck", "false"),
+        ("aria-label", "Editable chart JSON data"),
+    ] {
+        textarea.set_attribute(k, v)?;
+    }
+    by_id(&doc, "data-editor-slot")?.append_child(&textarea)?;
     for (key, attrs) in [
         (
             "menu-toggle",
@@ -652,16 +785,21 @@ pub(crate) fn mount(root: Element) -> Result<(), JsValue> {
         // The browser exposes the live checked property to assistive technology.
         by_id(&doc, key)?.remove_attribute("aria-checked")?;
     }
+    let spring = glory::web::launch(
+        by_id(&doc, "spring-field")?,
+        spring_picker("light", "default"),
+    )
+    .map_err(err)?;
     let variant =
         glory::web::launch(by_id(&doc, "variant-field")?, ui::fragment(())).map_err(err)?;
     let controls =
         glory::web::launch(by_id(&doc, "chart-controls")?, ui::fragment(())).map_err(err)?;
-    CONFIGURATION.with(|slot| slot.replace(Some((variant, controls))));
+    CONFIGURATION.with(|slot| slot.replace(Some((spring, variant, controls))));
     SHELL.with(|slot| slot.replace(Some(app)));
     Ok(())
 }
 
-fn groups(slug: &str, settings: &catalog::Settings) -> impl Widget + use<> {
+fn groups(slug: &str, settings: &catalog::Settings, theme_mode: &str) -> impl Widget + use<> {
     let mut groups = Vec::new();
     for (name, controls) in catalog::control_groups(slug) {
         if controls.is_empty() {
@@ -683,6 +821,7 @@ fn groups(slug: &str, settings: &catalog::Settings) -> impl Widget + use<> {
                 &key,
                 control.label,
                 control.choices,
+                theme_mode,
                 move |select| select.default_value(Some(selected.clone())),
                 move |value| page::change_setting(control, value),
             )));
@@ -697,10 +836,55 @@ fn groups(slug: &str, settings: &catalog::Settings) -> impl Widget + use<> {
     ui::fragment(groups)
 }
 
+pub(crate) fn update_swatches(slug: &str, palette: &str) -> Result<(), JsValue> {
+    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
+        return Ok(());
+    };
+    let Some(container) = doc.get_element_by_id("palette-swatches") else {
+        return Ok(());
+    };
+    let colors = catalog::palette_swatches(slug, palette);
+    let mut html = String::with_capacity(colors.len() * 48);
+    for color in colors {
+        html.push_str(&format!(
+            "<span class=\"swatch-chip\" style=\"background:{color}\" title=\"{color}\"></span>"
+        ));
+    }
+    container.set_inner_html(&html);
+    Ok(())
+}
+
+pub(crate) fn retheme_pickers(
+    theme_mode: &str,
+    preset: &str,
+    slug: &str,
+    variant: &str,
+    settings: &catalog::Settings,
+    detail: bool,
+) -> Result<(), JsValue> {
+    CONFIGURATION.with(|slot| {
+        let slot = slot.borrow();
+        let (spring, ..) = slot
+            .as_ref()
+            .ok_or_else(|| err("Showcase settings are not mounted"))?;
+        spring.app().clear().map_err(err)?;
+        spring
+            .app()
+            .mount(spring_picker(theme_mode, preset))
+            .map_err(err)?;
+        Ok::<_, JsValue>(())
+    })?;
+    if detail {
+        configure(slug, variant, settings, theme_mode)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn configure(
     slug: &str,
     variant: &str,
     settings: &catalog::Settings,
+    theme_mode: &str,
 ) -> Result<(), JsValue> {
     let doc = web_sys::window()
         .and_then(|w| w.document())
@@ -708,7 +892,7 @@ pub(crate) fn configure(
     let choices = catalog::variants(slug);
     CONFIGURATION.with(|slot| {
         let slot = slot.borrow();
-        let (variants, controls) = slot
+        let (_, variants, controls) = slot
             .as_ref()
             .ok_or_else(|| err("Showcase settings are not mounted"))?;
         variants.app().clear().map_err(err)?;
@@ -720,13 +904,17 @@ pub(crate) fn configure(
                     "variant-select",
                     "Layout / shape",
                     choices,
+                    theme_mode,
                     move |select| select.default_value(Some(selected.clone())),
                     page::change_variant,
                 ))
                 .map_err(err)?;
         }
         controls.app().clear().map_err(err)?;
-        controls.app().mount(groups(slug, settings)).map_err(err)?;
+        controls
+            .app()
+            .mount(groups(slug, settings, theme_mode))
+            .map_err(err)?;
         Ok::<_, JsValue>(())
     })?;
     for (key, hidden) in [
@@ -745,8 +933,18 @@ pub(crate) fn configure(
             let field = by_id(&doc, &format!("chart-option-{}", first.key))?;
             if let Some(set) = field.closest("fieldset")? {
                 set.set_attribute("data-group", group)?;
+                if let Some(legend) = set.query_selector("legend")? {
+                    let toggle = doc.create_element("button")?;
+                    toggle.set_attribute("type", "button")?;
+                    toggle.set_attribute("class", "group-toggle")?;
+                    toggle.set_attribute("aria-expanded", "true")?;
+                    toggle.set_text_content(Some(&format!("{group} ▾")));
+                    legend.set_text_content(None);
+                    legend.append_child(&toggle)?;
+                }
             }
         }
     }
+    update_swatches(slug, settings.get("palette"))?;
     Ok(())
 }

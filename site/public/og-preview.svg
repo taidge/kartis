@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="Kartis — Interactive Rust Chart Explorer">
+  <rect width="1200" height="630" fill="#f8f8f3"/>
+  <rect x="48" y="48" width="1104" height="534" rx="22" fill="#ffffff" stroke="#ccd5cc" stroke-width="2"/>
+  <rect x="48" y="48" width="460" height="534" rx="22" fill="#173f36"/>
+  <rect x="486" y="48" width="22" height="534" fill="#173f36"/>
+  <text x="96" y="132" fill="#cfebae" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="600">RUST &amp; GLORY</text>
+  <text x="96" y="230" fill="#f3f8ec" font-family="Georgia, serif" font-size="76" font-weight="500">Chart</text>
+  <text x="96" y="314" fill="#cfebae" font-family="Georgia, serif" font-style="italic" font-size="76">explorer.</text>
+  <text x="96" y="384" fill="#e4f0e3" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24">35 interactive chart types in SVG &amp; Canvas</text>
+  <text x="96" y="420" fill="#e4f0e3" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="24">with real spring physics. Pure Rust / WASM.</text>
+  <rect x="96" y="472" width="230" height="52" rx="8" fill="#d6edb8"/>
+  <text x="122" y="505" fill="#17392d" font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="600">$ cargo add kartis</text>
+  <g stroke="#e4efe8" stroke-width="1.5">
+    <line x1="560" y1="160" x2="1100" y2="160"/>
+    <line x1="560" y1="250" x2="1100" y2="250"/>
+    <line x1="560" y1="340" x2="1100" y2="340"/>
+    <line x1="560" y1="430" x2="1100" y2="430"/>
+    <line x1="560" y1="510" x2="1100" y2="510"/>
+  </g>
+  <path d="M560 440 C640 370, 700 410, 780 310 C860 210, 940 280, 1100 170 L1100 510 L560 510 Z" fill="#227e77" fill-opacity="0.14"/>
+  <path d="M560 440 C640 370, 700 410, 780 310 C860 210, 940 280, 1100 170" fill="none" stroke="#227e77" stroke-width="5" stroke-linecap="round"/>
+  <path d="M560 475 C650 455, 720 355, 810 370 C900 385, 990 250, 1100 265" fill="none" stroke="#e88956" stroke-width="4.5" stroke-dasharray="9 6" stroke-linecap="round"/>
+  <circle cx="780" cy="310" r="7" fill="#227e77"/>
+  <circle cx="1100" cy="170" r="7" fill="#227e77"/>
+  <circle cx="810" cy="370" r="6.5" fill="#e88956"/>
+</svg>

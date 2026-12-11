@@ -659,6 +659,85 @@ pub fn sample_with_spacing(
         &Settings::default(),
     )
 }
+pub(crate) fn palette_swatches(kind: &str, palette: &str) -> Vec<String> {
+    appearance_controls::swatches(kind, palette)
+}
+
+pub fn supports_custom_data(kind: &str) -> bool {
+    matches!(
+        kind,
+        "line"
+            | "area"
+            | "bar"
+            | "scatter"
+            | "radar"
+            | "stream"
+            | "bump"
+            | "marimekko"
+            | "pie"
+            | "radial-bar"
+            | "polar-bar"
+            | "waffle"
+            | "funnel"
+    )
+}
+
+fn parse_radial(value: &Value) -> Result<Vec<RadialDatum>> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| ChartError("Expected a JSON array of {id, label?, value}".into()))?;
+    if items.is_empty() {
+        return Err(ChartError("At least one item is required".into()));
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each item needs a non-empty string \"id\"".into()))?;
+        let val = item
+            .get("value")
+            .and_then(|v| v.as_f64())
+            .filter(|n| n.is_finite() && *n >= 0.)
+            .ok_or_else(|| ChartError("Each item needs a finite non-negative \"value\"".into()))?;
+        let mut d = RadialDatum::new(id, val);
+        if let Some(label) = item.get("label").and_then(|v| v.as_str()) {
+            d.label = label.to_owned();
+        }
+        out.push(d);
+    }
+    Ok(out)
+}
+
+fn parse_funnel(value: &Value) -> Result<Vec<FunnelDatum>> {
+    let items = value
+        .as_array()
+        .ok_or_else(|| ChartError("Expected a JSON array of {id, label?, value}".into()))?;
+    if items.len() < 2 {
+        return Err(ChartError("Funnel requires at least 2 stages".into()));
+    }
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let id = item
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| ChartError("Each stage needs a non-empty string \"id\"".into()))?;
+        let val = item
+            .get("value")
+            .and_then(|v| v.as_f64())
+            .filter(|n| n.is_finite() && *n >= 0.)
+            .ok_or_else(|| ChartError("Each stage needs a finite non-negative \"value\"".into()))?;
+        let mut d = FunnelDatum::new(id, val);
+        if let Some(label) = item.get("label").and_then(|v| v.as_str()) {
+            d.label = label.to_owned();
+        }
+        out.push(d);
+    }
+    Ok(out)
+}
+
 pub fn configured_sample(
     kind: &str,
     size: (f64, f64),
@@ -667,6 +746,20 @@ pub fn configured_sample(
     spacing: u32,
     bump: BumpControls,
     settings: &Settings,
+) -> Result<Sample> {
+    custom_sample(kind, size, seed, variant, spacing, bump, settings, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn custom_sample(
+    kind: &str,
+    size: (f64, f64),
+    seed: u32,
+    variant: &str,
+    spacing: u32,
+    bump: BumpControls,
+    settings: &Settings,
+    custom_data: Option<&Value>,
 ) -> Result<Sample> {
     let (width, height) = size;
     settings.validate(kind)?;
@@ -702,14 +795,19 @@ pub fn configured_sample(
         | "bullet"
         | "calendar"
         | "time-range"
-        | "swarm" => cartesian::sample(kind, &c, seed, variant, bump, settings)?,
+        | "swarm" => {
+            cartesian::sample_with_custom(kind, &c, seed, variant, bump, settings, custom_data)?
+        }
         "tree" | "treemap" | "sunburst" | "circle-packing" | "icicle" | "chord" | "sankey"
         | "network" => relational::sample(kind, &c, seed, variant, settings)?,
         "choropleth" | "geo-map" | "voronoi" | "delaunay" | "contour" | "density" => {
             spatial::sample(kind, &c, seed, variant, settings)?
         }
         "pie" | "radial-bar" | "polar-bar" | "waffle" | "funnel" => {
-            let source = radial(seed);
+            let source = match (kind, custom_data) {
+                ("pie" | "radial-bar" | "waffle", Some(value)) => parse_radial(value)?,
+                _ => radial(seed),
+            };
             let data = json!(
                 source
                     .iter()
@@ -794,8 +892,10 @@ pub fn configured_sample(
                     (radial_bar(&c, &source, &options)?, data, code)
                 }
                 "polar-bar" => {
-                    let categories = cartesian::categories();
-                    let source = cartesian::bars(seed);
+                    let (categories, source) = match custom_data {
+                        Some(value) => cartesian::parse_category_bars(value)?,
+                        None => (cartesian::categories(), cartesian::bars(seed)),
+                    };
                     let data = json!({"categories":categories,"series":source.iter().map(|d|json!({"id":d.id,"values":d.values})).collect::<Vec<_>>()});
                     let (options, code) = match variant {
                         "grouped" => (
@@ -872,12 +972,15 @@ pub fn configured_sample(
                     )
                 }
                 _ => {
-                    let source = [
-                        FunnelDatum::new("Reached", 100.),
-                        FunnelDatum::new("Qualified", 74. + phase(seed).sin() * 9.),
-                        FunnelDatum::new("Evaluated", 46. + phase(seed).cos() * 8.),
-                        FunnelDatum::new("Converted", 22. + phase(seed).sin() * 5.),
-                    ];
+                    let source = match custom_data {
+                        Some(value) => parse_funnel(value)?,
+                        None => vec![
+                            FunnelDatum::new("Reached", 100.),
+                            FunnelDatum::new("Qualified", 74. + phase(seed).sin() * 9.),
+                            FunnelDatum::new("Evaluated", 46. + phase(seed).cos() * 8.),
+                            FunnelDatum::new("Converted", 22. + phase(seed).sin() * 5.),
+                        ],
+                    };
                     let data = json!(
                         source
                             .iter()
