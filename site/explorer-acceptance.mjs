@@ -159,6 +159,11 @@ try {
   await page.locator('#apply-data').click();
   await page.locator('#data-error').waitFor({state:'visible'});
   assert.equal(await editor.inputValue(), '{invalid draft');
+  const customData = [{id:'Custom', data:[{x:0,y:5},{x:1,y:15}]}];
+  await editor.fill(JSON.stringify(customData));
+  await page.locator('#apply-data').click();
+  await page.locator('#data-error').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>window.kartisExplorer.input()), customData);
   await page.locator('#reset-data').click();
   assert.equal(await editor.inputValue(), originalData);
   await page.locator('#edit-data').click();
