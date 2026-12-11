@@ -25,11 +25,11 @@ Kartis 采用自己的实际站点资格、隐藏及裁剪规则、稳定源索�
 安装项目固定版本的依赖后，可在不访问源码检出目录、Git、网络或写入文件的条件下验证：
 
 ```sh
-node scripts/swarm-node-widget-reference.mjs --frozen
+node scripts/reference/swarm-node-widget-reference.mjs --frozen
 ```
 
 `--frozen` 后可指定另一份参考目录。重新生成使用独立命令：
 
 ```sh
-node scripts/swarm-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/swarm-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

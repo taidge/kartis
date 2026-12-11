@@ -62,9 +62,9 @@ Nivo `serieIndex` 实际表示系列内 datum 索引；Kartis 使用独立的 `s
 不冒称原 Nivo 使用同样的过滤规则。
 
 `cargo run --example scatter_widgets` 可运行完整 Memory 应用。
-浏览器验收脚本为 `scripts/scatter-widgets-acceptance.mjs`，CI 使用
+浏览器验收脚本为 `scripts/acceptance/scatter-widgets-acceptance.mjs`，CI 使用
 `--chromium-only`。原版核验命令为
-`node scripts/scatter-node-widget-reference.mjs --frozen`，无需 checkout 或网络。
+`node scripts/reference/scatter-node-widget-reference.mjs --frozen`，无需 checkout 或网络。
 Scene 的 SVG/PNG 导出继续绘制原墨迹，不包含任意实时组件。自动 spring、React
 animated props、任意 Widget 导出、原生同层输入及 GPU/worker 仍保留。
 已发布 0.1.0 尚不包含该 API。

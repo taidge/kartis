@@ -126,8 +126,8 @@ Four independent mutated-driver controls reject at their intended gates.
 Run the portable checks after installing the pinned project Node dependencies:
 
 ```sh
-node scripts/bump-point-widget-reference.mjs --frozen
-node scripts/bump-widgets-acceptance.mjs --chromium-only
+node scripts/reference/bump-point-widget-reference.mjs --frozen
+node scripts/acceptance/bump-widgets-acceptance.mjs --chromium-only
 ```
 
 See [verification](verification.md#development-bump-live-point-components) for

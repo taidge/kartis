@@ -1,11 +1,11 @@
 # 准确的视口截图采样
 
-`scripts/acceptance-viewport.mjs` 为浏览器验收提供只读截图与采样：捕获完整配置视口，
+`scripts/acceptance/acceptance-viewport.mjs` 为浏览器验收提供只读截图与采样：捕获完整配置视口，
 记录 surface 真实 DOM 矩形和 DPR，将逻辑 surface 坐标映射到物理 PNG 索引，
 最后只进行一次 floor。
 
 ```javascript
-import {captureViewport,rgbaAtLogical} from '../scripts/acceptance-viewport.mjs';
+import {captureViewport,rgbaAtLogical} from '../scripts/acceptance/acceptance-viewport.mjs';
 await surface.scrollIntoViewIfNeeded();
 const capture = await captureViewport(page, surface);
 const sample = rgbaAtLogical(capture, {
@@ -26,7 +26,7 @@ visual viewport 缩放或偏移不受支持。调用者提供正向、轴对齐�
 `acceptance-png.mjs::pixel` 继续保留原拟合图像用途，历史报告保留；新工具不倒推所有旧
 采样一律通过或失败。
 
-独立脚本 `scripts/viewport-capture-acceptance.mjs` 使用原生 CSS 颜色、逐物理像素编码的
+独立脚本 `scripts/acceptance/viewport-capture-acceptance.mjs` 使用原生 CSS 颜色、逐物理像素编码的
 Canvas，以及单独由浏览器布局的点标记，验证分数原点、正向非均匀缩放和滚动，不执行
 Kartis 绘制。未滚动坐标还有固定独立预期索引；滚动使用浏览器实际结果，不假定请求值
 就是实际值。真实截图后移动 DOM 的对照必须拒绝。CI 使用 `--chromium-only`，完整矩阵
@@ -42,7 +42,7 @@ Bar font8 问题与此分开：准确整视口采样仍复现原 G98，所以坐
 完全一致。这些诊断解释了该载体的浏览器合成/文字路径，不代表任意文字统一像素等价，
 也没有改变生产启动参数。参见[验收记录](verification.md)。
 
-`node scripts/native-text-compositor-diagnostic.mjs` 可运行便携原生诊断，显式固定英文文档
+`node scripts/acceptance/native-text-compositor-diagnostic.mjs` 可运行便携原生诊断，显式固定英文文档
 语言、合成文字及几何，分别记录默认和诊断用非 LCD 配置，包含 font0 和黑字对照。
 它不加载图表宿主，也不声明统一的通过颜色；文档语言属于载体条件，computed CSS 中
 font-family 相同本身不能证明文字布局相同。

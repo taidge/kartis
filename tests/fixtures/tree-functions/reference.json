@@ -95,8 +95,8 @@
     }
   },
   "producer": {
-    "file": "scripts/tree-function-reference.mjs",
-    "sha256": "7a238186b0b28b32bb4a57a1766b0003bcbc099c35a13ce4aaee97bf3ccd4a04"
+    "file": "scripts/reference/tree-function-reference.mjs",
+    "sha256": "b4dff13a2c65eb29e03e05e0daf62d29822799ff4d4f0feed3fd863222d54f87"
   },
   "compiler": {
     "package": "playwright",

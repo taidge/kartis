@@ -3,7 +3,7 @@
 生成器实际执行 Nivo 0.99.0 提交 `0dae2c32052a573f9f1d66ec1b453b572119b265` 中完整的 hooks、过渡、继承与序数颜色生成器、defs 绑定及 JSX 渲染组件函数体。原始源码和完整 Nivo 许可证固定在 `vendor`；既有 BoxPlot 计算、比例尺、颜色参考及 D3 许可证通过仓库相对路径复用。
 
 ```sh
-node scripts/radial-box-stroke-reference.mjs <scale-node_modules> <shape-node_modules> --check
+node scripts/reference/radial-box-stroke-reference.mjs <scale-node_modules> <shape-node_modules> --check
 ```
 
 传入 `reference.json` 所列发行版依赖。项目固定的 Playwright 1.56.1 提供已有 Babel TypeScript/JSX 转译器；生成器不启动 React 应用、动画引擎、浏览器或像素渲染，也不安装依赖。

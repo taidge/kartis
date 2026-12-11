@@ -4,7 +4,7 @@ The producer executes the unmodified Nivo 0.99.0 grouped and stacked bar generat
 
 From a project containing these files:
 
-    node scripts/bar-index-legend-reference.mjs <scales-node_modules> <shape-node_modules> --check
+    node scripts/reference/bar-index-legend-reference.mjs <scales-node_modules> <shape-node_modules> --check
 
 Without --check it regenerates values.txt/native-unusual.json/reference.json. The producer resolves source/outputs relative to its own location and imports pinned released modules from explicit arguments. It checks source bytes and module versions; only linear/band dispatcher branches are exercised. Type erasure/import wiring plus flat property and first-string-uniq adapters are explicit. It does not run React or claim complete lodash/CSS accessor/component parity.
 

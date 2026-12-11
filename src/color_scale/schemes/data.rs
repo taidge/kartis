@@ -1,4 +1,4 @@
-//! Generated from d3-scale-chromatic 3.1.0 by scripts/color-schemes-reference.mjs.
+//! Generated from d3-scale-chromatic 3.1.0 by scripts/reference/color-schemes-reference.mjs.
 //! See LICENSE-d3-scale-chromatic.txt for the ISC and ColorBrewer notices.
 
 #[rustfmt::skip]

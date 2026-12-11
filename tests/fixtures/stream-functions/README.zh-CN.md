@@ -1,6 +1,6 @@
 # Stream 函数配置原始源码参考
 
-运行 `node scripts/stream-function-reference.mjs --frozen` 验证冻结参考。
+运行 `node scripts/reference/stream-function-reference.mjs --frozen` 验证冻结参考。
 
 快照包含完整的 Nivo 0.99.0 Stream 与共享 getter 源码、包元数据和完整 MIT 许可。验证器校验全部源码／许可／producer／编译器哈希，并执行原函数透传分支、增强图层／切片／上下文计算、点创建、默认点与面积 JSX 及图层门禁。
 

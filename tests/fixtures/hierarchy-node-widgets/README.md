@@ -41,7 +41,7 @@ described using their Rust contracts rather than assumed identical to Nivo.
 After installing pinned project packages, use Node 24 or newer:
 
 ```sh
-node scripts/hierarchy-node-widget-reference.mjs --frozen
+node scripts/reference/hierarchy-node-widget-reference.mjs --frozen
 ```
 
 An optional fixture directory follows `--frozen`. Verification reads the frozen
@@ -50,5 +50,5 @@ and compares every result exactly. It invokes no Git checkout and writes no
 files. Regeneration is separate:
 
 ```sh
-node scripts/hierarchy-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/hierarchy-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

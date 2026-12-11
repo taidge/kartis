@@ -71,6 +71,6 @@ Kartis's half-open rectangles and explicit reverse-declaration priority.
 `areaComponent` prop, and this API does not supply a new group Widget factory,
 React spring props, arbitrary live Widget export or GPU/worker rendering.
 
-The browser acceptance driver is `scripts/waffle-regions-acceptance.mjs`;
+The browser acceptance driver is `scripts/acceptance/waffle-regions-acceptance.mjs`;
 `--chromium-only` runs the CI subset. The shared profiles are in
 `examples/shared/waffle_regions.rs`. These APIs are not in published 0.1.0.

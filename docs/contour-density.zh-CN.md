@@ -196,9 +196,9 @@ Scatter 合成先预留源场景已使用的命令预算，再准入等高线。
 或启用 `raster` 功能生成 CPU 输出。`web` 宿主可保留 SVG 或 Canvas 节点并发布类型化布局。
 等高线提取不依赖 JavaScript 运行时。此功能未实现 GPU 计算、worker、多边形修复和拓扑变化的自动变形。
 
-[原函数检查器](../scripts/contour-density-reference.mjs) 执行仓库中保留的
+[原函数检查器](../scripts/reference/contour-density-reference.mjs) 执行仓库中保留的
 **d3-contour 4.0.2** 与 **d3-array 3.2.4**，无需 npm 或其他源码检出：
-`node scripts/contour-density-reference.mjs --check`。
+`node scripts/reference/contour-density-reference.mjs --check`。
 固定参考包含 546 个网格记录、500 个密度记录和 844,260 个精确 Float32 单元。
 这些数字表示原函数参考检查，不表示浏览器验收已经完成。
 

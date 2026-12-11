@@ -20,7 +20,7 @@ original `Nodes` component.
 After installing the pinned project Node packages, use Node 24 or newer:
 
 ```sh
-node scripts/scatter-node-widget-reference.mjs --frozen
+node scripts/reference/scatter-node-widget-reference.mjs --frozen
 ```
 
 This mode only reads the frozen fixture, verifies all source and license hashes,
@@ -29,5 +29,5 @@ optional fixture-directory argument follows `--frozen`. Git and a source
 checkout are not required for verification. Regeneration is separate:
 
 ```sh
-node scripts/scatter-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/scatter-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

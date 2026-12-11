@@ -46,8 +46,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/network-node-widget-reference.mjs",
-    "sha256": "27ed6dbd43ece09c2929bc472e5d7b7c8d93a6aaf824af8b70002e9a89ecdaac"
+    "file": "scripts/reference/network-node-widget-reference.mjs",
+    "sha256": "0dcf93783f32d925ad9669cf6dc19fd9b4fb0cd064506e7ed085430c01cf160d"
   },
   "compiler": {
     "package": "playwright",

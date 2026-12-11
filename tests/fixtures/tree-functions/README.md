@@ -1,6 +1,6 @@
 # Tree function configuration source reference
 
-Run `node scripts/tree-function-reference.mjs --frozen` to verify the frozen reference.
+Run `node scripts/reference/tree-function-reference.mjs --frozen` to verify the frozen reference.
 
 The snapshot contains complete original Nivo 0.99.0 Tree hooks, types, label positioning, defaults, SVG/Canvas parents and role renderers; shared getter sources; package metadata; and three full MIT notices. All original source/license/producer/compiler bytes are hashed. Original helper function passthrough, node/link computations, label calculations and SVG/Canvas label scheduling expressions are re-executed.
 

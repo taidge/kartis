@@ -3,8 +3,8 @@
   "records": 24,
   "csvSha256": "3721a17d6c3323610bea140c3773fd97c687e6d99021dba80b14ca7a0f9e520c",
   "scope": "Actual original default/custom summary quantiles, independent endpoints, original linear/log/native-millisecond time factories. Hidden cases supply the already-visible summaries to original generateBoxPlots. Original empty/nonfinite/falsy-zero and raw-log-source differences remain explicitly recorded; native Rust intentionally retains existing finite/stable/strict-source policies. UTC Date TimeClip affects automatic endpoints only; summary/query values stay fractional.",
-  "producer": "scripts/boxplot-summary-domain-reference.mjs",
-  "command": "node scripts/boxplot-summary-domain-reference.mjs <node_modules> [--check]",
+  "producer": "scripts/reference/boxplot-summary-domain-reference.mjs",
+  "command": "node scripts/reference/boxplot-summary-domain-reference.mjs <node_modules> [--check]",
   "dependencies": {
     "d3-scale": "4.0.2",
     "d3-array": "3.2.5",

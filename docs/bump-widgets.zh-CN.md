@@ -108,8 +108,8 @@ Scene 导出包含图表几何和标签，不包含任意实时 Widget 快照。
 依赖后可运行便携检查：
 
 ```sh
-node scripts/bump-point-widget-reference.mjs --frozen
-node scripts/bump-widgets-acceptance.mjs --chromium-only
+node scripts/reference/bump-point-widget-reference.mjs --frozen
+node scripts/acceptance/bump-widgets-acceptance.mjs --chromium-only
 ```
 
 具体范围和保留的失败见[验收记录](verification.md#development-bump-live-point-components)，

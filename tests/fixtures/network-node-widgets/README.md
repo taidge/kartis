@@ -35,11 +35,11 @@ After installing pinned project packages, verification requires no checkout,
 Git, network or filesystem writes:
 
 ```sh
-node scripts/network-node-widget-reference.mjs --frozen
+node scripts/reference/network-node-widget-reference.mjs --frozen
 ```
 
 An optional fixture directory follows `--frozen`. Regeneration is separate:
 
 ```sh
-node scripts/network-node-widget-reference.mjs <nivo-checkout> [output-directory]
+node scripts/reference/network-node-widget-reference.mjs <nivo-checkout> [output-directory]
 ```

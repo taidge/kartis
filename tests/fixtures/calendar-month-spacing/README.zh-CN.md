@@ -1,6 +1,6 @@
 # 原版Calendar月份间距参考
 
-`node scripts/calendar-month-spacing-reference.mjs <released-node_modules>` 生成参考，加 `--check` 验证。不安装依赖。producer在子进程显式设置 `TZ=UTC`，执行未修改的Nivo0.99完整 `computeLayout`、`bindDaysData`、年/月图例位置函数和原版 `alignBox`。使用真实Lodash4.17.21与完整原版D3 UMD。原源码和许可证在 [vendor](vendor/source-pins.json)，运行依赖哈希在 [reference.json](reference.json)。
+`node scripts/reference/calendar-month-spacing-reference.mjs <released-node_modules>` 生成参考，加 `--check` 验证。不安装依赖。producer在子进程显式设置 `TZ=UTC`，执行未修改的Nivo0.99完整 `computeLayout`、`bindDaysData`、年/月图例位置函数和原版 `alignBox`。使用真实Lodash4.17.21与完整原版D3 UMD。原源码和许可证在 [vendor](vendor/source-pins.json)，运行依赖哈希在 [reference.json](reference.json)。
 
 既有版本固定为d3-time3.1.1、d3-time-format4.1.1、d3-array3.2.5。使用dist-only发布文件，不以重写的日期算法替代原函数。
 

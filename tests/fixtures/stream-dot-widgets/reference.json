@@ -34,8 +34,8 @@
     "bytes": 1054
   },
   "producer": {
-    "file": "scripts/stream-dot-widget-reference.mjs",
-    "sha256": "e47e54e07db5f34233ddb0abe1bc73eb1c970437dd737c4a942820c83b0ff7da"
+    "file": "scripts/reference/stream-dot-widget-reference.mjs",
+    "sha256": "aa7f5ede3dce997f26c14860a6fd4dc9bd43bbf67a9e2da40be21e2990f23d44"
   },
   "execution": {
     "node": "v24.3.0",
