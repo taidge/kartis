@@ -154,7 +154,8 @@ fn custom_ink_clips_and_hits_independently_of_the_data_anchor() {
     assert!(path.contains("M76 34L88 34L88 46L76 46Z"));
     assert!(path.contains("fill=\"none\""));
     assert!(path.contains("stroke=\"rgba(190,24,76,1)\""));
-    assert!(svg.contains("viewBox=\"20 20 80 80\""));
+    assert!(path.contains("clip-path=\"url(#kartis-clip-r"));
+    assert!(svg.contains("<rect x=\"20\" y=\"20\" width=\"80\" height=\"80\"/>"));
     assert!(svg.contains("<linearGradient"));
 }
 

@@ -98,9 +98,14 @@
         assert((await pointer(renderer, points.inside)).hovered.includes(state.east.id) &&
           !(await pointer(renderer, points.clipped)).current, `${renderer}: custom Radar plot clipping failed`);
       }
-      assert(await retained.evaluate((node, raw) => node === window.radarCustomRetained &&
-        node.getAttribute('data-value') === String(raw) && node.getAttribute('fill') === 'none' &&
-        node.getAttribute('stroke-width') === '4' && node.parentElement.getAttribute('viewBox') === '60 20 200 200', raw),
+      assert(await retained.evaluate((node, raw) => {
+        const c = node.getAttribute('clip-path'), m = c && c.match(/^url\(#([^)]+)\)$/),
+          r = m && node.ownerSVGElement.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);
+        return node === window.radarCustomRetained &&
+          node.getAttribute('data-value') === String(raw) && node.getAttribute('fill') === 'none' &&
+          node.getAttribute('stroke-width') === '4' &&
+          r && `${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}` === '60 20 200 200';
+      }, raw),
       'Custom Radar path identity, raw value, stroke, or clip changed');
       phases.push({phase, ...proof});
     }

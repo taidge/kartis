@@ -133,7 +133,13 @@
     const before = svg('Viewport original domains'), after = svg('Viewport relayout domains');
     const datum = root => root.querySelector('path[data-id="point-0-3"]');
     const oldPoint = datum(before).getBBox(), newPoint = datum(after).getBBox();
-    const beforeClip = datum(before).parentElement.getAttribute('viewBox'), afterClip = datum(after).parentElement.getAttribute('viewBox');
+    const clipRect = node => {
+      const c = node.getAttribute('clip-path');
+      const m = c && c.match(/^url\(#([^)]+)\)$/);
+      const r = m && node.ownerSVGElement.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);
+      return r ? `${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}` : null;
+    };
+    const beforeClip = clipRect(datum(before)), afterClip = clipRect(datum(after));
     const [plotX,,plotWidth] = beforeClip.split(' ').map(Number);
     const oldX=oldPoint.x+oldPoint.width/2, newX=newPoint.x+newPoint.width/2;
     const rounded=svg('Rounded pie with link labels'),active=svg('Active donut radius offsets'),ccw=svg('Counterclockwise rounded pie');
@@ -192,7 +198,7 @@
       invisibleMeshSites:invisiblePoints.length===17&&invisiblePoints.every(zeroSite)&&hiddenSites.querySelectorAll('path[data-id^="line-stroke:8:Observed:"]').length===1&&!!hiddenSites.querySelector('path[data-id="gallery-nearest-found"]'),
       groupedBarLabelsAndTotals:grouped.querySelectorAll('path[data-id^="styled-bar:"]').length===12&&labels(grouped).includes('Σ125')&&labels(grouped).includes('Σ58'),
       signedBarCategoryColors:[...signedBars.querySelectorAll('path[data-id^="styled-bar:"]')].filter(p=>p.dataset.id.endsWith(':6:Retail')).every((p,_,items)=>p.getAttribute('fill')===items[0].getAttribute('fill'))&&labels(signedBars).includes('Σ-15')&&labels(signedBars).includes('Σ73'),
-      percentRawTotalsAndTrueCrop:firstPercent.getBBox().x<82&&firstPercent.parentElement.getAttribute('viewBox')==='82 64 583 284'&&labels(percentBars).includes('Σ57')&&labels(percentBars).includes('100%'),
+      percentRawTotalsAndTrueCrop:firstPercent.getBBox().x<82&&(()=>{const c=firstPercent.getAttribute('clip-path'),m=c&&c.match(/^url\(#([^)]+)\)$/),r=m&&percentBars.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);return r&&`${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}`==='82 64 583 284'})()&&labels(percentBars).includes('Σ57')&&labels(percentBars).includes('100%'),
       nullableDivergingHeatmap:heatCells(heat).length===24&&heat.querySelector('[data-id="heatmap-cell:5:South:3:Feb"]').getAttribute('fill')!==heat.querySelector('[data-id="heatmap-cell:5:North:3:Feb"]').getAttribute('fill')&&labels(heat).includes('—')&&heat.querySelectorAll('linearGradient').length>0,
       sizeVariationHeatmap:heatCells(circles).length===35&&heatCells(circles).every(p=>(p.getAttribute('d').match(/C/g)||[]).length===4)&&new Set(heatCells(circles).map(p=>p.getBBox().width.toFixed(3))).size>5,
       exactRowColumnFocus:heatCells(focus).filter(p=>Number(p.getAttribute('opacity'))===1).length===9&&heatCells(focus).filter(p=>Number(p.getAttribute('opacity'))===.15).length===15,
@@ -310,7 +316,7 @@
     const radarHollow=paths(hollow,'radar-point:'),radarWye=paths(wye,'radar-point:');
     const mainStar=mark(stars,'geo-symbol:4:main'),smallStar=mark(stars,'geo-symbol:5:small'),missingStar=mark(stars,'geo-symbol:7:missing');
     const mainTriangle=mark(globe,'geo-symbol:4:main'),partialTriangle=mark(globe,'geo-symbol:7:partial'),partialBox=partialTriangle.getBBox();
-    const clip=rootPath=>{const owner=rootPath.closest('[clip-path]');if(!owner)return null;const id=/url\(#([^)]*)\)/.exec(owner.getAttribute('clip-path'))?.[1];let svg=rootPath.ownerSVGElement;while(svg?.ownerSVGElement)svg=svg.ownerSVGElement;return id?svg.querySelector(`[id="${id}"]`):null;};
+    const clip=rootPath=>{const owner=rootPath.parentElement?.closest('[clip-path]');if(!owner)return null;const id=/url\(#([^)]*)\)/.exec(owner.getAttribute('clip-path'))?.[1];let svg=rootPath.ownerSVGElement;while(svg?.ownerSVGElement)svg=svg.ownerSVGElement;return id?svg.querySelector(`[id="${id}"]`):null;};
     // Firefox can return an empty box for non-rendered geometry in <defs>.
     // Measure the exact same path in its real outer SVG for every engine;
     // visibility:hidden keeps it unpainted while retaining geometry layout.
@@ -403,7 +409,8 @@
     const cropped = mark(custom, 'scatter-node:9:Estimated:7:cropped');
     const [mx, my] = [64 + 632 * .18, 348 - 316 * .28];
     const measuredVertices = vertices(measured), cropVertices = vertices(cropped);
-    const cropBounds = cropped.getBBox(), cropClip = cropped.parentElement;
+    const clipBox = (root, node) => { const c = node.getAttribute('clip-path'), m = c && c.match(/^url\(#([^)]+)\)$/), r = m && root.querySelector(`[id="${CSS.escape(m[1])}"] > rect`); return r ? `${r.getAttribute('x')} ${r.getAttribute('y')} ${r.getAttribute('width')} ${r.getAttribute('height')}` : null; };
+    const cropBounds = cropped.getBBox();
     const [cx, cy] = [64 - 632 * .035, 348 - 316 * .78];
     return {
       roundedReverseBarAxisAndGeometry: roundedBars.length === 8 && roundedBars.every(path => {
@@ -434,16 +441,16 @@
         leftTicks.length === 6 && [-4,-2,0,2,4,6].every((value, i) => close(vertices(leftTicks[i])[0][1], leftY(value))) &&
         rightTicks.length === 5 && [100,300,1000,3000,10000].every((value, i) => close(vertices(rightTicks[i])[0][1], rightY(value))) &&
         orders.length === 3 && orders.every((point, i) => samePoint(point, [comboX(i), rightY(100 * 10 ** i)])) &&
-        retailJan.x < 64 && retailJan.x + retailJan.width > 64 && retailPath.parentElement.getAttribute('viewBox') === '64 32 580 316' &&
-        retailPath.parentElement.getAttribute('overflow') === 'hidden' && close(retailJan.y, leftY(0)) && close(retailJan.y + retailJan.height, leftY(2)) &&
+        retailJan.x < 64 && retailJan.x + retailJan.width > 64 && clipBox(combo, retailPath) === '64 32 580 316' &&
+        close(retailJan.y, leftY(0)) && close(retailJan.y + retailJan.height, leftY(2)) &&
         Number(wholesaleFeb.dataset.value) === -1 && close(wholesaleBounds.y, leftY(-4)) && close(wholesaleBounds.y + wholesaleBounds.height, leftY(-3)),
       customGradientAndAsymmetricShape: measuredVertices.length === 6 && samePoint(measuredVertices[0], [mx - 1.45 * 12.5, my - .9 * 12.5]) &&
         close(measuredVertices[2][0], mx + 1.55 * 12.5) && close(measuredVertices[5][0], mx - .78 * 12.5) &&
         measured.getAttribute('fill').startsWith('url(#') && measured.isPointInFill(new DOMPoint(mx, my)) && !measured.isPointInFill(new DOMPoint(mx - 12.5, my)),
       customOffsetDashAndRealPlotClip: cropVertices.length === 4 && samePoint(cropVertices[0], [cx + .95 * 12.5, cy - 1.05 * 12.5]) &&
         cropped.getAttribute('fill') === 'none' && cropped.getAttribute('stroke-dasharray') === '8 4' && cropped.getAttribute('stroke-width') === '3' &&
-        cropBounds.x < 64 && cropBounds.x + cropBounds.width > 64 && cropClip.getAttribute('viewBox') === '64 32 632 316' &&
-        cropClip.getAttribute('overflow') === 'hidden' && !cropped.isPointInStroke(new DOMPoint(cx, cy)),
+        cropBounds.x < 64 && cropBounds.x + cropBounds.width > 64 && clipBox(custom, cropped) === '64 32 632 316' &&
+        !cropped.isPointInStroke(new DOMPoint(cx, cy)),
     };
   });
   for (const [name, passed] of Object.entries(extendedLayoutGeometry)) if (!passed) failures.push(`Configured layout geometry failed: ${name}`);
@@ -457,7 +464,7 @@
     const centroid=p=>{const v=vertices(p);return v.reduce((a,p)=>[a[0]+p[0]/v.length,a[1]+p[1]/v.length],[0,0]);};
     const area=p=>{const v=vertices(p);return Math.abs(v.reduce((s,p,i)=>{const q=v[(i+1)%v.length];return s+p[0]*q[1]-q[0]*p[1];},0)/2);};
     const at=(p,x,y)=>{const c=center(p);return close(c[0],x)&&close(c[1],y);};
-    const plotClip=p=>{const clip=p.ownerSVGElement;return clip?.ownerSVGElement&&close(Number(clip.getAttribute('x')),64)&&close(Number(clip.getAttribute('y')),32)&&close(Number(clip.getAttribute('width')),632)&&close(Number(clip.getAttribute('height')),316)&&clip.getAttribute('overflow')==='hidden';};
+    const plotClip=p=>{const c=p.getAttribute('clip-path'),m=c&&c.match(/^url\(#([^)]+)\)$/),r=m&&p.ownerSVGElement.querySelector(`[id="${CSS.escape(m[1])}"] > rect`);return r&&close(Number(r.getAttribute('x')),64)&&close(Number(r.getAttribute('y')),32)&&close(Number(r.getAttribute('width')),632)&&close(Number(r.getAttribute('height')),316);};
     const defaults=svg('Scatter: default nine-pixel circles'),dynamic=svg('Scatter: dynamic diameter extrapolation'),stars=svg('Scatter: filled Star area and origins'),hollow=svg('Scatter: hollow Triangle centers'),utc=svg('Scatter: UTC and reversed value scale'),point=svg('Scatter: typed point X and Y');
     const sizes=[['North','a',8],['North','b',10],['North','c',20],['South','d',30],['South','e',40]];
     const positions=[['left',190.4],['center',380],['right',569.6]];

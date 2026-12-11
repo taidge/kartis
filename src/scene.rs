@@ -230,6 +230,16 @@ impl ClipRect {
             && y >= self.y
             && y <= self.y + self.height
     }
+    pub(crate) fn svg_id(self) -> String {
+        let bits = |v: f64| if v == 0. { 0 } else { v.to_bits() };
+        format!(
+            "kartis-clip-r{:016x}{:016x}{:016x}{:016x}",
+            bits(self.x),
+            bits(self.y),
+            bits(self.width),
+            bits(self.height)
+        )
+    }
     pub fn plot(c: &ChartConfig) -> Self {
         Self {
             x: c.margin.left,
