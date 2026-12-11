@@ -20,7 +20,7 @@ async function runSuite(name, run) {
     throw new Error(`Browser suite ${name} failed: ${error.message}`, {cause:error});
   }
 }
-const verify = (0, eval)(await readFile(new URL(density?'./browser/density-browser-acceptance.js':outline?'./browser/outline-browser-acceptance.js':raster?'./browser/raster-browser-acceptance.js':host?'./browser/host-browser-acceptance.js':widget?'./browser/widget-browser-acceptance.js':wasm ? './browser/wasm-browser-acceptance.js' : './browser/browser-acceptance.js', import.meta.url), 'utf8'));
+const verify = (0, eval)(await readFile(new URL(density?'./browser/density-browser-acceptance.js':outline?'./browser/outline-browser-acceptance.js':raster?'./browser/raster-browser-acceptance.js':host?'./browser/host-browser-acceptance.js':widget?'./browser/widget-browser-acceptance.js':wasm ? './browser/wasm-browser-acceptance.js' : './browser/gallery-acceptance.js', import.meta.url), 'utf8'));
 const touchVerifier = host ? (0, eval)(await readFile(new URL('./browser/touch-browser-acceptance.js', import.meta.url), 'utf8')) : undefined;
 const viewportVerifier = host ? (0, eval)(await readFile(new URL('./browser/viewport-browser-acceptance.js', import.meta.url), 'utf8')) : undefined;
 const svgVerifier = host ? (0, eval)(await readFile(new URL('./browser/svg-browser-acceptance.js', import.meta.url), 'utf8')) : undefined;

@@ -9,7 +9,10 @@ Primary developer and CI entrypoints remain at `scripts/` root, while supporting
   - `check.ps1`: local verification helper script.
   - `native-memory.ps1`: native memory benchmark helper.
   - `release.py`: workspace release verification and packaging CLI.
-- `scripts/browser/`: browser verification suites (`*-browser-acceptance.js/.mjs`, `*-gallery-geometry.js`, `cross-browser-acceptance.mjs`, `piecewise-paint-capture.mjs`, `plot-widgets-browser-acceptance.mjs`).
-- `scripts/acceptance/`: standalone host/widget/WASM acceptance and viewport verification scripts (`*-acceptance.mjs`, `acceptance-png.mjs`, `acceptance-viewport.mjs`, custom helpers).
+- `scripts/browser/`: suites and helpers used by the shared browser runners, including `gallery-acceptance.js` for the standard gallery.
+- `scripts/acceptance/`: standalone host, widget, and WASM acceptance commands, fixture verifiers, and their viewport helpers.
 - `scripts/reference/`: reference data generators, frozen fixture verifiers (`--frozen` / `--check`), oracle scripts, and `regenerate-reference-provenance.mjs`.
 - `scripts/tests/`: Python unit tests (`test_release.py`) verifying script helpers.
+
+Use lowercase kebab-case for directories and command names. Discoverable Python
+tests use `test_*.py`.
