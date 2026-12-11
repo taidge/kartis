@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tarfile
+import time
 import tomllib
 import urllib.error
 import urllib.request
@@ -19,6 +20,47 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def command(*args):
     return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+
+
+def reuse_main_ci(repository, sha):
+    actions = f"repos/{repository}/actions"
+    start = time.monotonic()
+    announced = None
+    while True:
+        response = json.loads(command(
+            "gh", "api", "--method", "GET", f"{actions}/workflows/ci.yml/runs",
+            "-f", "branch=main", "-f", "event=push", "-f", f"head_sha={sha}",
+        ))
+        run = next((run for run in response["workflow_runs"] if (
+            run["head_sha"] == sha and run["head_branch"] == "main" and run["event"] == "push"
+        )), None)
+        elapsed = time.monotonic() - start
+        if run is None:
+            if elapsed >= 90:
+                print(f"No main CI run found for {sha}. Running full CI for the release.")
+                return False
+        else:
+            url = run["html_url"]
+            if announced != url:
+                print(f"Checking main CI for {sha}: {url}", flush=True)
+                announced = url
+            if run["status"] == "completed":
+                conclusion = run["conclusion"]
+                if conclusion == "cancelled":
+                    print("Main CI was cancelled. Running full CI for the release.")
+                    return False
+                if conclusion != "success":
+                    raise ValueError(f"Main CI concluded {conclusion}: {url}")
+                jobs = json.loads(command(
+                    "gh", "api", f"{actions}/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100",
+                ))["jobs"]
+                if any(job["name"] == "Full CI" and job["conclusion"] == "success" for job in jobs):
+                    return True
+                print("Main CI has no successful Full CI job. Running full CI for the release.")
+                return False
+        if elapsed >= 90 * 60:
+            raise ValueError(f"Timed out waiting for main CI for {sha}")
+        time.sleep(15)
 
 
 def verify(tag, require_published=False):
@@ -86,9 +128,16 @@ def main():
     check = commands.add_parser("verify")
     check.add_argument("--tag", required=True)
     check.add_argument("--require-published", action="store_true")
+    main_ci = commands.add_parser("check-main-ci")
+    main_ci.add_argument("--sha", required=True)
     args = parser.parse_args()
     try:
-        verify(args.tag, args.require_published)
+        if args.command == "verify":
+            verify(args.tag, args.require_published)
+        else:
+            reuse = reuse_main_ci(os.environ["GITHUB_REPOSITORY"], args.sha)
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
+                stream.write(f"reuse={str(reuse).lower()}\n")
     except (ValueError, KeyError, OSError, tarfile.TarError, subprocess.CalledProcessError) as error:
         print(f"Release verification failed: {error}", file=sys.stderr)
         return 1

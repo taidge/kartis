@@ -127,5 +127,64 @@ class ReleaseTests(unittest.TestCase):
             release.verify("v0.2.0")
 
 
+class MainCiTests(unittest.TestCase):
+    def setUp(self):
+        self.run_info = {
+            "head_sha": "abc", "head_branch": "main", "event": "push",
+            "id": 10, "run_attempt": 2, "status": "completed", "conclusion": "success",
+            "html_url": "https://github.com/taidge/kartis/actions/runs/10",
+        }
+        for context in [
+            patch.object(release, "command"),
+            patch.object(release.time, "monotonic", side_effect=[0, 0, 15]),
+            patch.object(release.time, "sleep"),
+            redirect_stdout(StringIO()),
+        ]:
+            context.__enter__()
+            self.addCleanup(context.__exit__, None, None, None)
+
+    def test_waits_for_exact_main_push_and_checks_its_attempt(self):
+        release.command.side_effect = [
+            json.dumps({"workflow_runs": [{**self.run_info, "status": "in_progress"}]}),
+            json.dumps({"workflow_runs": [self.run_info]}),
+            json.dumps({"jobs": [{"name": "Full CI", "conclusion": "success"}]}),
+        ]
+        self.assertTrue(release.reuse_main_ci("taidge/kartis", "abc"))
+        release.time.sleep.assert_called_once_with(15)
+        self.assertIn("head_sha=abc", release.command.call_args_list[0].args)
+        release.command.assert_called_with(
+            "gh", "api", "repos/taidge/kartis/actions/runs/10/attempts/2/jobs?per_page=100",
+        )
+
+    def test_ignores_non_main_push_or_different_sha(self):
+        release.time.monotonic.side_effect = [0, 90]
+        release.command.return_value = json.dumps({"workflow_runs": [
+            {**self.run_info, "head_sha": "different"},
+            {**self.run_info, "head_branch": "feature"},
+            {**self.run_info, "event": "pull_request"},
+        ]})
+        self.assertFalse(release.reuse_main_ci("taidge/kartis", "abc"))
+
+    def test_cancelled_main_ci_requires_full_fallback(self):
+        release.command.return_value = json.dumps({"workflow_runs": [
+            {**self.run_info, "conclusion": "cancelled"},
+        ]})
+        self.assertFalse(release.reuse_main_ci("taidge/kartis", "abc"))
+
+    def test_failed_main_ci_blocks_release(self):
+        release.command.return_value = json.dumps({"workflow_runs": [
+            {**self.run_info, "conclusion": "failure"},
+        ]})
+        with self.assertRaisesRegex(ValueError, "Main CI concluded failure"):
+            release.reuse_main_ci("taidge/kartis", "abc")
+
+    def test_partial_main_ci_requires_full_fallback(self):
+        release.command.side_effect = [
+            json.dumps({"workflow_runs": [self.run_info]}),
+            json.dumps({"jobs": [{"name": "Full CI", "conclusion": "skipped"}]}),
+        ]
+        self.assertFalse(release.reuse_main_ci("taidge/kartis", "abc"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,7 +60,9 @@ let failed=false;
 try{for(const name of flags.browser?[flags.browser]:Object.keys(engines)){
  assert(engines[name]);const[engine,launch]=engines[name],browser=await engine.launch({headless:true,...launch});
  try{for(const dpr of flags.dpr?[Number(flags.dpr)]:[1,2]){
-  const context=await browser.newContext({viewport:{width:1400,height:900},deviceScaleFactor:dpr}),page=await context.newPage(),errors=[],entry={engine:name,dpr,launch,version:browser.version(),passed:false,profiles:[]};report.contexts.push(entry);page.on('pageerror',e=>errors.push(String(e?.stack??e)));
+   const context=await browser.newContext({viewport:{width:1400,height:900},deviceScaleFactor:dpr}),page=await context.newPage(),errors=[],entry={engine:name,dpr,launch,version:browser.version(),passed:false,profiles:[],navigations:[],crashed:false};report.contexts.push(entry);page.on('pageerror',e=>errors.push(String(e?.stack??e)));
+   page.on('framenavigated',frame=>{if(frame===page.mainFrame())entry.navigations.push(frame.url());});
+   page.on('crash',()=>{entry.crashed=true;});
   try{await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
    await page.evaluate(()=>{
     window.fmNative=[];window.fmSeq=0;window.fmNodes=new WeakMap();window.fmNext=0;
@@ -78,7 +80,14 @@ try{for(const name of flags.browser?[flags.browser]:Object.keys(engines)){
    for(const profile of flags.profile?[Number(flags.profile)]:[0,1,2,3]){
     const key=`${name}-${dpr}-${profile}`,selector='#funnel-motion-'+key,p={profile,passed:false,frames:[],negatives:[],steps:[],rejections:[],eventBatches:[]},native=new Map(),ledger=[];entry.profiles.push(p);let oracle,lastOwner,mode=0,config={mass:1,stiffness:170,damping:26};
     const read=async()=>{
-     const r=await page.evaluate(key=>({snapshot:JSON.parse(window.host.funnel_motion_read(key)),entries:JSON.parse(window.host.funnel_motion_drain(key)),native:window.fmNative.splice(0)}),key);
+      // RAF can enqueue many full cohorts. Keep the snapshot and drain atomic,
+      // and transfer their existing JSON without expanding every value in Playwright.
+      const payload=await page.evaluate(key=>({
+       snapshot:window.host.funnel_motion_read(key),
+       entries:window.host.funnel_motion_drain(key),
+       native:JSON.stringify(window.fmNative.splice(0)),
+      }),key);
+      const r={snapshot:JSON.parse(payload.snapshot),entries:JSON.parse(payload.entries),native:JSON.parse(payload.native)};
      r.native.forEach(n=>{assert(!native.has(n.seq));native.set(n.seq,n);});
      if(r.entries.length){const bytes=Buffer.from(JSON.stringify(r.entries,null,2)+'\n'),compressed=gzipSync(bytes),json=key+'-events-'+p.eventBatches.length+'.json.gz';await writeFile(join(out,json),compressed,{flag:'wx'});r.eventBatch={json,entries:r.entries.length,sha256:sha(compressed),uncompressedSha256:sha(bytes),uncompressedBytes:bytes.length};p.eventBatches.push(r.eventBatch);}
      ledger.push(...r.entries.filter(e=>e.kind!=='effect'));

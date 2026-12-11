@@ -18,14 +18,57 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  main-ci:
+    name: Find full main CI for the release commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.main-ci.outputs.sha }}
+      reuse: ${{ steps.main-ci.outputs.reuse }}
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-workflow
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          path: release-source
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Resolve and verify release commit
+        id: main-ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          sha=$(git -C release-source rev-parse HEAD)
+          test "$(git -C release-source rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$sha"
+          git -C release-source merge-base --is-ancestor "$sha" refs/remotes/origin/main
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          python release-workflow/scripts/release.py check-main-ci --sha "$sha"
+
   ci:
+    name: Full CI for release commit
+    needs: main-ci
+    if: needs.main-ci.outputs.reuse == 'false'
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ inputs.tag || github.ref_name }}
+      ref: ${{ needs.main-ci.outputs.sha }}
 
   publish:
     name: Publish and create GitHub release
-    needs: ci
+    needs: [main-ci, ci]
+    if: ${{ !cancelled() && needs.main-ci.result == 'success' && (needs.ci.result == 'success' || (needs.main-ci.outputs.reuse == 'true' && needs.ci.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -36,7 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ needs.main-ci.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master

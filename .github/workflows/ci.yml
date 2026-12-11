@@ -21,8 +21,8 @@ env:
   CARGO_PROFILE_TEST_DEBUG: '0'
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ inputs.ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 jobs:
   quality:
@@ -30,29 +30,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      site_changed: ${{ steps.changes.outputs.site }}
+      browser_host: ${{ steps.changes.outputs.browser_host }}
+      browser_scopes: ${{ steps.changes.outputs.browser_scopes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
-      - name: Detect showcase-relevant changes
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Select browser checks for the PR
         id: changes
+        if: github.event_name == 'pull_request'
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        shell: bash
-        run: |
-          if [[ "$EVENT_NAME" != "pull_request" && "$EVENT_NAME" != "push" ]] || [[ -z "$BASE_SHA" ]] || [[ "$BASE_SHA" == "0000000000000000000000000000000000000000" ]] || ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            echo "site=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git diff --name-only "$BASE_SHA" HEAD | awk '/^(site\/|src\/|Cargo\.(toml|lock)$|package(-lock)?\.json$|\.github\/workflows\/(site|ci)\.yml$)/ { matched = 1 } END { exit(matched ? 0 : 1) }'; then
-            echo "site=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "site=false" >> "$GITHUB_OUTPUT"
-          fi
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python scripts/ci_browser_scope.py "$BASE_SHA"
       - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
         with:
           config: typos.toml
@@ -72,9 +66,6 @@ jobs:
             package="${pair#*:}"
             cargo +nightly fmt --manifest-path "examples/$example/Cargo.toml" --package "$package" -- --check
           done
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       - name: Check workflow syntax
         shell: bash
         run: |
@@ -84,8 +75,8 @@ jobs:
           printf '%s  %s\n' '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' "$tool_dir/actionlint.tar.gz" | sha256sum --check --strict
           tar -xzf "$tool_dir/actionlint.tar.gz" -C "$tool_dir" actionlint
           "$tool_dir/actionlint" -shellcheck="" -pyflakes="" .github/workflows/*.yml
-      - name: Test release verification gates
-        run: python scripts/tests/test_release.py
+      - name: Test CI and release verification gates
+        run: python -m unittest discover -s scripts/tests
 
   native-chart-scroll:
     name: Native chart trackpad gestures
@@ -194,6 +185,8 @@ jobs:
 
   browser-host-package:
     name: Build shared browser-host WASM package
+    needs: quality
+    if: github.event_name != 'pull_request' || needs.quality.outputs.browser_host == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -233,7 +226,8 @@ jobs:
 
   gallery:
     name: Chromium gallery rendering
-    needs: browser-host-package
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'gallery')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -356,13 +350,14 @@ jobs:
 
   browser-widgets:
     name: Chromium browser widgets (${{ matrix.suite }})
-    needs: browser-host-package
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'widgets')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        suite: [spatial-composition, chart-widgets, tree-funnel-swarm]
+        suite: [spatial-composition, chart-widgets, hierarchy-network, tree-widgets, funnel-swarm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -428,8 +423,8 @@ jobs:
           node scripts/acceptance/bump-widgets-acceptance.mjs "$TARGET_DIR/bump-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/bump-widgets-ci.log"
           node scripts/reference/stream-function-reference.mjs --frozen
           node scripts/acceptance/stream-functions-acceptance.mjs "$TARGET_DIR/stream-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/stream-functions-ci.log"
-      - name: Verify hierarchy, network, Tree, Funnel, and Swarm Widget suites
-        if: matrix.suite == 'tree-funnel-swarm'
+      - name: Verify hierarchy and network Widget suites
+        if: matrix.suite == 'hierarchy-network'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
@@ -440,12 +435,24 @@ jobs:
           node scripts/acceptance/network-widgets-acceptance.mjs "$TARGET_DIR/network-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-widgets-ci.log"
           node scripts/reference/network-link-widget-reference.mjs --frozen
           node scripts/acceptance/network-link-widgets-acceptance.mjs "$TARGET_DIR/network-link-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/network-link-widgets-ci.log"
+      - name: Verify Tree Widget suites
+        if: matrix.suite == 'tree-widgets'
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
           node scripts/reference/tree-function-reference.mjs --frozen
           node scripts/acceptance/tree-functions-acceptance.mjs "$TARGET_DIR/tree-functions-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-functions-ci.log"
           node scripts/reference/tree-activity-reference.mjs --frozen
           node scripts/acceptance/tree-activity-acceptance.mjs "$TARGET_DIR/tree-activity-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-activity-ci.log"
           node scripts/reference/tree-widget-reference.mjs --frozen
           node scripts/acceptance/tree-widgets-acceptance.mjs "$TARGET_DIR/tree-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-widgets-ci.log"
+      - name: Verify Funnel and Swarm Widget suites
+        if: matrix.suite == 'funnel-swarm'
+        env:
+          TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+        shell: bash
+        run: |
           node scripts/reference/funnel-layer-widget-reference.mjs --frozen
           node scripts/acceptance/funnel-widgets-acceptance.mjs "$TARGET_DIR/funnel-widgets-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/funnel-widgets-ci.log"
           node scripts/reference/swarm-node-widget-reference.mjs --frozen
@@ -464,16 +471,21 @@ jobs:
   site:
     name: Showcase build and browser smoke
     needs: quality
-    if: needs.quality.outputs.site_changed == 'true'
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'site')
     uses: ./.github/workflows/site.yml
     with:
       ref: ${{ inputs.ref || github.sha }}
 
   pointer-input:
-    name: Chromium Tree pointer and retained components
-    needs: browser-host-package
+    name: Chromium Tree (${{ matrix.suite }})
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'tree')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [pointer-lifecycle, canvas-and-tooltips, svg-and-labels]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -506,64 +518,75 @@ jobs:
           mkdir -p examples/browser-host/pkg
           cp -r "$TARGET_DIR/browser-extensions-ci/producer/pkg/." examples/browser-host/pkg/
       - name: Verify native pointer lifecycle
+        if: matrix.suite == 'pointer-lifecycle'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-input-lifecycle-acceptance.mjs "$TARGET_DIR/tree-input-lifecycle-ci" --chromium-only 2>&1 | tee "$TARGET_DIR/tree-input-lifecycle-ci.log"
       - name: Verify retained UI error recovery after commit
+        if: matrix.suite == 'pointer-lifecycle'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-ui-errors-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-ui-errors-ci" 2>&1 | tee "$TARGET_DIR/tree-ui-errors-ci.log"
       - name: Verify real Tree label components
+        if: matrix.suite == 'svg-and-labels'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-label-components-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-label-components-ci" 2>&1 | tee "$TARGET_DIR/tree-label-components-ci.log"
       - name: Verify fixed-Scene nonuniform label placement
+        if: matrix.suite == 'svg-and-labels'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/scene-label-affine-acceptance.mjs --chromium-only --out="$TARGET_DIR/scene-label-affine-ci" 2>&1 | tee "$TARGET_DIR/scene-label-affine-ci.log"
       - name: Verify native Tree Canvas callbacks and shared state
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-canvas-native-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-native-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-native-ci.log"
       - name: Verify sealed Tree Canvas owner transactions
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-canvas-owner-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-owner-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-owner-ci.log"
       - name: Verify native Canvas and retained Tree components together
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-canvas-widgets-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-widgets-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-ci.log"
       - name: Verify rollback after candidate Canvas paint and DOM refusal
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-canvas-widgets-late-dom-acceptance.mjs --chromium-only --dpr=1 --out="$TARGET_DIR/tree-canvas-widgets-late-dom-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-widgets-late-dom-ci.log"
       - name: Verify origin-tainted candidate rejection
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-canvas-taint-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-canvas-taint-ci" 2>&1 | tee "$TARGET_DIR/tree-canvas-taint-ci.log"
       - name: Verify native Tree tooltips and retained presentation components
+        if: matrix.suite == 'canvas-and-tooltips'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-tooltip-ci.log"
       - name: Verify literal Tree SVG layers and retained Glory subtrees
+        if: matrix.suite == 'svg-and-labels'
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/tree-svg-layers-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-svg-layers-ci" 2>&1 | tee "$TARGET_DIR/tree-svg-layers-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
-          name: tree-pointer-lifecycle
+          name: tree-${{ matrix.suite }}
           path: |
             ${{ steps.output.outputs.target_dir }}/tree-input-lifecycle-ci/**
             ${{ steps.output.outputs.target_dir }}/tree-input-lifecycle-ci.log
@@ -592,7 +615,8 @@ jobs:
 
   tree-mouse-events:
     name: Chromium Tree typed native events
-    needs: browser-host-package
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'tree')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -632,7 +656,7 @@ jobs:
         shell: bash
         run: node scripts/acceptance/tree-events-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-events-ci" 2>&1 | tee "$TARGET_DIR/tree-events-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: tree-typed-native-events
           path: |
@@ -643,7 +667,8 @@ jobs:
 
   tree-link-tooltip:
     name: Chromium SVG Tree link tooltips
-    needs: browser-host-package
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'tree')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -683,7 +708,7 @@ jobs:
         shell: bash
         run: node scripts/acceptance/tree-link-tooltip-acceptance.mjs --chromium-only --out="$TARGET_DIR/tree-link-tooltip-ci" 2>&1 | tee "$TARGET_DIR/tree-link-tooltip-ci.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: tree-svg-link-tooltips
           path: |
@@ -718,13 +743,21 @@ jobs:
 
   tree-spring-waffle-functions:
     name: Chromium chart extensions (${{ matrix.suite }})
-    needs: browser-host-package
+    needs: [quality, browser-host-package]
+    if: github.event_name != 'pull_request' || contains(fromJSON(needs.quality.outputs.browser_scopes || '[]'), 'extensions')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        suite: [tree-waffle, funnel-layers, funnel-motion, funnel-dormant]
+        include:
+          - suite: tree-waffle
+          - suite: funnel-layers
+          - suite: funnel-motion-dpr1
+            dpr: 1
+          - suite: funnel-motion-dpr2
+            dpr: 2
+          - suite: funnel-dormant
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -806,12 +839,13 @@ jobs:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
         shell: bash
         run: node scripts/acceptance/funnel-data-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-data" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-data.log"
-      - name: Verify Funnel property springs at both DPRs
-        if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-motion' }}
+      - name: Verify Funnel property springs at DPR ${{ matrix.dpr }}
+        if: ${{ !cancelled() && steps.producer.outcome == 'success' && startsWith(matrix.suite, 'funnel-motion-') }}
         env:
           TARGET_DIR: ${{ steps.output.outputs.target_dir }}
+          DPR: ${{ matrix.dpr }}
         shell: bash
-        run: node scripts/acceptance/funnel-motion-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-motion.log"
+        run: node scripts/acceptance/funnel-motion-acceptance.mjs --browser=Chromium --dpr="$DPR" --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-motion" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-motion.log"
       - name: Verify dormant Funnel springs at both DPRs
         if: ${{ !cancelled() && steps.producer.outcome == 'success' && matrix.suite == 'funnel-dormant' }}
         env:
@@ -819,7 +853,7 @@ jobs:
         shell: bash
         run: node scripts/acceptance/funnel-dormant-acceptance.mjs --browser=Chromium --pkg="$TARGET_DIR/browser-extensions-ci/producer/pkg" --out="$TARGET_DIR/browser-extensions-ci/funnel-dormant" 2>&1 | tee "$TARGET_DIR/browser-extensions-funnel-dormant.log"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: browser-extensions-${{ matrix.suite }}
           path: |
@@ -827,3 +861,29 @@ jobs:
             ${{ steps.output.outputs.target_dir }}/browser-extensions-*.log
           if-no-files-found: warn
           retention-days: 14
+
+  full-ci:
+    name: Full CI
+    needs:
+      - quality
+      - native-chart-scroll
+      - native
+      - compatibility
+      - consumers
+      - browser-host-package
+      - gallery
+      - browser-widgets
+      - site
+      - pointer-input
+      - tree-mouse-events
+      - tree-link-tooltip
+      - package
+      - tree-spring-waffle-functions
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require success from every CI job
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'all(.[]; . == "success")' <<< "$RESULTS"

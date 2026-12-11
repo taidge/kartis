@@ -14,9 +14,11 @@ permissions:
 
 jobs:
   build:
-    name: Build and verify public showcase
+    name: Build public showcase and verify its sources
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    outputs:
+      browser_suites: ${{ steps.suites.outputs.browser_suites }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,10 +32,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-          package-manager-cache: false
       - name: Compile showcase with strict warnings
         run: cargo clippy --locked --manifest-path site/wasm/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
       - name: Verify chart-specific spring geometry
@@ -52,24 +50,81 @@ jobs:
           fi
       - name: Build deployable static assets
         run: python site/build.py
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox
-      - name: Verify charts and browser interactions
-        run: node site/smoke.mjs
-      - name: Verify all chart families and real spring animation
-        run: node site/explorer-acceptance.mjs
-      - name: Inspect entrance, every layout preset and data updates on both renderers
-        run: node site/family-motion-acceptance.mjs
-      - name: Compare fractional-DPR animation and text against full Canvas renders
-        run: node site/partial-frame-acceptance.mjs
-      - name: Verify clients with cached legacy runtime assets
-        run: node site/cache-acceptance.mjs
+      - name: Select browser suites from the checked-out source
+        id: suites
+        shell: bash
+        run: |
+          # Older tagged source has one explorer command that runs all of its checks.
+          if grep -q -- '--suite=' site/explorer-acceptance.mjs; then
+            echo 'browser_suites=["smoke","catalogue","controls","motion","retarget-layout","retarget-presentation","family-motion"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'browser_suites=["smoke","explorer","family-motion"]' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
           name: kartis-showcase
-          path: |
-            site/dist/
-            site/verification/
+          path: site/dist/
           if-no-files-found: error
+          retention-days: 14
+
+  browser:
+    name: Showcase browser (${{ matrix.suite }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.build.outputs.browser_suites) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kartis-showcase
+          path: site/dist
+      - run: npm ci
+      - name: Install test browsers
+        env:
+          SUITE: ${{ matrix.suite }}
+        shell: bash
+        run: |
+          browsers=(chromium)
+          if [[ "$SUITE" == smoke || "$SUITE" == family-motion ]]; then
+            browsers+=(firefox)
+          fi
+          npx playwright install --with-deps "${browsers[@]}"
+      - name: Run showcase browser checks
+        env:
+          SUITE: ${{ matrix.suite }}
+        shell: bash
+        run: |
+          case "$SUITE" in
+            smoke)
+              node site/smoke.mjs
+              node site/partial-frame-acceptance.mjs
+              node site/cache-acceptance.mjs
+              ;;
+            family-motion)
+              node site/family-motion-acceptance.mjs
+              ;;
+            explorer)
+              node site/explorer-acceptance.mjs
+              ;;
+            *)
+              node site/explorer-acceptance.mjs --suite="$SUITE"
+              ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: kartis-showcase-${{ matrix.suite }}-reports
+          path: site/verification/
+          if-no-files-found: warn
           retention-days: 14
