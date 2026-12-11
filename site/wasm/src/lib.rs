@@ -470,33 +470,27 @@ pub fn source_code() -> std::result::Result<String, JsValue> {
             .ok_or_else(|| js("Chart is not mounted"))
     })
 }
-pub(crate) fn full_glory_code() -> std::result::Result<String, JsValue> {
-    let core = source_code()?;
+pub(crate) fn glory_mount_code() -> std::result::Result<String, JsValue> {
     let (renderer, preset) = SELECTION.with(|s| {
         let s = s.borrow();
         (s.renderer.clone(), s.preset.clone())
     });
-    let cfg = spring(&preset).unwrap_or_default();
+    let cfg = spring(&preset).map_err(js)?;
     let renderer_expr = if renderer == "canvas" {
         "BrowserRenderer::Canvas"
     } else {
         "BrowserRenderer::Svg"
     };
-    let indented = core
-        .lines()
-        .map(|line| format!("    {line}"))
-        .collect::<Vec<_>>()
-        .join("\n");
     Ok(format!(
         "// Cargo.toml:\n\
          // kartis = {{ version = \"{ver}\", features = [\"web\"] }}\n\
-         // glory = {{ version = \"0.11\", default-features = false, features = [\"web\"] }}\n\n\
-         use kartis::*;\n\
+         // glory = {{ version = \"0.11\", default-features = false, features = [\"web\"] }}\n\
+         // web-sys = {{ version = \"0.3\", features = [\"Element\"] }}\n\n\
+         use kartis::Scene;\n\
          use kartis::browser::{{BrowserAnimation, BrowserChart, BrowserOptions, BrowserRenderer}};\n\
          use kartis::motion::{{PropertyMotionOptions, SpringConfig}};\n\n\
-         pub fn mount_chart(root: web_sys::Element) -> kartis::Result<BrowserChart> {{\n\
-             let mut config = ChartConfig::default();\n\
-         {indented};\n\
+         // Pass the Scene from your chart layout and retain the returned owner.\n\
+         pub fn mount_chart(root: web_sys::Element, scene: Scene) -> kartis::Result<BrowserChart> {{\n\
              let spring = SpringConfig {{ stiffness: {stiffness:.1}, damping: {damping:.1}, ..Default::default() }};\n\
              let options = BrowserOptions {{\n\
                  renderer: {renderer_expr},\n\

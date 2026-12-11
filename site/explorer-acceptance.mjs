@@ -143,6 +143,27 @@ try {
   await settle();
   checked('browser Back restores the previously selected chart');
 
+  await page.locator('[data-tab="data"]').click();
+  await page.locator('#edit-data').click();
+  const editor = page.locator('#data-editor');
+  const originalData = await editor.inputValue();
+  await editor.fill('{invalid draft');
+  await page.locator('[data-tab="code"]').click();
+  await page.locator('[data-code-mode="glory"]').click();
+  const mountCode = await page.locator('#code-output').textContent();
+  assert.match(mountCode, /mount_chart\(root: web_sys::Element, scene: Scene\)/);
+  assert.match(mountCode, /BrowserChart::mount\(root, scene, options\)/);
+  await page.locator('[data-code-mode="core"]').click();
+  await page.locator('[data-tab="data"]').click();
+  assert.equal(await editor.inputValue(), '{invalid draft');
+  await page.locator('#apply-data').click();
+  await page.locator('#data-error').waitFor({state:'visible'});
+  assert.equal(await editor.inputValue(), '{invalid draft');
+  await page.locator('#reset-data').click();
+  assert.equal(await editor.inputValue(), originalData);
+  await page.locator('#edit-data').click();
+  checked('JSON drafts survive tab changes and validation until explicitly reset');
+
   // Every named family must have real SVG geometry, authored data and painted Canvas.
   for(const chart of catalog) {
     await select(chart.slug);

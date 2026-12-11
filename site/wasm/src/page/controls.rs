@@ -160,6 +160,9 @@ pub(super) fn set_data_editable(editable: bool) -> Result {
 
 fn toggle_data_editor() -> Result {
     let opening = html("data-editor-wrap")?.hidden();
+    if opening {
+        events::set_auto(false)?;
+    }
     hidden("data-editor-wrap", !opening)?;
     hidden("data-output", opening)?;
     hidden("data-error", true)?;
@@ -182,6 +185,7 @@ fn apply_data_editor() -> Result {
     match crate::apply_custom_json(&editor.value()) {
         Ok(()) => {
             hidden("data-error", true)?;
+            editor.set_value(&crate::input_json()?);
             panels()?;
             sync()
         }
@@ -196,6 +200,8 @@ fn apply_data_editor() -> Result {
 fn reset_data_editor() -> Result {
     crate::reset_custom_json()?;
     hidden("data-error", true)?;
+    let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
+    editor.set_value(&crate::input_json()?);
     panels()?;
     sync()
 }
@@ -427,6 +433,7 @@ pub(super) fn click(node: &Element, event: &web_sys::Event) -> Result {
     match node.id().as_str() {
         "new-data" => {
             shuffle_data()?;
+            hidden("data-error", true)?;
             if !html("data-editor-wrap")?.hidden() {
                 let editor: HtmlTextAreaElement = el("data-editor")?.unchecked_into();
                 editor.set_value(&crate::input_json()?);

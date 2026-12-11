@@ -184,7 +184,7 @@ fn highlight_rust(code: &str) -> String {
 
 fn panels() -> Result {
     let code = if CODE_MODE.get() == "glory" {
-        crate::full_glory_code()?
+        crate::glory_mount_code()?
     } else {
         crate::source_code()?
     };
@@ -194,12 +194,7 @@ fn panels() -> Result {
         el("code-output")?.set_inner_html(&highlight_rust(&code));
     }
     if !html("panel-data")?.hidden() {
-        let json = crate::input_json()?;
-        text("data-output", &json)?;
-        if !html("data-editor-wrap")?.hidden() {
-            let editor: web_sys::HtmlTextAreaElement = el("data-editor")?.unchecked_into();
-            editor.set_value(&json);
-        }
+        text("data-output", &crate::input_json()?)?;
     }
     Ok(())
 }

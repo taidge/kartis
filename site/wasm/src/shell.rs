@@ -510,7 +510,7 @@ fn source_panel(panel: &str, title: &str) -> impl Widget + use<> {
                             .name("Code snippet detail")
                             .fill((
                                 button("code-mode-core", "", "Core call"),
-                                button("code-mode-glory", "", "Full Glory app"),
+                                button("code-mode-glory", "", "Glory mount"),
                             )),
                         button("copy-code", "text-button", "Copy"),
                     )),

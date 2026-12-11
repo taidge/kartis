@@ -9,7 +9,8 @@ async function fetchWasmWithProgress(url) {
     throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
   }
   const total = Number(response.headers.get('content-length')) || 0;
-  if (!response.body || !total) {
+  const encoding = response.headers.get('content-encoding');
+  if (!response.body || total <= 0 || (encoding && encoding !== 'identity')) {
     return response;
   }
   let loaded = 0;
