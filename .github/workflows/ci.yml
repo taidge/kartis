@@ -247,7 +247,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash
@@ -371,7 +371,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash
@@ -499,7 +499,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash
@@ -632,7 +632,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash
@@ -684,7 +684,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash
@@ -771,7 +771,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace evidence directory
         id: output
         shell: bash
