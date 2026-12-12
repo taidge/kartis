@@ -211,6 +211,8 @@ name = "kartis"
 version = "0.11.0"
 dependencies = [
  "glory",
+ "glory-render",
+ "glory-style",
  "jiff",
  "jiff-tzdb",
  "libm",

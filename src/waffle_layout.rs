@@ -9,7 +9,7 @@ use std::ops::Range;
 
 pub use custom::*;
 pub use factories::*;
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 pub use regions::*;
 pub use widgets::*;
 

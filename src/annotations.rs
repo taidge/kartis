@@ -5,8 +5,8 @@
 //! publish the resulting scene through a Cage. No global listeners are installed.
 use std::collections::BTreeSet;
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand};
-use glory::style::Color;
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand};
+use glory_style::Color;
 
 use crate::scene::*;
 

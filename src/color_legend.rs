@@ -2,7 +2,7 @@
 //! A continuous ramp retains every sample in one renderer gradient.
 //! SequentialQuantile uses that same rectangle with ordered duplicate stops,
 //! retaining exact data jumps and isolated endpoint colors without band seams.
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::color_scale::color_value;
 use crate::scene::ensure;

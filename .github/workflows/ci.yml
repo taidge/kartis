@@ -133,6 +133,26 @@ jobs:
         with:
           toolchain: stable
           components: clippy
+      - name: Check offline dependencies and SVG parity
+        if: matrix.features == 'minimal'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for features in "" "raster"; do
+            graph=$(cargo tree --locked --no-default-features --features "$features" --edges normal,build --prefix none)
+            if grep -E '^(glory|glory-core|glory-ui|glory-web|wasm-bindgen|web-sys) v' <<< "$graph"; then
+              echo "Unexpected host dependency in the offline build"
+              exit 1
+            fi
+          done
+          cargo check --locked --lib --no-default-features --features raster
+          cargo run --locked --example offline_svg --no-default-features > "$RUNNER_TEMP/offline.svg"
+          cargo run --locked --example offline_svg --no-default-features --features widget > "$RUNNER_TEMP/widget.svg"
+          grep -q '<svg' "$RUNNER_TEMP/offline.svg"
+          cmp "$RUNNER_TEMP/offline.svg" "$RUNNER_TEMP/widget.svg"
+      - name: Exercise the widget host without Delaunay
+        if: matrix.features == 'minimal'
+        run: cargo test --locked --no-default-features --features widget --lib --tests
       - run: cargo test --locked --all-targets --no-fail-fast ${{ matrix.args }}
       - run: cargo test --locked --doc ${{ matrix.args }}
       - run: cargo clippy --locked --all-targets ${{ matrix.args }} -- -D warnings

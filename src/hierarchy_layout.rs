@@ -4,7 +4,7 @@
 //! Existing radial algorithms remain authoritative; no Scene camera is used.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use glory::render::GraphicStroke;
+use glory_render::GraphicStroke;
 
 use crate::radial::{self, Hierarchy, Rect};
 use crate::scene::ensure;

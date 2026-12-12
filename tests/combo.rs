@@ -151,6 +151,7 @@ fn four_kinds_share_categories_and_independent_value_axes_with_one_axis_set() {
     let bars = scene.marks.iter().position(|m| m.series == "Bars").unwrap();
     let points = scene.marks.iter().position(|m| m.id == line.id).unwrap();
     assert!(area < bars && bars < points);
+    #[cfg(feature = "widget")]
     glory::ssr::render(chart(scene.clone())).unwrap();
     render::to_svg(&scene).unwrap();
     render::to_canvas_script(&scene, "mixed").unwrap();

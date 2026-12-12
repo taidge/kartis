@@ -2,7 +2,7 @@
 //! Crosshair geometry follows @nivo/tooltip/src/Crosshair.tsx's eleven types.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;
@@ -495,9 +495,8 @@ fn anchor_command_kind(command: &PathCommand) -> u8 {
     }
 }
 fn valid_anchor_path(path: &[PathCommand]) -> bool {
-    let coordinate = |p: &glory::render::GraphicPoint| {
-        [p.x, p.y].iter().all(|v| v.is_finite() && v.abs() <= 1e6)
-    };
+    let coordinate =
+        |p: &glory_render::GraphicPoint| [p.x, p.y].iter().all(|v| v.is_finite() && v.abs() <= 1e6);
     let mut open = false;
     path.iter().all(|command| match command {
         PathCommand::Move(p) => {

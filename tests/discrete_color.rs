@@ -202,6 +202,7 @@ fn invalid_breaks_profiles_sources_and_budgets_reject_before_publication() {
     }
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn heatmap_calendar_and_choropleth_share_real_discrete_paint_and_missing_data() {
     let c = ChartConfig::default();

@@ -2,7 +2,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C};
 
 use super::{AreaBumpLayout, alpha};
 use crate::scene::ensure;

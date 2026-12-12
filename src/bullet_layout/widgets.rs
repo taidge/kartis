@@ -74,6 +74,8 @@ pub struct BulletPartWidgetContext<'a> {
 ///         height: 24.,
 ///     })))
 /// })?;
+/// # #[cfg(feature = "widget")]
+/// # {
 /// let app = App::memory();
 /// app.mount(
 ///     chart(layout.scene).plot_widgets_with_data(slots, |context| {
@@ -92,6 +94,7 @@ pub struct BulletPartWidgetContext<'a> {
 ///         }))
 ///     }),
 /// )?;
+/// # }
 /// # Ok(())
 /// # }
 /// ```

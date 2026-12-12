@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::pie_layout::pie_arc;
 use crate::polar_axes::arc_commands;

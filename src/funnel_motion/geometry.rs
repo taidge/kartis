@@ -1,4 +1,4 @@
-use glory::render::{GraphicPoint as P, PathCommand as C};
+use glory_render::{GraphicPoint as P, PathCommand as C};
 
 use super::*;
 

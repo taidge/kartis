@@ -31,7 +31,7 @@ pub struct BarDatumContext<'a> {
     pub plot: ClipRect,
     pub geometry: &'a Geometry,
     pub color: Color,
-    pub stroke: Option<glory::render::GraphicStroke>,
+    pub stroke: Option<glory_render::GraphicStroke>,
     pub horizontal: bool,
 }
 impl BarDatumContext<'_> {

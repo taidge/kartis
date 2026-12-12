@@ -1,7 +1,7 @@
 use std::fmt;
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand};
-use glory::style::Color;
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand};
+use glory_style::Color;
 mod label_slots;
 mod opacity_groups;
 pub(crate) use label_slots::shifted_label_slots;
@@ -863,6 +863,7 @@ impl Scene {
             .collect();
         scene
     }
+    #[cfg(feature = "widget")]
     /// Private paint projection for accepted Label components. Every sparse
     /// label index, including typography and authored draw order, is remapped.
     pub(crate) fn without_label_ink(&self, indices: &std::collections::BTreeSet<usize>) -> Self {
@@ -1237,12 +1238,12 @@ fn dash_run_hit(
             || dash_join_hit(points[last], points[0], points[1], half, point);
     }
     match stroke.cap {
-        glory::render::StrokeCap::Butt => false,
-        glory::render::StrokeCap::Round => {
+        glory_render::StrokeCap::Butt => false,
+        glory_render::StrokeCap::Round => {
             (point.x - points[0].x).hypot(point.y - points[0].y) <= half + 2.
                 || (point.x - points[last].x).hypot(point.y - points[last].y) <= half + 2.
         }
-        glory::render::StrokeCap::Square => {
+        glory_render::StrokeCap::Square => {
             dash_rectangle_hit(
                 point,
                 points[0],

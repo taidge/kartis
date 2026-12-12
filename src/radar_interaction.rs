@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 
 use crate::radial::{
     RadarPointFactory, RadarPointLabelFactory, radar_paint_angle, radar_scene_with_factories,

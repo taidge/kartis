@@ -20,4 +20,25 @@ To try the examples locally, run this from the Kartis repository and open `targe
 cargo run --example gallery
 ```
 
+## Offline SVG
+
+For a server or command-line exporter, disable default features to keep the Glory
+runtime, widgets and browser bindings out of the normal dependency graph.
+
+This example uses a sibling checkout. The published 0.11.0 package still pulls in the UI when defaults are disabled.
+
+```toml
+[dependencies]
+kartis = { path = "../kartis", default-features = false }
+```
+
+Run the [offline example](examples/offline_svg.rs) from this checkout with
+`cargo run --no-default-features --example offline_svg > chart.svg`. Layouts, SVG,
+hit testing and text measurement use the same scene and the same `glory-render`
+and `glory-style` types as interactive charts.
+
+- `widget` and `delaunay` are enabled by default. Enable either independently.
+- `raster` enables CPU image export. Combine it with `widget` for `RasterSurface` and `raster_chart`.
+- `canvas` enables the standalone Wasm canvas adapter. `web` includes `canvas` and `widget`.
+
 [Apache 2.0 license](https://github.com/taidge/kartis/blob/main/LICENSE)

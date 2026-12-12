@@ -1,9 +1,13 @@
 #![cfg(feature = "raster-bidi")]
 
+#[cfg(feature = "widget")]
 use std::cell::Cell;
+#[cfg(feature = "widget")]
 use std::rc::Rc;
 
+#[cfg(feature = "widget")]
 use glory::App;
+#[cfg(feature = "widget")]
 use glory::render::Props;
 use kartis::render::raster::*;
 use kartis::*;
@@ -105,6 +109,7 @@ fn bidi_cpu_ink_and_vector_outlines_match_at_physical_anchors() {
     assert!(!rotated.png().unwrap().is_empty());
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn semantic_graphics_preserve_source_text_and_previous_outlined_frame_on_error() {
     let app = App::memory();
@@ -210,6 +215,7 @@ fn bidi_controls_and_grapheme_missing_policies_are_explicit() {
     );
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn raster_surface_preserves_frame_when_bidi_shaping_rejects() {
     let app = App::memory();

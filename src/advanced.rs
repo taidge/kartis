@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
 
 use crate::scales::LinearScale;
 use crate::scene::{MAX_MARKS, ensure};

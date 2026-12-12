@@ -4,7 +4,7 @@
 //! numeric colors use uniform, left-closed bins (D3 d3-scale/quantize.md).
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicStroke, StrokeCap};
+use glory_render::{GraphicStroke, StrokeCap};
 
 use super::{GeoMapLayout, GeoProjectionContext, valid_position};
 use crate::scene::ensure;
@@ -99,15 +99,15 @@ impl GeoSymbolShape {
             .into_iter()
             .enumerate()
             .map(|(i, [a, b])| {
-                let p = glory::render::GraphicPoint::new(x + a, y + b);
+                let p = glory_render::GraphicPoint::new(x + a, y + b);
                 if i == 0 {
-                    glory::render::PathCommand::Move(p)
+                    glory_render::PathCommand::Move(p)
                 } else {
-                    glory::render::PathCommand::Line(p)
+                    glory_render::PathCommand::Line(p)
                 }
             })
             .collect::<Vec<_>>();
-        path.push(glory::render::PathCommand::Close);
+        path.push(glory_render::PathCommand::Close);
         Geometry::Path(path)
     }
 }

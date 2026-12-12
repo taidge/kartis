@@ -436,6 +436,7 @@ fn domain_crossing_line_is_retained_and_clipped_in_every_backend() {
     assert!(svg.contains("clip-path=\"url(#kartis-clip-r"));
     let script = render::to_canvas_script(&scene, "plot").unwrap();
     assert!(script.contains("ctx.rect(64,32,712,356);ctx.clip();"));
+    #[cfg(feature = "widget")]
     assert!(glory::ssr::render(chart(scene)).is_ok());
 }
 #[test]
@@ -569,6 +570,7 @@ fn all_curve_variants_keep_path_budget_and_missing_segments() {
                 .iter()
                 .all(|m| m.geometry.commands().len() <= 256)
         );
+        #[cfg(feature = "widget")]
         assert!(glory::ssr::render(chart(scene)).is_ok());
     }
 }

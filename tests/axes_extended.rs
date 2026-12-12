@@ -345,6 +345,7 @@ fn new_curves_keep_gaps_and_exact_chunk_topology_with_semantic_budgets() {
                 .all(|m| m.geometry.commands().len() <= 256)
         );
         assert!(scene.marks.iter().any(|m| m.id.starts_with("line-0-1-")));
+        #[cfg(feature = "widget")]
         glory::ssr::render(chart(scene)).unwrap();
     }
     assert!(

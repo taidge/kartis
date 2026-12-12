@@ -1,6 +1,6 @@
 //! Shared chart text style descriptors across Cartesian, radial, and grid layouts.
-use glory::render::GraphicPoint;
-use glory::style::Color;
+use glory_render::GraphicPoint;
+use glory_style::Color;
 
 use crate::scene::{ChartConfig, Label, Result, TextAnchor, ensure};
 

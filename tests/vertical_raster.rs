@@ -1,6 +1,8 @@
 #![cfg(feature = "raster")]
 
+#[cfg(feature = "widget")]
 use glory::App;
+#[cfg(feature = "widget")]
 use glory::render::Props;
 use kartis::render::raster::*;
 use kartis::*;
@@ -115,6 +117,7 @@ fn upright_vertical_ink_anchors_and_rotated_outlines_share_geometry() {
     );
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn vertical_semantic_outline_keeps_upright_graphics_and_source_text() {
     let fonts = fonts();

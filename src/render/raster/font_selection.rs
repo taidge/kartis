@@ -1,5 +1,5 @@
 //! Explicit aliases for statically instantiated, application-supplied faces.
-use glory::style::Family;
+use glory_style::Family;
 
 use super::*;
 use crate::{FontOptions, ResolvedFont};

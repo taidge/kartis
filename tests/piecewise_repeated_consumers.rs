@@ -206,7 +206,9 @@ fn unbounded_viewport_inverse_preserves_authored_scale_clamp() {
     }
 }
 
+#[cfg(any(feature = "widget", feature = "raster"))]
 type ProbeFrame = (SceneInteraction, Vec<(String, [f64; 2])>);
+#[cfg(any(feature = "widget", feature = "raster"))]
 fn constant_frames() -> Vec<ProbeFrame> {
     let p = profile(&[5., 5., 5.], &[0., 0.5, 1.]);
     let l = line(
@@ -289,6 +291,7 @@ fn constant_frames() -> Vec<ProbeFrame> {
     frames
 }
 
+#[cfg(feature = "widget")]
 fn nodes(app: &glory::App, class: &str) -> Vec<glory::render::NodeId> {
     let tree = app.tree();
     let mut pending = tree.roots().to_vec();
@@ -303,6 +306,7 @@ fn nodes(app: &glory::App, class: &str) -> Vec<glory::render::NodeId> {
     out
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn constant_domains_reach_real_glory_plot_events_controls_and_atomic_rejection() {
     use std::cell::RefCell;
