@@ -112,6 +112,7 @@ pub use network::{
     BrowserNetworkSnapshot, BrowserNetworkWidgetOptions,
 };
 mod svg;
+mod svg_placement;
 mod text_metrics;
 pub use text_metrics::BrowserSemanticTextMeasurer;
 mod tree;
