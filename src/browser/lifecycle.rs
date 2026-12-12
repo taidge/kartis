@@ -10,10 +10,11 @@ use super::host;
 use crate::Result;
 
 /// Drop-safe DOM event listener guard.
-pub(super) struct Listener {
+pub(super) struct Listener<C: AsRef<wasm_bindgen::JsValue> = Closure<dyn FnMut(Event)>> {
     target: EventTarget,
     name: &'static str,
-    callback: Closure<dyn FnMut(Event)>,
+    callback: C,
+    capture: bool,
 }
 
 impl Listener {
@@ -35,15 +36,45 @@ impl Listener {
             target,
             name,
             callback,
+            capture: false,
         })
     }
 }
 
-impl Drop for Listener {
+/// Capture and bubble handlers can dispatch another event synchronously.
+/// Use Fn here so nested calls do not reenter a mutable wasm closure.
+pub(super) type PhaseListener = Listener<Closure<dyn Fn(Event)>>;
+
+impl PhaseListener {
+    pub(super) fn attach(
+        target: EventTarget,
+        name: &'static str,
+        callback: Closure<dyn Fn(Event)>,
+        capture: bool,
+    ) -> Result<Self> {
+        target
+            .add_event_listener_with_callback_and_bool(
+                name,
+                callback.as_ref().unchecked_ref(),
+                capture,
+            )
+            .map_err(host)?;
+        Ok(Self {
+            target,
+            name,
+            callback,
+            capture,
+        })
+    }
+}
+
+impl<C: AsRef<wasm_bindgen::JsValue>> Drop for Listener<C> {
     fn drop(&mut self) {
-        let _ = self
-            .target
-            .remove_event_listener_with_callback(self.name, self.callback.as_ref().unchecked_ref());
+        let _ = self.target.remove_event_listener_with_callback_and_bool(
+            self.name,
+            self.callback.as_ref().unchecked_ref(),
+            self.capture,
+        );
     }
 }
 
@@ -99,13 +130,25 @@ impl RafSlot {
         self.ticket.take()
     }
 
+    pub(super) fn pending(&self) -> bool {
+        self.ticket.get().is_some()
+    }
+
     pub(super) fn schedule(&self, window: &Window) -> Result<()> {
-        if self.ticket.get().is_some() {
+        self.schedule_or(window, || Ok(()))
+    }
+
+    pub(super) fn schedule_or(
+        &self,
+        window: &Window,
+        missing: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
+        if self.pending() {
             return Ok(());
         }
         let callback = self.callback.borrow();
         let Some(callback) = callback.as_ref() else {
-            return Ok(());
+            return missing();
         };
         let ticket = window
             .request_animation_frame(callback.as_ref().unchecked_ref())
