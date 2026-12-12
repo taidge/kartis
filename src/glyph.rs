@@ -4,7 +4,7 @@
 //! area. No font, DOM, random source, or renderer-specific surrogate is used.
 use std::f64::consts::{PI, TAU};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C};
 
 use crate::scene::ensure;
 use crate::*;

@@ -10,7 +10,7 @@
 //! crossing or planar embedding is claimed. All paths retain true flow width.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, PathCommand as Cmd};
+use glory_render::{GraphicPoint as P, PathCommand as Cmd};
 
 use crate::scene::ensure;
 use crate::{

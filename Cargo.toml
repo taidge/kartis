@@ -40,7 +40,8 @@ default-target = "wasm32-unknown-unknown"
 resolver = "3"
 
 [features]
-default = ["delaunay"]
+default = ["delaunay", "widget"]
+widget = ["dep:glory"]
 delaunay = ["dep:spade"]
 text-wrap = ["dep:unicode-segmentation"]
 canvas = ["dep:web-sys", "dep:wasm-bindgen"]
@@ -48,10 +49,12 @@ geojson = ["dep:serde_json"]
 timezone = ["dep:jiff", "dep:jiff-tzdb"]
 raster = ["dep:tiny-skia", "dep:rustybuzz", "dep:ttf-parser", "dep:png", "dep:base64", "dep:unicode-script", "dep:unicode-segmentation"]
 raster-bidi = ["raster", "dep:unicode-bidi"]
-web = ["canvas", "glory/web", "web-sys/Window", "web-sys/ImageData", "web-sys/Document", "web-sys/Node", "web-sys/Element", "web-sys/HtmlElement", "web-sys/ShadowRoot", "web-sys/HtmlSlotElement", "web-sys/Event", "web-sys/EventTarget", "web-sys/PointerEvent", "web-sys/WheelEvent", "web-sys/KeyboardEvent", "web-sys/MouseEvent", "web-sys/DomRect", "web-sys/CssStyleDeclaration", "web-sys/FontFaceSet", "web-sys/FontFaceSetLoadStatus", "web-sys/ResizeObserver", "web-sys/ResizeObserverEntry", "web-sys/AddEventListenerOptions", "web-sys/Performance", "web-sys/MediaQueryList"]
+web = ["canvas", "widget", "glory/web", "web-sys/Window", "web-sys/ImageData", "web-sys/Document", "web-sys/Node", "web-sys/Element", "web-sys/HtmlElement", "web-sys/ShadowRoot", "web-sys/HtmlSlotElement", "web-sys/Event", "web-sys/EventTarget", "web-sys/PointerEvent", "web-sys/WheelEvent", "web-sys/KeyboardEvent", "web-sys/MouseEvent", "web-sys/DomRect", "web-sys/CssStyleDeclaration", "web-sys/FontFaceSet", "web-sys/FontFaceSetLoadStatus", "web-sys/ResizeObserver", "web-sys/ResizeObserverEntry", "web-sys/AddEventListenerOptions", "web-sys/Performance", "web-sys/MediaQueryList"]
 
 [dependencies]
-glory = { version = "0.11.0", default-features = false }
+glory = { version = "0.11.0", default-features = false, optional = true }
+glory-render = "0.11.0"
+glory-style = "0.11.0"
 serde_json = {version="1",optional=true,features=["float_roundtrip"]}
 jiff = { version = "1.1.0", default-features = false, features = ["alloc"], optional = true }
 jiff-tzdb = { version = "1.0.0", default-features = false, optional = true }
@@ -114,11 +117,11 @@ required-features = ["raster"]
 
 [[example]]
 name = "bullet_custom"
-required-features = ["raster"]
+required-features = ["raster", "widget"]
 
 [[example]]
 name = "bump_endpoint_labels"
-required-features = ["raster"]
+required-features = ["raster", "widget"]
 
 [[example]]
 name = "geo_usa_primitives"
@@ -135,6 +138,86 @@ required-features = ["raster", "geojson"]
 [[example]]
 name = "swarm_custom"
 required-features = ["raster"]
+
+[[example]]
+name = "bar_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "boxplot_color_factory_guide"
+required-features = ["widget"]
+
+[[example]]
+name = "boxplot_legend_factory_guide"
+required-features = ["widget"]
+
+[[example]]
+name = "bump_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "calendar_month_spacing"
+required-features = ["widget"]
+
+[[example]]
+name = "funnel_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "heatmap_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "hierarchy_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "network_link_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "network_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "radar_point_labels"
+required-features = ["widget"]
+
+[[example]]
+name = "scatter_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "stream_functions"
+required-features = ["widget"]
+
+[[example]]
+name = "stream_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "swarm_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "tree_activity"
+required-features = ["widget"]
+
+[[example]]
+name = "tree_functions"
+required-features = ["widget"]
+
+[[example]]
+name = "tree_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "waffle_widgets"
+required-features = ["widget"]
+
+[[example]]
+name = "widget_source_values"
+required-features = ["widget"]
 
 [[test]]
 name = "it_cartesian"

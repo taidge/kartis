@@ -431,6 +431,7 @@ fn shared_choropleth_colors_include_invisible_values_and_preserve_one_feature_id
     );
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn default_region_masks_mount_real_glory_glyph_controls_and_editable_labels() {
     for shape in shapes() {

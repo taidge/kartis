@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 
 use crate::scene::{ensure, *};
 use crate::{NetworkLink, NetworkNode};

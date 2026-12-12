@@ -3,7 +3,7 @@
 //! explicit caller keys; holes and semantic correspondence are never inferred.
 use std::collections::BTreeMap;
 
-use glory::render::{GraphicPoint as P, PathCommand as C};
+use glory_render::{GraphicPoint as P, PathCommand as C};
 
 use crate::scene::*;
 
@@ -184,7 +184,7 @@ fn validate_geometry(geometry: &Geometry) -> Result<()> {
     scene.marks.push(Mark::new(
         "geometry-validation",
         geometry.clone(),
-        glory::style::Color(0, 0, 0, 255),
+        glory_style::Color(0, 0, 0, 255),
     ));
     scene.validate()
 }

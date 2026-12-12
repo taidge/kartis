@@ -453,6 +453,7 @@ fn identity_uses_visible_stroke_color_without_rewriting_transparent_source_fill(
     assert_eq!(bound.scene, old.scene);
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn strict_conversion_mounts_real_glory_graphics_without_changing_legacy_nearest() {
     let c = ChartConfig::default();

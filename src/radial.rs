@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
-use glory::render::{GraphicPoint as Point, GraphicStroke, PathCommand as Cmd, StrokeCap};
-use glory::style::Color;
+use glory_render::{GraphicPoint as Point, GraphicStroke, PathCommand as Cmd, StrokeCap};
+use glory_style::Color;
 
 use crate::scene::*;
 

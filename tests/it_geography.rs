@@ -7,6 +7,7 @@ mod contour_helpers;
 mod contour_grid_oracle;
 mod contour_layout;
 mod contour_morph;
+#[cfg(feature = "widget")]
 mod contour_raster;
 mod contour_review_identity;
 mod delaunay;
@@ -29,11 +30,13 @@ mod geo_stream_audit;
 mod geo_symbol_clip;
 mod geo_symbol_masks;
 mod geo_symbols;
+#[cfg(feature = "widget")]
 mod geo_usa_host;
 mod geo_usa_kernel;
 mod geo_usa_map;
 mod geo_usa_map_reference;
 mod geo_usa_stream;
+#[cfg(feature = "widget")]
 mod geo_usa_stream_hosts;
 mod geo_usa_stream_reference;
 mod geo_usa_symbols;

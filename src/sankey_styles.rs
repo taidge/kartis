@@ -6,7 +6,7 @@
 //! incident to a hidden target. Re-layout with that set for two-ended legends.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd};
 
 use crate::scene::ensure;
 use crate::{

@@ -99,7 +99,7 @@ pub fn painted_labels(
         )?;
         for layer in &text.layers {
             ensure(
-                layer.commands.len() <= glory::render::MAX_GRAPHIC_COMMANDS,
+                layer.commands.len() <= glory_render::MAX_GRAPHIC_COMMANDS,
                 "a complete font layer exceeds Glory Graphic's 256-command budget; use direct raster",
             )?;
             result.layer_count += 1;
@@ -198,7 +198,7 @@ pub fn outline_labels(
         };
         for glyph in &outline.glyphs {
             ensure(
-                glyph.len() <= glory::render::MAX_GRAPHIC_COMMANDS,
+                glyph.len() <= glory_render::MAX_GRAPHIC_COMMANDS,
                 "a complete font glyph exceeds Glory Graphic's 256-command budget; use direct SVG/Canvas/raster",
             )?;
             result.glyph_count += 1;

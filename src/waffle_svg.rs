@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use glory::render::{GraphicPoint as P, PathCommand as C};
+use glory_render::{GraphicPoint as P, PathCommand as C};
 
 use crate::scene::ensure;
 use crate::*;

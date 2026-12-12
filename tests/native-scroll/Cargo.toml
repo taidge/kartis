@@ -20,6 +20,8 @@ apace-traits = { path = "../../../apace/crates/traits", default-features = false
 
 
 [patch.crates-io]
+glory-render = { path = "../../../glory/crates/render" }
+glory-style = { path = "../../../glory/crates/style" }
 glory = { path = "../../../glory/crates/glory" }
 apace-dom = { path = "../../../apace/crates/dom" }
 apace-paint = { path = "../../../apace/crates/paint" }

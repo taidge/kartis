@@ -5,8 +5,8 @@
 //! Rust algorithms are independent implementations; no JavaScript runtime is required.
 use std::collections::BTreeSet;
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
-use glory::style::Color;
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
+use glory_style::Color;
 
 use crate::axes::{CartesianAxes, ChartScale, ScaleKind, ValueFormat, cartesian_axes};
 use crate::scales::{BandScale, LinearScale};

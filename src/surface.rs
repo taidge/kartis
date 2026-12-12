@@ -708,10 +708,10 @@ impl SurfaceModel {
             let mut mark = Mark::new(
                 crate::POLAR_SPOKE_ID,
                 crate::Geometry::Path(vec![
-                    glory::render::PathCommand::Move(glory::render::GraphicPoint::new(
+                    glory_render::PathCommand::Move(glory_render::GraphicPoint::new(
                         center[0], center[1],
                     )),
-                    glory::render::PathCommand::Line(glory::render::GraphicPoint::new(
+                    glory_render::PathCommand::Line(glory_render::GraphicPoint::new(
                         slice.anchor[0],
                         slice.anchor[1],
                     )),
@@ -720,7 +720,7 @@ impl SurfaceModel {
             );
             mark.label.clear();
             mark.fill = None;
-            mark.stroke = Some(glory::render::GraphicStroke {
+            mark.stroke = Some(glory_render::GraphicStroke {
                 width: stroke.width / transform.scale,
                 ..stroke
             });
@@ -890,6 +890,7 @@ impl SurfaceModel {
         }
         Ok(self.plot().contains(point.0, point.1))
     }
+    #[cfg(feature = "widget")]
     pub(crate) fn set_chart_paint(&mut self, view: ZoomTransform) -> Result<()> {
         view.validate()?;
         if self.chart_paint == Some(view) {
@@ -1504,7 +1505,7 @@ impl SurfaceModel {
                         }
                         if !(self.interaction.is_some()
                             && m.stroke
-                                .is_some_and(|stroke| stroke.cap == glory::render::StrokeCap::Butt)
+                                .is_some_and(|stroke| stroke.cap == glory_render::StrokeCap::Butt)
                             && zero_length_path(&m.geometry))
                             && crate::scene::contains_prepared_clip(
                                 m,
@@ -1982,7 +1983,7 @@ impl SurfaceModel {
 /// All drawable subpaths have zero extent. Butt caps paint no ink here, while
 /// Round/Square zero-length strokes deliberately retain their real footprint.
 fn zero_length_path(geometry: &crate::Geometry) -> bool {
-    use glory::render::PathCommand;
+    use glory_render::PathCommand;
     let crate::Geometry::Path(path) = geometry else {
         return false;
     };

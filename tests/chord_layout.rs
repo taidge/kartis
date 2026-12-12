@@ -507,6 +507,7 @@ fn relation_and_hidden_layout_use_both_endpoints_while_preserving_domains() {
     assert_eq!(related.scene().marks.len(), original.scene.marks.len());
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn labels_radii_styles_and_palette_configuration_reach_shared_output() {
     let c = config();

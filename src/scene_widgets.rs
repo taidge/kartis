@@ -2,6 +2,7 @@
 //! independent of a label's current ordinal; no synthetic Mark is introduced.
 use std::collections::{BTreeMap, BTreeSet};
 
+#[cfg(feature = "widget")]
 use glory::Bond;
 
 use crate::{
@@ -108,6 +109,7 @@ impl SceneWidgetFrame {
             Self::Label(frame) => frame.transform,
         }
     }
+    #[cfg(feature = "widget")]
     pub(crate) fn mark_frame(&self) -> crate::Result<PlotWidgetFrame> {
         match self {
             Self::Mark(frame) => Ok(frame.clone()),
@@ -118,6 +120,7 @@ impl SceneWidgetFrame {
     }
 }
 
+#[cfg(feature = "widget")]
 #[derive(Clone)]
 pub struct SceneWidgetContext {
     pub key: String,
@@ -131,6 +134,7 @@ pub struct TypedSceneWidgetFrame<T: Clone + PartialEq + 'static> {
     pub data: T,
 }
 
+#[cfg(feature = "widget")]
 #[derive(Clone)]
 pub struct SceneWidgetCompositionContext<T: Clone + PartialEq + 'static> {
     pub key: String,

@@ -5,8 +5,8 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use glory::style::Color;
-pub use glory::style::Family as FontFamily;
+use glory_style::Color;
+pub use glory_style::Family as FontFamily;
 
 use crate::scene::ensure;
 use crate::{Label, MAX_MARKS, Result};

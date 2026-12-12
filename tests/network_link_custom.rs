@@ -260,6 +260,7 @@ fn custom_links_share_the_paint_stop_budget_and_admit_the_exact_limit() {
     }
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn real_glory_node_controls_ignore_decorative_link_ink_and_reject_bad_binding_atomically() {
     use std::cell::RefCell;

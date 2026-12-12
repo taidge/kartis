@@ -1,7 +1,9 @@
 #![cfg(feature = "raster")]
 
+#[cfg(feature = "widget")]
 use std::rc::Rc;
 
+#[cfg(feature = "widget")]
 use glory::App;
 use kartis::render::Canvas;
 use kartis::render::raster::*;
@@ -231,6 +233,7 @@ fn cpu_matches_public_painted_geometry_through_rotation_mixed_shaping_and_clippi
     assert_eq!(pixel(canvas.frame().unwrap(), 50, 50), [255, 0, 0, 255]);
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn palette_metadata_and_colr_version_errors_preserve_the_last_frame() {
     for bytes in [

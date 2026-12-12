@@ -4,7 +4,7 @@
 //! endpoints, and the simulation's coordinates independent of node paint.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::GraphicStroke;
+use glory_render::GraphicStroke;
 
 use crate::network::{ForceSimulation, NetworkDragController, NetworkDragMapping};
 use crate::scene::ensure;

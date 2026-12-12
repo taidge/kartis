@@ -6,8 +6,8 @@
 //! topology changes crossfade instead of inventing interpolation between them.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand};
-use glory::style::Color;
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand};
+use glory_style::Color;
 
 use super::geometry::{self, ContourBindings, GeometryTransitions};
 use super::{SpringConfig, SpringValue};

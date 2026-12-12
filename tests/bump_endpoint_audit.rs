@@ -1,7 +1,9 @@
 use std::cell::{Cell, RefCell};
+#[cfg(feature = "widget")]
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+#[cfg(feature = "widget")]
 use glory::render::Props;
 use kartis::*;
 
@@ -275,6 +277,7 @@ fn combined_factories_have_series_local_order_and_stop_before_later_work_on_erro
     }
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn text_slots_remain_owned_filterable_and_real_glory_text_at_the_utf8_byte_limit() {
     let data = [source("A"), source("B")];

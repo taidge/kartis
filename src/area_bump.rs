@@ -4,7 +4,7 @@
 //! data uses one shared height scale, never independent column normalization.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;

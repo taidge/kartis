@@ -4,7 +4,7 @@
 //! This profile deliberately preserves zero/negative values and source indices.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::GraphicStroke;
+use glory_render::GraphicStroke;
 
 use crate::boxplot_layout::{stats_extent, stats_id, stats_path, stats_stroke, stats_stroke_valid};
 use crate::scene::ensure;

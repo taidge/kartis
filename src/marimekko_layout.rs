@@ -3,7 +3,7 @@
 //! `advanced::marimekko` remains a separate area-conserving, expanded model.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scene::ensure;
 use crate::stack::{StackOptions, StackResult};

@@ -310,6 +310,7 @@ fn svg_exports_scene_text_direction_and_default_wrap_handles_long_cjk_paragraphs
     assert!(wrapped.labels.len() > 20);
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn svg_vertical_writing_mode_and_text_orientation_export_and_guard_non_vertical_hosts() {
     let mut scene = ChartConfig::default().scene().unwrap();

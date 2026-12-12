@@ -1,7 +1,9 @@
 #![cfg(feature = "raster")]
 
+#[cfg(feature = "widget")]
 use std::rc::Rc;
 
+#[cfg(feature = "widget")]
 use glory::App;
 use kartis::render::raster::*;
 use kartis::*;
@@ -212,6 +214,7 @@ fn scene_ink_measurement_includes_bearings_anchor_rotation_and_sideways_glyphs()
     );
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn vertical_configuration_column_and_operation_budgets_reject_atomically() {
     let fonts = fonts(RasterVerticalColumns::RightToLeft);

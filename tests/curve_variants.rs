@@ -760,7 +760,9 @@ fn long_periodic_areas_keep_one_complete_contour_for_direct_renderers() {
         );
         // BrowserChart uses this plot(false) control host together with the
         // direct SVG/Canvas surface, so its control admission remains valid.
+        #[cfg(feature = "widget")]
         assert!(glory::ssr::render(chart(scene.clone()).plot(false)).is_ok());
+        #[cfg(feature = "widget")]
         assert!(
             glory::ssr::render(chart(scene)).is_err(),
             "the low-level Graphic Widget must apply its own per-node budget"

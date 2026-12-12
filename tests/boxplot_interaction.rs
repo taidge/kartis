@@ -1,8 +1,14 @@
+#[cfg(feature = "widget")]
 use std::cell::RefCell;
+#[cfg(feature = "widget")]
 use std::rc::Rc;
 
+#[cfg(feature = "widget")]
 use glory::App;
-use glory::render::{Event, GraphicStroke, NodeId, PointerPhase, StrokeCap};
+#[cfg(feature = "widget")]
+use glory::render::{Event, NodeId, PointerPhase};
+use glory::render::{GraphicStroke, StrokeCap};
+#[cfg(feature = "widget")]
 use glory::style::Length;
 use kartis::*;
 fn config() -> ChartConfig {
@@ -448,6 +454,7 @@ fn invalid_opacity_options_reject_empty_sources_without_inventing_statistics() -
     c.scene_interaction()?.validate()?;
     Ok(())
 }
+#[cfg(feature = "widget")]
 fn nodes(app: &App, class: &str) -> Vec<NodeId> {
     let t = app.tree();
     let mut stack = t.roots().iter().rev().copied().collect::<Vec<_>>();
@@ -461,6 +468,7 @@ fn nodes(app: &App, class: &str) -> Vec<NodeId> {
     }
     out
 }
+#[cfg(feature = "widget")]
 #[test]
 fn semantic_group_wrappers_update_once_and_highlight_false_keeps_events_without_extra_dim() {
     let c = BoxPlotInteraction::new(
@@ -611,6 +619,7 @@ fn group_composites_fill_and_median_once_rather_than_two_per_mark_opacities() ->
     Ok(())
 }
 
+#[cfg(feature = "widget")]
 fn index_probe_scene() -> Scene {
     let mut s = ChartConfig::default().scene().unwrap();
     for i in 0..3 {
@@ -630,6 +639,7 @@ fn index_probe_scene() -> Scene {
     }
     s
 }
+#[cfg(feature = "widget")]
 fn index_probe_nodes(app: &App, class: &str) -> Vec<NodeId> {
     let t = app.tree();
     let mut stack = t.roots().to_vec();
@@ -644,6 +654,7 @@ fn index_probe_nodes(app: &App, class: &str) -> Vec<NodeId> {
     out.reverse();
     out
 }
+#[cfg(feature = "widget")]
 #[test]
 fn semantic_zero_group_reconciles_controls_hover_hidden_rejection_and_restore() {
     let app = App::memory();

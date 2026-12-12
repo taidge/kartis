@@ -3,7 +3,7 @@
 //! Colors may carry independent alpha; areas and stroke opacity are separate.
 use std::collections::BTreeMap;
 
-use glory::render::{GraphicStroke, StrokeCap};
+use glory_render::{GraphicStroke, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;

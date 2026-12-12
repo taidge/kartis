@@ -5,7 +5,7 @@ use std::sync::Arc;
 mod factories;
 mod widgets;
 pub use factories::*;
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 pub use widgets::*;
 
 use crate::cartesian::path;

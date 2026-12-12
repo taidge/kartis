@@ -1,4 +1,4 @@
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand};
 
 use super::{ScatterDatum, ScatterSizeUnit};
 use crate::scene::ensure;
