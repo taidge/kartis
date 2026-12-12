@@ -802,7 +802,7 @@ impl SurfaceModel {
         if let Some(data) = &data {
             data.data.validate_frame_anchors(&live_frame)?;
         }
-        self.replace_scene(live_frame, data)
+        self.replace_scene(live_frame, data, None, None)
     }
     pub fn options(&self) -> &SurfaceOptions {
         &self.options
@@ -1137,17 +1137,21 @@ impl SurfaceModel {
         let interaction = binding
             .map(|data| BoundInteraction::new(data, &scene).map(Rc::new))
             .transpose()?;
-        self.replace_scene(scene, interaction)
+        self.replace_scene(scene, interaction, None, None)
     }
     pub fn set_layout(&mut self, candidate: crate::SceneInteraction) -> Result<Vec<SurfaceEvent>> {
-        let mut next = self.clone();
-        if let Some(plot) = candidate.plot {
-            next.options.plot = Some(plot);
-        }
-        let mut events = next.set_scene_with_interaction(candidate.scene, candidate.interaction)?;
-        next.physical_events(self, &mut events);
-        *self = next;
-        Ok(events)
+        self.replace_layout(candidate, None)
+    }
+    fn replace_layout(
+        &mut self,
+        candidate: crate::SceneInteraction,
+        source_order: Option<Rc<Vec<usize>>>,
+    ) -> Result<Vec<SurfaceEvent>> {
+        let interaction = candidate
+            .interaction
+            .map(|data| BoundInteraction::new(data, &candidate.scene).map(Rc::new))
+            .transpose()?;
+        self.replace_scene(candidate.scene, interaction, candidate.plot, source_order)
     }
     /// Admit literal SVG source order with its layout as one physical frame.
     /// No temporary default-Scene hover escapes this private transaction.
@@ -1163,26 +1167,7 @@ impl SurfaceModel {
             }),
             "source paint projection requires PaintedGeometry",
         )?;
-        let interaction = candidate
-            .interaction
-            .map(|data| BoundInteraction::new(data, &candidate.scene).map(Rc::new))
-            .transpose()?;
-        let mut next = self.clone();
-        if let Some(plot) = candidate.plot {
-            next.options.plot = Some(plot);
-        }
-        let mut events = next.replace_scene_with_source_order(
-            candidate.scene,
-            interaction,
-            Some(Rc::new(indices)),
-        )?;
-        events.retain(|event| !matches!(event, SurfaceEvent::Hover(_)));
-        if next.hovered != self.hovered {
-            events.push(SurfaceEvent::Hover(next.hovered.clone()));
-        }
-        next.physical_events(self, &mut events);
-        *self = next;
-        Ok(events)
+        self.replace_layout(candidate, Some(Rc::new(indices)))
     }
     /// Hosts retaining property-motion settings can admit the next layout and
     /// its binding transactionally before publishing or creating new tracks.
@@ -1198,29 +1183,18 @@ impl SurfaceModel {
     /// Animation frames retain the already admitted business metadata, while
     /// anchors and hit geometry always come from the actual delivered Scene.
     pub fn set_scene_preserving_interaction(&mut self, scene: Scene) -> Result<Vec<SurfaceEvent>> {
-        self.replace_scene(scene, self.interaction.clone())
+        self.replace_scene(scene, self.interaction.clone(), None, None)
     }
-    fn replace_scene(
-        &mut self,
-        scene: Scene,
-        interaction: Option<Rc<BoundInteraction>>,
-    ) -> Result<Vec<SurfaceEvent>> {
-        self.replace_scene_with_source_order(scene, interaction, None)
-    }
-    fn replace_scene_with_source_order(
+    // Install frame-derived data only on a candidate. Gesture handling differs
+    // between scene replacement and relayout, but both require the same indices.
+    fn install_frame(
         &mut self,
         scene: Scene,
         interaction: Option<Rc<BoundInteraction>>,
         source_order: Option<Rc<Vec<usize>>>,
-    ) -> Result<Vec<SurfaceEvent>> {
-        scene.validate()?;
-        validate_plot(self.options.plot, &scene)?;
-        let mut next = self.clone();
-        next.interaction = interaction;
-        if scene.width != self.scene.width || scene.height != self.scene.height {
-            next.hover_point = None;
-        }
-        next.lookup = Rc::new(
+    ) {
+        self.interaction = interaction;
+        self.lookup = Rc::new(
             scene
                 .marks
                 .iter()
@@ -1228,15 +1202,32 @@ impl SurfaceModel {
                 .map(|(i, m)| (m.id.clone(), i))
                 .collect(),
         );
-        next.group_opacities = Rc::new(scene.mark_group_opacities());
-        next.scene = Rc::new(scene);
-        next.source_paint_order = source_order;
-        if next.source_paint_order.is_some() {
-            next.widget_replacements.clear();
+        self.group_opacities = Rc::new(scene.mark_group_opacities());
+        self.scene = Rc::new(scene);
+        self.source_paint_order = source_order;
+        if self.source_paint_order.is_some() {
+            self.widget_replacements.clear();
         } else {
-            next.widget_replacements
-                .retain(|id| next.lookup.contains_key(id));
+            self.widget_replacements
+                .retain(|id| self.lookup.contains_key(id));
         }
+    }
+    fn replace_scene(
+        &mut self,
+        scene: Scene,
+        interaction: Option<Rc<BoundInteraction>>,
+        plot: Option<ClipRect>,
+        source_order: Option<Rc<Vec<usize>>>,
+    ) -> Result<Vec<SurfaceEvent>> {
+        scene.validate()?;
+        let plot = plot.or(self.options.plot);
+        validate_plot(plot, &scene)?;
+        let mut next = self.clone();
+        next.options.plot = plot;
+        if scene.width != self.scene.width || scene.height != self.scene.height {
+            next.hover_point = None;
+        }
+        next.install_frame(scene, interaction, source_order);
         next.view = next.limits().constrain(&next.view)?;
         let mut events = next.cancel_editable_brush()?;
         next.cancel_drag();
@@ -1246,6 +1237,14 @@ impl SurfaceModel {
         next.repick(&mut events)?;
         if next.view != self.view {
             events.push(SurfaceEvent::View(next.view));
+        }
+        if next.source_paint_order.is_some() {
+            // Projected SVG hosts publish only the final logical hover, after
+            // repicking in the literal paint order and before physical hover.
+            events.retain(|event| !matches!(event, SurfaceEvent::Hover(_)));
+            if next.hovered != self.hovered {
+                events.push(SurfaceEvent::Hover(next.hovered.clone()));
+            }
         }
         next.physical_events(self, &mut events);
         *self = next;
@@ -1279,7 +1278,6 @@ impl SurfaceModel {
         validate_plot(Some(plot), &scene)?;
         view.validate()?;
         let mut next = self.clone();
-        next.interaction = interaction;
         let preserve = preserve_gestures
             && self.options.view_mode == SurfaceViewMode::Relayout
             && self.plot() == plot
@@ -1290,19 +1288,7 @@ impl SurfaceModel {
         next.options.min_scale = scale_extent[0];
         next.options.max_scale = scale_extent[1];
         next.options.validate()?;
-        next.lookup = Rc::new(
-            scene
-                .marks
-                .iter()
-                .enumerate()
-                .map(|(i, m)| (m.id.clone(), i))
-                .collect(),
-        );
-        next.group_opacities = Rc::new(scene.mark_group_opacities());
-        next.scene = Rc::new(scene);
-        next.source_paint_order = None;
-        next.widget_replacements
-            .retain(|id| next.lookup.contains_key(id));
+        next.install_frame(scene, interaction, None);
         next.view = next.limits().constrain(&view)?;
         let mut events = Vec::new();
         if !preserve {

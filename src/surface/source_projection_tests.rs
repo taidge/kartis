@@ -202,6 +202,39 @@ fn mesh_pointer_is_not_replayed_after_source_layout_or_projection_changes() {
 }
 
 #[test]
+fn plot_changes_commit_with_the_frame_and_survive_unspecified_layouts() {
+    let mut model = model();
+    model
+        .apply(SurfaceInput::Move {
+            id: 1,
+            point: (50., 50.),
+        })
+        .unwrap();
+    let token = model.frame_token();
+    let plot = model.plot();
+    let mut layout = crate::SceneInteraction {
+        scene: model.scene().clone(),
+        plot: Some(ClipRect { width: 0., ..plot }),
+        interaction: model.interaction_data().cloned(),
+    };
+    assert!(model.set_layout(layout.clone()).is_err());
+    assert_eq!(model.plot(), plot);
+    assert_eq!(model.frame_token(), token);
+    assert_eq!(model.hovered(), &["node"]);
+
+    let smaller = ClipRect {
+        width: 100.,
+        ..plot
+    };
+    layout.plot = Some(smaller);
+    model.set_layout(layout.clone()).unwrap();
+    assert_eq!(model.plot(), smaller);
+    layout.plot = None;
+    model.set_layout(layout).unwrap();
+    assert_eq!(model.plot(), smaller);
+}
+
+#[test]
 fn projected_layout_publishes_only_final_hover_and_physical_observations() {
     let mut model = model();
     model.set_source_paint_order(vec![0]).unwrap();
