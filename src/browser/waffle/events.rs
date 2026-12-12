@@ -157,20 +157,13 @@ impl Events {
                         owner.push_event_error(error);
                     }
                 }) as Box<dyn Fn(Event)>);
-                let target: EventTarget = owner.window.clone().into();
-                target
-                    .add_event_listener_with_callback_and_bool(
-                        name,
-                        callback.as_ref().unchecked_ref(),
-                        capture,
-                    )
-                    .map_err(host)?;
-                owner.listeners.borrow_mut().push(Listener {
-                    target,
+                let listener = lifecycle::PhaseListener::attach(
+                    owner.window.clone().into(),
                     name,
                     callback,
                     capture,
-                });
+                )?;
+                owner.listeners.borrow_mut().push(listener);
             }
         }
         Ok(())

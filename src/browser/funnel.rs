@@ -143,21 +143,6 @@ enum Command {
     MotionStep(f64),
     MotionWake,
 }
-struct Listener {
-    target: EventTarget,
-    name: &'static str,
-    callback: Closure<dyn Fn(Event)>,
-    capture: bool,
-}
-impl Drop for Listener {
-    fn drop(&mut self) {
-        let _ = self.target.remove_event_listener_with_callback_and_bool(
-            self.name,
-            self.callback.as_ref().unchecked_ref(),
-            self.capture,
-        );
-    }
-}
 pub(super) struct Driver {
     controls: data_controls::DataControls,
     window: Window,
@@ -174,9 +159,8 @@ pub(super) struct Driver {
     raw_type: Option<TypeId>,
     records: Rc<Cell<usize>>,
     all_records: RefCell<Vec<Weak<layers::Record>>>,
-    raf: RefCell<Option<RafCallback>>,
-    raf_id: Cell<Option<i32>>,
-    listeners: RefCell<Vec<Listener>>,
+    raf: RafSlot,
+    listeners: RefCell<Vec<lifecycle::PhaseListener>>,
     resize: RefCell<Option<ResizeListener>>,
     error: RefCell<Option<ChartError>>,
     ui_errors: RefCell<VecDeque<ChartError>>,
@@ -305,8 +289,7 @@ impl BrowserFunnel {
             raw_type: raw.kind,
             records,
             all_records: RefCell::new(Vec::new()),
-            raf: RefCell::new(None),
-            raf_id: Cell::new(None),
+            raf: RafSlot::new(),
             listeners: RefCell::new(Vec::new()),
             resize: RefCell::new(None),
             error: RefCell::new(None),
@@ -543,7 +526,7 @@ impl Driver {
                 .as_ref()
                 .map_or_else(BTreeSet::new, |a| a.request.hidden.clone()),
             pending: !self.pending.borrow().is_empty(),
-            raf_pending: self.raf_id.get().is_some(),
+            raf_pending: self.raf.pending(),
             error: self.error.borrow().clone(),
             ui_errors: self.ui_errors.borrow().iter().cloned().collect(),
             event_errors: self.event_errors.borrow().iter().cloned().collect(),
@@ -564,20 +547,10 @@ impl Driver {
         }
         Ok(())
     }
-    fn request_raf(self: &Rc<Self>) -> Result<()> {
-        if self.raf_id.get().is_some() {
-            return Ok(());
-        }
-        let callbacks = self.raf.borrow();
-        let callback = callbacks
-            .as_ref()
-            .ok_or_else(|| ChartError("Funnel RAF callback unavailable".into()))?;
-        self.raf_id.set(Some(
-            self.window
-                .request_animation_frame(callback.as_ref().unchecked_ref())
-                .map_err(host)?,
-        ));
-        Ok(())
+    fn request_raf(&self) -> Result<()> {
+        self.raf.schedule_or(&self.window, || {
+            Err(ChartError("Funnel RAF callback unavailable".into()))
+        })
     }
     fn flush(self: &Rc<Self>) -> Result<()> {
         self.flush_at(None)
@@ -588,9 +561,7 @@ impl Driver {
             !self.events.is_dispatching(),
             "Funnel synchronous flush inside mouse handler is not allowed",
         )?;
-        if let Some(id) = self.raf_id.take() {
-            self.window.cancel_animation_frame(id).map_err(host)?;
-        }
+        self.raf.cancel_checked(&self.window)?;
         let commands = std::mem::take(&mut *self.pending.borrow_mut());
         if commands.is_empty() && !(timestamp.is_some() && self.motion_running()) {
             return Ok(());
@@ -971,12 +942,13 @@ impl Driver {
             }
         })?;
         let owner = Rc::downgrade(self);
-        *self.raf.borrow_mut() = Some(Closure::wrap(Box::new(move |time: f64| {
-            if let Some(driver) = owner.upgrade().filter(|d| d.alive.get()) {
-                driver.raf_id.set(None);
-                let _ = driver.flush_at(Some(time));
-            }
-        }) as Box<dyn FnMut(f64)>));
+        self.raf
+            .set_callback(Closure::wrap(Box::new(move |time: f64| {
+                if let Some(driver) = owner.upgrade().filter(|d| d.alive.get()) {
+                    driver.raf.take_ticket();
+                    let _ = driver.flush_at(Some(time));
+                }
+            }) as Box<dyn FnMut(f64)>));
         events::Events::bind(self)?;
         self.bind_motion()?;
         let owner = Rc::downgrade(self);
@@ -1281,9 +1253,7 @@ impl Driver {
         if !self.alive.replace(false) {
             return;
         }
-        if let Some(id) = self.raf_id.take() {
-            let _ = self.window.cancel_animation_frame(id);
-        }
+        self.raf.cancel_and_clear(&self.window);
         self.controls.stop();
         self.listeners.borrow_mut().clear();
         self.events.stop();
