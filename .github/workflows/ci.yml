@@ -250,16 +250,7 @@ jobs:
       - &install-chromium
         name: Install Chromium and Ubuntu dependencies
         shell: bash
-        run: |
-          # Playwright runs apt-get update as root. Unrelated vendor feeds on
-          # hosted runners can fail even when every Ubuntu package is available.
-          if [[ -s /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            config=$(sudo mktemp /etc/apt/apt.conf.d/99kartisXXXXXX)
-            trap 'sudo unlink "$config"' EXIT
-            printf '%s\n' 'Dir::Etc::sourcelist "sources.list.d/ubuntu.sources";' \
-              'Dir::Etc::sourceparts "-";' | sudo tee "$config" >/dev/null
-          fi
-          npx playwright install --with-deps chromium
+        run: bash scripts/ci-install-browsers.sh chromium
       - name: Locate workspace build output
         id: output
         shell: bash

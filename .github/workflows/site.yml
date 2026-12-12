@@ -99,7 +99,7 @@ jobs:
           if [[ "$SUITE" == smoke || "$SUITE" == family-motion ]]; then
             browsers+=(firefox)
           fi
-          npx playwright install --with-deps "${browsers[@]}"
+          bash scripts/ci-install-browsers.sh "${browsers[@]}"
       - name: Run showcase browser checks
         env:
           SUITE: ${{ matrix.suite }}
