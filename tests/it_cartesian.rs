@@ -1,3 +1,4 @@
+#[cfg(feature = "widget")]
 #[path = "../examples/shared/scatter_widgets.rs"]
 mod scatter_model;
 
@@ -11,8 +12,10 @@ mod bar_label_color;
 mod bar_label_text;
 mod bar_scale_options;
 mod bar_styles;
+#[cfg(feature = "widget")]
 mod bar_widgets;
 mod bar_widgets_audit;
+#[cfg(feature = "widget")]
 mod bar_widgets_hosts;
 mod bar_zero_extent_labels;
 mod box_colorby_hover_reference;
@@ -48,7 +51,9 @@ mod bump_endpoint_factory;
 mod bump_endpoint_styles;
 mod bump_layout;
 mod bump_point_widget_reference;
+#[cfg(feature = "widget")]
 mod bump_widgets;
+#[cfg(feature = "widget")]
 mod bump_widgets_hosts;
 mod cartesian;
 mod combo;
@@ -69,8 +74,10 @@ mod parallel_scale_profiles;
 mod scatter_custom;
 mod scatter_layout;
 mod scatter_profiles;
+#[cfg(feature = "widget")]
 mod scatter_widgets;
 mod scatter_widgets_audit;
+#[cfg(feature = "widget")]
 mod scatter_widgets_hosts;
 mod scatter_zero_circle;
 mod stack;
@@ -79,14 +86,20 @@ mod stacked_radial_bar;
 mod stream_custom_dots;
 mod stream_factories;
 mod stream_factories_audit;
+#[cfg(feature = "widget")]
 mod stream_factories_hosts;
 mod stream_layout;
+#[cfg(feature = "widget")]
 mod stream_widgets;
+#[cfg(feature = "widget")]
 mod stream_widgets_audit;
 mod swarm_custom;
+#[cfg(feature = "widget")]
 mod swarm_custom_hosts;
 mod swarm_layout;
+#[cfg(feature = "widget")]
 mod swarm_widgets;
 mod swarm_widgets_audit;
+#[cfg(feature = "widget")]
 mod swarm_widgets_hosts;
 mod swarm_widgets_model;

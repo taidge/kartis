@@ -2,7 +2,7 @@
 //! Strings are plain text. Consumers must never interpret them as HTML.
 use std::collections::BTreeMap;
 
-use glory::style::{
+use glory_style::{
     Align, Display, Edges, FlexDirection, FlexWrap, Justify, Length, Style, StylePatch, WhiteSpace,
 };
 
@@ -11,6 +11,7 @@ use crate::{
     Color, LegendItem, LegendRole, LegendTarget, MAX_LABEL_BYTES, Mark, Result, ValueFormat,
 };
 
+#[cfg(feature = "widget")]
 /// Reactive inputs for an application-supplied legend content/symbol Widget.
 /// Returned Widgets provide content, not nested interactive controls. Chart
 /// supplies a series toggle, a configured category action, or static content.
@@ -74,6 +75,7 @@ pub fn legend_control_label(
         label
     })
 }
+#[cfg(feature = "widget")]
 /// Bindings resolve the currently accepted, visible data, including after a
 /// scene update. A factory runs once per mounted tooltip, not per pointer event.
 pub struct TooltipRenderContext {

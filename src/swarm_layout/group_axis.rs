@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use super::{Coordinates, SwarmGroupLayout};
 use crate::scene::ensure;

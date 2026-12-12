@@ -2,7 +2,7 @@
 //! Lines/rectangles/circles use actual dimensions; cubic centerlines reuse the
 //! bounded dash flattener (0.0001 logical positional tolerance). Existing clip
 //! paths retain their separately admitted ClipPath picking error profile.
-use glory::render::{GraphicPoint as P, GraphicStroke, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, StrokeCap};
 
 use super::*;
 use crate::{ChartError, Color, Geometry, InteractionBinding, StrokeDashLimits};
@@ -818,7 +818,7 @@ impl PreparedPainted {
 
 #[cfg(test)]
 mod tests {
-    use glory::render::PathCommand;
+    use glory_render::PathCommand;
 
     use super::*;
     use crate::{ClipPath, ClipRule};

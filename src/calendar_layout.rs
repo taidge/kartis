@@ -3,7 +3,7 @@
 //! Dates use the existing Gregorian and explicit-zone calendar authorities.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;

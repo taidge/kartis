@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 
-use glory::render::{GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicStroke, PathCommand, StrokeCap};
 
 use crate::pie_layout::pie_arc;
 use crate::radial::{Hierarchy, HierarchyDatum, hierarchy_with_self_values};

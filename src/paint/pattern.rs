@@ -419,7 +419,7 @@ impl PatternFill {
                     // tolerance and changes foreground area at higher DPR.
                     let mut path = PathBuilder::new();
                     for command in (Geometry::Circle { x, y, radius }).commands() {
-                        use glory::render::PathCommand;
+                        use glory_render::PathCommand;
                         match command {
                             PathCommand::Move(p) => {
                                 path.move_to((p.x * sx) as f32, (p.y * sy) as f32)

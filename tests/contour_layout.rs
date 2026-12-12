@@ -392,6 +392,7 @@ fn scatter_density_recomputes_hidden_observations_and_never_uses_marker_size_as_
     );
 }
 
+#[cfg(feature = "widget")]
 #[test]
 fn nested_holes_keep_typed_exact_picking_and_glory_cleanup() {
     let c = frame(340., 340.);

@@ -1,7 +1,7 @@
 //! Optional measured Sunburst label placement, extending its Nivo-style labels.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::PathCommand;
+use glory_render::PathCommand;
 
 use super::{SunburstArc, SunburstLayout, SunburstLayoutNode};
 use crate::clip_path::RectCoverage;

@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{PI, TAU};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use super::{RadarSeries, center, point, polygon, valid_key};
 use crate::scatter_layout::PreparedNode;

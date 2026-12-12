@@ -112,10 +112,12 @@ pub use waffle_svg::{
 pub mod scene_widgets;
 pub mod widget_paint_plan;
 pub use scene_widgets::{
-    SceneLabelWidgetFrame, SceneWidgetCompositionContext, SceneWidgetContext, SceneWidgetFrame,
-    SceneWidgetSlot, SceneWidgetTarget, SceneWidgetTransform, SceneWidgetsComposition,
-    SceneWidgetsData, SceneWidgetsLayout, TypedSceneWidgetFrame,
+    SceneLabelWidgetFrame, SceneWidgetFrame, SceneWidgetSlot, SceneWidgetTarget,
+    SceneWidgetTransform, SceneWidgetsComposition, SceneWidgetsData, SceneWidgetsLayout,
+    TypedSceneWidgetFrame,
 };
+#[cfg(feature = "widget")]
+pub use scene_widgets::{SceneWidgetCompositionContext, SceneWidgetContext};
 pub mod category_viewport;
 pub mod clock;
 pub mod format;
@@ -189,11 +191,13 @@ pub use format::{
     FormatLocale, NumberFormat, PrefixFormat, format_number, format_prefix, format_text,
 };
 pub use presentation::{
-    LegendActivation, LegendDirection, LegendOptions, LegendRenderContext, LegendSymbol,
-    MissingValue, PresentationAlign, PresentationText, TooltipDatum, TooltipOptions, TooltipPart,
-    TooltipRenderContext, legend_control_label, legend_item_style, legend_label, legend_style,
-    legend_symbol_style, text_style, tooltip_data_text, tooltip_style, tooltip_text,
+    LegendActivation, LegendDirection, LegendOptions, LegendSymbol, MissingValue,
+    PresentationAlign, PresentationText, TooltipDatum, TooltipOptions, TooltipPart,
+    legend_control_label, legend_item_style, legend_label, legend_style, legend_symbol_style,
+    text_style, tooltip_data_text, tooltip_style, tooltip_text,
 };
+#[cfg(feature = "widget")]
+pub use presentation::{LegendRenderContext, TooltipRenderContext};
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod browser;
 pub mod datetime;
@@ -202,9 +206,9 @@ pub use zoned_time::{
     FoldPolicy, GapPolicy, MAX_CALENDAR_WORK, MAX_ZONED_TICKS, TimeCalendar, TimeInterval,
     TimeUnit, WeekStart, ZonedTimeScale,
 };
-#[cfg(feature = "raster")]
+#[cfg(all(feature = "raster", feature = "widget"))]
 pub mod raster_widget;
-#[cfg(feature = "raster")]
+#[cfg(all(feature = "raster", feature = "widget"))]
 pub use raster_widget::{MAX_RASTER_IMAGE_SOURCE_BYTES, raster_chart};
 pub mod color_scale;
 pub mod inherited_color;
@@ -537,15 +541,18 @@ pub use datetime::{
 };
 #[cfg(feature = "timezone")]
 pub use datetime::{iana_time_database_version, iana_timestamp_bounds};
-#[cfg(feature = "raster")]
+mod plot_slots;
+#[cfg(all(feature = "raster", feature = "widget"))]
 pub mod raster_surface;
+pub use plot_slots::*;
+#[cfg(feature = "widget")]
 pub mod widget;
 mod widget_source_eq;
 pub use axes::{
     AxisOptions, AxisSide, CartesianAxes, CategoryAxisOptions, ChartScale, ScaleKind, ValueFormat,
     axis,
 };
-#[cfg(feature = "raster")]
+#[cfg(all(feature = "raster", feature = "widget"))]
 pub use raster_surface::{
     RasterEditableBrushSnapshot, RasterSurface, RasterSurfaceBounds, RasterSurfaceHandle,
     RasterSurfaceOptions, RasterSurfaceSnapshot, RasterSurfaceWidget,
@@ -559,7 +566,7 @@ pub use cartesian::{
     HeatmapOptions, LineOptions, Point, ScatterOptions, Series, StreamOffset, StreamOptions,
     YAxisOptions, YAxisSide, bar, bump, dual_axis, heatmap, line, scatter, stream,
 };
-pub use glory::style::Color;
+pub use glory_style::Color;
 pub use radial::{
     ArcLabelRadiusMeasure, CirclePackingAlgorithm, FlowLink, FlowNode, FunnelOptions,
     HierarchyDatum, HierarchyOptions, MAX_ENCLOSURE_TESTS, PackingCircle, PieArcLabels,
@@ -604,8 +611,8 @@ pub use specialized::{
 };
 pub use surface::{SurfaceFrameToken, SurfacePhysicalHit};
 pub use time::{MAX_TIMESTAMP_MS, TimeTick, UtcTimeScale, format_utc};
+#[cfg(feature = "widget")]
 pub use widget::{
-    Chart, MAX_PLOT_WIDGET_SLOTS, PlotWidgetCompositionContext, PlotWidgetContext, PlotWidgetFrame,
-    PlotWidgetPlacement, PlotWidgetSlot, PlotWidgetsComposition, PlotWidgetsData,
-    PlotWidgetsLayout, TypedPlotWidgetContext, TypedPlotWidgetFrame, chart, chart_layout,
+    Chart, PlotWidgetCompositionContext, PlotWidgetContext, TypedPlotWidgetContext, chart,
+    chart_layout,
 };

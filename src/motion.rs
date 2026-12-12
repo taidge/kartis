@@ -6,8 +6,8 @@
 //! If those anchors themselves reorder, complete ordered snapshots crossfade.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::PathCommand;
-use glory::style::Color;
+use glory_render::PathCommand;
+use glory_style::Color;
 
 use crate::MarkBlends;
 use crate::scene::*;

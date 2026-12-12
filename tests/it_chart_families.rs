@@ -20,8 +20,10 @@ mod funnel_motion_dormant;
 mod funnel_paths;
 mod funnel_svg;
 mod funnel_svg_frame;
+#[cfg(feature = "widget")]
 mod funnel_widgets;
 mod funnel_widgets_audit;
+#[cfg(feature = "widget")]
 mod funnel_widgets_hosts;
 mod heatmap_border_color;
 mod heatmap_custom;
@@ -29,6 +31,7 @@ mod heatmap_label_color;
 mod heatmap_label_text;
 mod heatmap_layout;
 mod heatmap_provenance_revision2;
+#[cfg(feature = "widget")]
 mod heatmap_widgets;
 mod interaction_regions_audit;
 mod pie_layout;
@@ -52,8 +55,10 @@ mod waffle_data_svg;
 mod waffle_factories;
 mod waffle_layout;
 mod waffle_regions;
+#[cfg(feature = "widget")]
 mod waffle_regions_hosts;
 mod waffle_svg_audit;
 mod waffle_svg_plan;
 mod waffle_svg_reference;
+#[cfg(feature = "widget")]
 mod waffle_widgets;

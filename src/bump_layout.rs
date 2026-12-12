@@ -2,7 +2,7 @@
 mod widgets;
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 pub use widgets::*;
 
 use crate::cartesian::path;

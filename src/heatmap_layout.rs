@@ -3,7 +3,7 @@
 //! `heatmap` defaults are unchanged. Sparse, absent pairs are not synthesized.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory::render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::axes::{CategoryAxisOptions, ValueFormat};
 use crate::scene::ensure;

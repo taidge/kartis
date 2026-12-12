@@ -2,7 +2,7 @@
 //! calculation remains authoritative; original logical centers are not inferred
 //! from current shape bounds. Rust flat IDs are globally unique source IDs,
 //! unlike Nivo's nested hierarchy/path UIDs; radial orientation is an extension.
-use glory::render::GraphicPoint as Point;
+use glory_render::GraphicPoint as Point;
 
 use super::*;
 use crate::*;

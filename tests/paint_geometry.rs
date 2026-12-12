@@ -179,6 +179,7 @@ fn stroked_zero_width_or_height_segments_remain_pickable_and_exportable() {
             scene, authored,
             "paint normalization must not rewrite business geometry"
         );
+        #[cfg(feature = "widget")]
         glory::ssr::render(chart(scene)).unwrap();
     }
 }

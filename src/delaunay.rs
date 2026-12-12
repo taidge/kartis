@@ -8,7 +8,7 @@
 //! and pinned backend choose a deterministic one, not necessarily D3's diagonal.
 use std::collections::BTreeMap;
 
-use glory::render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 use spade::{DelaunayTriangulation, Point2, Triangulation};
 
 use crate::scene::ensure;

@@ -3,7 +3,7 @@
 //! are lowered to <=90 degree cubics (radial error <=0.000273 * radius).
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use glory::render::{GraphicPoint as P, PathCommand as C};
+use glory_render::{GraphicPoint as P, PathCommand as C};
 
 use crate::scene::ensure;
 use crate::{Geometry, Result};

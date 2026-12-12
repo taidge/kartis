@@ -2,10 +2,12 @@
 use super::*;
 
 impl SurfaceModel {
+    #[cfg(any(test, feature = "widget"))]
     pub(crate) fn widget_replacements(&self) -> &BTreeSet<String> {
         &self.widget_replacements
     }
 
+    #[cfg(any(test, feature = "widget"))]
     /// Admit a physical ink mask without changing the authored Scene, logical
     /// controls or selection. Invalid masks leave every accepted field intact.
     pub(crate) fn set_widget_replacements(
