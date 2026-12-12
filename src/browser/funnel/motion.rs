@@ -156,7 +156,7 @@ impl Driver {
             } else {
                 None
             },
-            raf_pending: self.raf_id.get().is_some(),
+            raf_pending: self.raf.pending(),
         }
     }
     pub(super) fn bind_motion(self: &Rc<Self>) -> Result<()> {
@@ -185,15 +185,8 @@ impl Driver {
                     *owner.error.borrow_mut() = Some(error);
                 }
             }) as Box<dyn Fn(Event)>);
-            target
-                .add_event_listener_with_callback(name, callback.as_ref().unchecked_ref())
-                .map_err(host)?;
-            self.listeners.borrow_mut().push(Listener {
-                target,
-                name,
-                callback,
-                capture: false,
-            });
+            let listener = lifecycle::PhaseListener::attach(target, name, callback, false)?;
+            self.listeners.borrow_mut().push(listener);
         }
         Ok(())
     }
