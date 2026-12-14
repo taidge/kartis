@@ -484,7 +484,7 @@ pub(crate) fn glory_mount_code() -> std::result::Result<String, JsValue> {
     Ok(format!(
         "// Cargo.toml:\n\
          // kartis = {{ version = \"{ver}\", features = [\"web\"] }}\n\
-         // glory = {{ version = \"0.11\", default-features = false, features = [\"web\"] }}\n\
+         // glory = {{ version = \"0.13\", default-features = false, features = [\"web\"] }}\n\
          // web-sys = {{ version = \"0.3\", features = [\"Element\"] }}\n\n\
          use kartis::Scene;\n\
          use kartis::browser::{{BrowserAnimation, BrowserChart, BrowserOptions, BrowserRenderer}};\n\

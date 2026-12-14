@@ -25,11 +25,9 @@ cargo run --example gallery
 For a server or command-line exporter, disable default features to keep the Glory
 runtime, widgets and browser bindings out of the normal dependency graph.
 
-This example uses a sibling checkout. The published 0.11.0 package still pulls in the UI when defaults are disabled.
-
 ```toml
 [dependencies]
-kartis = { path = "../kartis", default-features = false }
+kartis = { version = "0.13.0", default-features = false }
 ```
 
 Run the [offline example](examples/offline_svg.rs) from this checkout with

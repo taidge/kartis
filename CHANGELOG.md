@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- Chart widgets and demos use Glory 0.13.0 from crates.io. Native tests use Apace 0.6.0. Update both Kartis and Glory when passing Glory widgets into Kartis.
+- Widget integration is now gated behind the default `widget` feature so offline SVG and CPU raster exporters can disable default features without pulling in the Glory UI runtime.
+- Chart surfaces commit layouts from a single candidate, and Funnel and Waffle share SVG placement, rollback, listener registration, and frame guards.
+
 ## 0.11.0
 
 - Chart widgets and demos use Glory 0.11.0 from crates.io. Native tests use Apace 0.5. Update both Kartis and Glory when passing Glory widgets into Kartis.

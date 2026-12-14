@@ -24,11 +24,9 @@ cargo run --example gallery
 
 服务器或命令行导出工具可关闭默认特性，让普通依赖树不再包含 Glory 响应式运行时、控件和浏览器绑定。
 
-以下配置使用相邻目录中的源码。已发布的 0.11.0 版本关闭默认特性后仍会引入 UI。
-
 ```toml
 [dependencies]
-kartis = { path = "../kartis", default-features = false }
+kartis = { version = "0.13.0", default-features = false }
 ```
 
 在仓库根目录运行 `cargo run --no-default-features --example offline_svg > chart.svg` 即可查看[离线示例](examples/offline_svg.rs)。布局、SVG、命中测试和文本测量与交互图表共用场景模型，以及 `glory-render` 和 `glory-style` 中的类型。
