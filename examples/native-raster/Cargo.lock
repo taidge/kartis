@@ -1880,9 +1880,8 @@ dependencies = [
 
 [[package]]
 name = "glory"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccb8a1b59261fc4b5864f9b023c6dadec843167620aa9f6ad8d869e55a234cf5"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "glory-core",
  "glory-html",
@@ -1894,9 +1893,8 @@ dependencies = [
 
 [[package]]
 name = "glory-apace"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4113e1a46adc5f6682454c99c0e2f65988fd592c9d73de1d15a55d69f96deb0e"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "accesskit",
  "anyrender",
@@ -1923,24 +1921,21 @@ dependencies = [
 
 [[package]]
 name = "glory-core"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4813b4d3599090fee1daeddfb391a1a3c740fa0b654afc4af936c4c835b96d6"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "glory-runtime-types",
 ]
 
 [[package]]
 name = "glory-href"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfc36983d6572efaf1b5200c04142cf3f2cb5bb0221be5696141ab7bc1309d1d"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 
 [[package]]
 name = "glory-html"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "525fccd6f0d0fa944f036b20205b87d7ac60a5064f2cf67013cd340ff8550470"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "glory-href",
  "glory-render",
@@ -1949,9 +1944,8 @@ dependencies = [
 
 [[package]]
 name = "glory-render"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "926a1227e2d00286af7a384cb548143eefb854788e9ec2288cba6934de6ff08b"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "glory-href",
  "glory-runtime-types",
@@ -1960,21 +1954,18 @@ dependencies = [
 
 [[package]]
 name = "glory-runtime-types"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e03575354dd703b9fca86996fa043932c49c301cc2aad70c16a05dcfe11657c"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 
 [[package]]
 name = "glory-style"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9106e06b7cac01e38ce89e07e8331249fed06df8b4b815f5e6e9c6d33291d0d9"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 
 [[package]]
 name = "glory-ui"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75320c06c80957e45f32561dd0f7bf3d6912d8bd9aa9c856331b7071f134ea29"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "glory-core",
  "glory-render",
@@ -1983,9 +1974,8 @@ dependencies = [
 
 [[package]]
 name = "glory-wry"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6ecb8c4d6e258b8a6ca7d189b5025348c9bcbc21721080ed3ae32e084193a54"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "base64",
  "glory-core",
@@ -2537,7 +2527,6 @@ version = "0.13.0"
 dependencies = [
  "base64",
  "glory",
- "glory-render",
  "glory-style",
  "libm",
  "png",

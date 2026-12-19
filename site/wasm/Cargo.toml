@@ -13,7 +13,7 @@ resolver = "3"
 
 [dependencies]
 kartis = { path = "../..", features = ["web", "geojson"] }
-glory = { version = "0.13.0", default-features = false, features = ["web"] }
+glory = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0", version = "0.13.0", default-features = false, features = ["web"] }
 sapid = { git = "https://github.com/taidge/sapid", rev = "c8abac241f7a3be94877d75f0b82b977c418e9e6" }
 serde_json = "1"
 js-sys = "=0.3.107"

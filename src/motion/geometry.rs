@@ -3,7 +3,7 @@
 //! explicit caller keys; holes and semantic correspondence are never inferred.
 use std::collections::BTreeMap;
 
-use glory_render::{GraphicPoint as P, PathCommand as C};
+use glory_style::graphic::{GraphicPoint as P, PathCommand as C};
 
 use crate::scene::*;
 

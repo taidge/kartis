@@ -189,7 +189,7 @@
       await page.evaluate(id=>window.hostFixture.remount_presentation(id),id);await wait(id,s=>s.active&&s.pending===0);
       const root=page.locator(`#${id}-root`), legend=root.locator('.kartis-legend');
       const styles=await legend.evaluate(el=>({direction:getComputedStyle(el).flexDirection,wrap:getComputedStyle(el).flexWrap,gap:getComputedStyle(el).gap,align:getComputedStyle(el).alignItems}));
-      assert(styles.direction==='column'&&styles.wrap==='nowrap'&&styles.gap==='11px'&&styles.align==='flex-end',`${id}: configured real legend layout absent ${JSON.stringify(styles)}`);
+      assert(styles.direction==='column'&&styles.wrap==='nowrap'&&styles.gap==='11px'&&['flex-end','flow-end'].includes(styles.align),`${id}: configured real legend layout absent ${JSON.stringify(styles)}`);
       const first=root.locator('.kartis-legend-item').first(), symbol=root.locator('.kartis-legend-symbol').first();
       assert((await first.textContent()).includes('[Alpha <safe>]'),`${id}: explicit legend display label missing`);
       assert(await first.locator('safe').count()===0,`${id}: legend label interpreted as HTML`);

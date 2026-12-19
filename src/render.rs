@@ -6,8 +6,8 @@ use crate::{ClipPath, ClipRule, FillPaint, LabelWhitespace, ResolvedFont, Stroke
 mod pattern_browser;
 use std::fmt::Write;
 
-use glory_render::{GraphicStroke, PathCommand, StrokeCap};
 use glory_style::Color;
+use glory_style::graphic::{GraphicStroke, PathCommand, StrokeCap};
 
 use crate::scene::*;
 #[cfg(feature = "raster")]
@@ -894,7 +894,9 @@ fn draw_mark(
 }
 /// Pure geometry recognition shared with isolation admission. A normalized
 /// point stroke has one paint, regardless of the authored zero-area fill.
-pub(crate) fn point_stroke_position(geometry: &Geometry) -> Option<glory_render::GraphicPoint> {
+pub(crate) fn point_stroke_position(
+    geometry: &Geometry,
+) -> Option<glory_style::graphic::GraphicPoint> {
     match geometry {
         Geometry::Circle { x, y, radius: 0. }
         | Geometry::Rect {
@@ -902,7 +904,7 @@ pub(crate) fn point_stroke_position(geometry: &Geometry) -> Option<glory_render:
             y,
             width: 0.,
             height: 0.,
-        } => Some(glory_render::GraphicPoint::new(*x, *y)),
+        } => Some(glory_style::graphic::GraphicPoint::new(*x, *y)),
         Geometry::Path(commands) => {
             let mut point = None;
             let mut drawable = false;

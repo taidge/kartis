@@ -510,9 +510,26 @@ struct State {
     staged_widgets: Option<Rc<crate::widget::plot_widgets::composition::CompositionStage>>,
     tree: TreeFrameState,
 }
-#[derive(Clone)]
-struct GestureState {
-    editable_focus: Option<HtmlElement>,
+// Keep the two directions of the transaction in lockstep. DOM focus
+// belongs only to the outer paint checkpoint.
+macro_rules! gesture_fields {
+    ($($field:ident: $ty:ty,)+) => {
+        #[derive(Clone)]
+        struct GestureState {
+            editable_focus:Option<HtmlElement>,
+            $($field:$ty,)+
+        }
+        impl State {
+            fn gesture(&self)->GestureState {
+                GestureState {editable_focus:None,$($field:self.$field.clone(),)+}
+            }
+            fn restore_gesture(&mut self,state:GestureState) {
+                $(self.$field=state.$field;)+
+            }
+        }
+    };
+}
+gesture_fields! {
     options: BrowserOptions,
     revision: u64,
     last_size: (f64, f64),
@@ -2283,7 +2300,7 @@ impl Engine {
                             | Input::ViewportRequest(_)
                     )
                 }))
-            .then(|| (s.gesture(), s.focused.clone()))
+            .then(|| (s.paint_gesture(), s.focused.clone()))
         });
         let fault = self.fault.borrow_mut().take();
         // An idle mouse can change the tooltip and the foreground outline, but
@@ -2588,8 +2605,8 @@ impl Engine {
             };
             let mut state = self.state.borrow_mut();
             let s = state.as_mut().unwrap();
-            let previous = self.viewport.borrow().as_ref().map(|_| s.gesture());
-            let tip_previous = tooltip_candidate.as_ref().map(|_| s.gesture());
+            let has_viewport = self.viewport.borrow().is_some();
+            let previous = (has_viewport || tooltip_candidate.is_some()).then(|| s.gesture());
             let source_replacement = matches!(
                 &input,
                 Input::Scene(..)
@@ -2609,14 +2626,15 @@ impl Engine {
                             .tree_tooltip_model()
                             .and_then(|model| stage.validate(&model))
                         {
-                            s.restore_gesture(tip_previous.expect("tooltip checkpoint"));
+                            s.restore_gesture(previous.expect("tooltip checkpoint"));
                             paint_accepted = false;
                             events.push(BrowserEvent::Error(error));
                             continue;
                         }
                         s.tree.tooltip = Some(stage);
                     }
-                    if let Some(previous) = previous
+                    if has_viewport
+                        && let Some(previous) = previous
                         && (refresh_layout
                             || changes
                                 .iter()
@@ -2649,6 +2667,9 @@ impl Engine {
                     }
                 }
                 Err(error) => {
+                    if let Some(previous) = previous {
+                        s.restore_gesture(previous);
+                    }
                     if raw_input {
                         tree_canvas_rejected = true;
                         paint_accepted = false;
@@ -3411,54 +3432,23 @@ impl State {
         }
         Ok(())
     }
-    fn gesture(&self) -> GestureState {
-        GestureState {
-            editable_focus: self
-                .surface
-                .owner_document()
-                .and_then(|document| deep_active_element(&document))
-                .filter(|element| self.surface.contains(Some(element)))
-                .and_then(|element| {
-                    element
-                        .closest(".kartis-editable-brush-control")
-                        .ok()
-                        .flatten()
-                })
-                .and_then(|element| element.dyn_into::<HtmlElement>().ok()),
-            options: self.options.clone(),
-            revision: self.revision,
-            last_size: self.last_size,
-            presentation_error: self.presentation_error.clone(),
-            editable_transport: self.editable_transport,
-            model: self.model.clone(),
-            motion: self.motion.clone(),
-            last_time: self.last_time,
-            pointer: self.pointer,
-            keyboard: self.keyboard,
-            contour_bindings: self.contour_bindings.clone(),
-            blends: self.blends.clone(),
-            plot_widgets: self.plot_widgets.clone(),
-            staged_widgets: self.staged_widgets.clone(),
-            tree: self.tree.clone(),
-        }
+    fn paint_gesture(&self) -> GestureState {
+        let mut checkpoint = self.gesture();
+        checkpoint.editable_focus = self
+            .surface
+            .owner_document()
+            .and_then(|document| deep_active_element(&document))
+            .filter(|element| self.surface.contains(Some(element)))
+            .and_then(|element| {
+                element
+                    .closest(".kartis-editable-brush-control")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|element| element.dyn_into::<HtmlElement>().ok());
+        checkpoint
     }
-    fn restore_gesture(&mut self, state: GestureState) {
-        self.options = state.options;
-        self.revision = state.revision;
-        self.last_size = state.last_size;
-        self.presentation_error = state.presentation_error;
-        self.editable_transport = state.editable_transport;
-        self.model = state.model;
-        self.motion = state.motion;
-        self.last_time = state.last_time;
-        self.pointer = state.pointer;
-        self.keyboard = state.keyboard;
-        self.contour_bindings = state.contour_bindings;
-        self.blends = state.blends;
-        self.plot_widgets = state.plot_widgets;
-        self.staged_widgets = state.staged_widgets;
-        self.tree = state.tree;
-    }
+
     fn coordinates(&self, client: (f64, f64)) -> Result<(f64, f64)> {
         let r = self.surface.get_bounding_client_rect();
         crate::coordinates::pointer_coordinates(

@@ -1,7 +1,7 @@
 use std::fmt;
 
-use glory_render::{GraphicPoint, GraphicStroke, PathCommand};
 use glory_style::Color;
+use glory_style::graphic::{GraphicPoint, GraphicStroke, PathCommand};
 mod label_slots;
 mod opacity_groups;
 pub(crate) use label_slots::shifted_label_slots;
@@ -1238,12 +1238,12 @@ fn dash_run_hit(
             || dash_join_hit(points[last], points[0], points[1], half, point);
     }
     match stroke.cap {
-        glory_render::StrokeCap::Butt => false,
-        glory_render::StrokeCap::Round => {
+        glory_style::graphic::StrokeCap::Butt => false,
+        glory_style::graphic::StrokeCap::Round => {
             (point.x - points[0].x).hypot(point.y - points[0].y) <= half + 2.
                 || (point.x - points[last].x).hypot(point.y - points[last].y) <= half + 2.
         }
-        glory_render::StrokeCap::Square => {
+        glory_style::graphic::StrokeCap::Square => {
             dash_rectangle_hit(
                 point,
                 points[0],

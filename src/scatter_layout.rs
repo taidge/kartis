@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::PI;
 
-use glory_render::GraphicStroke;
+use glory_style::graphic::GraphicStroke;
 
 use crate::scales::LinearScale;
 use crate::scene::ensure;
