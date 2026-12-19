@@ -523,8 +523,14 @@ macro_rules! gesture_fields {
             fn gesture(&self)->GestureState {
                 GestureState {editable_focus:None,$($field:self.$field.clone(),)+}
             }
-            fn restore_gesture(&mut self,state:GestureState) {
-                $(self.$field=state.$field;)+
+            fn replace_gesture(&mut self, state: GestureState) -> GestureState {
+                GestureState {
+                    editable_focus: None,
+                    $($field: std::mem::replace(&mut self.$field, state.$field),)+
+                }
+            }
+            fn restore_gesture(&mut self, state: GestureState) {
+                self.replace_gesture(state);
             }
         }
     };
@@ -2640,8 +2646,9 @@ impl Engine {
                                 .iter()
                                 .any(|change| matches!(change, SurfaceEvent::View(_))))
                     {
-                        let proposed = s.gesture();
-                        s.restore_gesture(previous);
+                        // Keep the accepted frame visible during callbacks and
+                        // transfer ownership of the proposal to the layout.
+                        let proposed = s.replace_gesture(previous);
                         drop(state);
                         match self.relayout_viewport(Some(proposed), None) {
                             Ok(Some(extra)) => {

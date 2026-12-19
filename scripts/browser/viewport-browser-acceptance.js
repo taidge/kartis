@@ -11,6 +11,13 @@
     new Function('s', `return (${condition})(s)`)(JSON.parse(window.hostFixture.snapshot(id))),
     {id, condition: condition.toString()});
   const frames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const assertRejectedOnce = async (id, input) => {
+    await frames();
+    const events = await page.evaluate(id => JSON.parse(window.hostFixture.events(id)), id);
+    const failures = events.filter(e => e.type === 'error' && e.message.includes('viewport layout rejection'));
+    assert(failures.length === 1, `${id}: ${input} reported ${failures.length} rejections`);
+    assert(!events.some(e => e.type === 'view'), `${id}: rejected ${input} published a view`);
+  };
   const client = async (id, x, y) => {
     const surface = page.locator(`#${id}-root .kartis-surface`);
     await surface.scrollIntoViewIfNeeded();
@@ -149,6 +156,7 @@
       await cdp.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:rejectionPoint.x+14,y:rejectionPoint.y+9,button:'left',buttons:0,clickCount:1});
       await page.waitForFunction(id=>JSON.parse(window.hostFixture.events(id)).some(e=>e.type==='error'&&e.message.includes('viewport layout rejection')),id);
       await wait(id,s=>s.pending===0);
+      await assertRejectedOnce(id, 'mouse Up');
       const afterUp=await snapshot(id);
       assert(JSON.stringify(afterUp.view)===JSON.stringify(beforeUp.view)&&JSON.stringify(afterUp.domains)===JSON.stringify(beforeUp.domains),`${id}: rejected final mouse Up committed a view`);
       await page.evaluate(id=>window.hostFixture.viewport_mode(id,0),id);
@@ -163,6 +171,7 @@
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[{...a,x:a.x-20}]});
       await page.waitForFunction(id=>JSON.parse(window.hostFixture.events(id)).some(e=>e.type==='error'&&e.message.includes('viewport layout rejection')),id);
       await wait(id,s=>s.pending===0&&s.touches===1&&s.capturedTouches===1&&!s.pinching);
+      await assertRejectedOnce(id, 'TouchEnd');
       const afterEnd=await snapshot(id);
       assert(JSON.stringify(afterEnd.view)===JSON.stringify(beforeEnd.view)&&JSON.stringify(afterEnd.domains)===JSON.stringify(beforeEnd.domains),`${id}: rejected final TouchEnd committed a view`);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await wait(id,s=>s.touches===0&&s.capturedTouches===0&&s.pending===0);
