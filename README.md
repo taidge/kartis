@@ -36,8 +36,8 @@ kartis = { version = "0.13.0", default-features = false }
 
 Run the [offline example](examples/offline_svg.rs) from this checkout with
 `cargo run --no-default-features --example offline_svg > chart.svg`. Layouts, SVG,
-hit testing and text measurement use the same scene and the same `glory-render`
-and `glory-style` types as interactive charts.
+hit testing and text measurement use the same scene and the same `glory-style::graphic`
+types as interactive charts with Glory 0.14.
 
 - `widget` and `delaunay` are enabled by default. Enable either independently.
 - `raster` enables CPU image export. Combine it with `widget` for `RasterSurface` and `raster_chart`.

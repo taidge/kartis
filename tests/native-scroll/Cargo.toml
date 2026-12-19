@@ -14,7 +14,7 @@ path = "trackpad.rs"
 
 [dev-dependencies]
 kartis = { path = "../.." }
-glory = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0", default-features = false, features = ["apace-shell-cpu"] }
+glory = { version = "0.14.0", default-features = false, features = ["apace-shell-cpu"] }
 apace-dom = { path = "../../../apace/crates/dom", default-features = false }
 apace-traits = { path = "../../../apace/crates/traits", default-features = false }
 

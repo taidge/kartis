@@ -40,8 +40,9 @@ dependencies = [
 
 [[package]]
 name = "glory-style"
-version = "0.13.1"
-source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d031e7a268b4ee21cc56325e75c372f3dbc20d56b0b1c62b2a827d90caa5ae6"
 
 [[package]]
 name = "js-sys"

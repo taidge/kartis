@@ -13,7 +13,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 kartis = { path = "../..", features = ["web", "timezone"] }
-glory = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0", version = "0.13.0", default-features = false }
+glory = { version = "0.14.0", default-features = false }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
