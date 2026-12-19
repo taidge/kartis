@@ -62,7 +62,7 @@
   "valuesSHA256": "d9e1d53c9cad37ce87eb622a4d16cd0974c644f326b29e9d43639cade5303aa9",
   "runtime": {
     "nodeMajor": 24,
-    "playwrightVersion": "1.65.2",
+    "playwrightVersion": "1.66.0",
     "canvas": "Actual Chromium CanvasRenderingContext2D; Proxy forwards all operations without replacing math or Canvas behavior"
   },
   "counts": {

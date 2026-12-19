@@ -51,8 +51,8 @@
   },
   "compiler": {
     "package": "playwright",
-    "version": "1.65.2",
-    "bundleSha256": "116fba88c95abd3c21cafbe67ef0e7b34e106d4a47eaa5ce7709bff82a125867"
+    "version": "1.66.0",
+    "bundleSha256": "2cbf6bd6513c774430b7386f9cc10d59516f07707edcfb513b4d83467f32ded4"
   },
   "execution": {
     "hooks.ts:_transientNodes": "const _transientNodes: TransientNode<Node>[] = nodes.map(node => ({\n            id: node.id,\n            data: { ...node },\n            // the properties below are populated by D3, via mutations\n            index: 0,\n            x: 0,\n            y: 0,\n            vx: 0,\n            vy: 0,\n        }));",
