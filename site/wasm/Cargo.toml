@@ -29,6 +29,10 @@ web-sys = { version = "=0.3.107", features = [
     "PageTransitionEvent", "Performance", "ResizeObserver", "Url", "Window", "console",
 ] }
 
+# Sapid and Kartis must share the same runtime and graphic types.
+[patch.crates-io]
+glory = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0" }
+
 [profile.release]
 lto = true
 codegen-units = 1

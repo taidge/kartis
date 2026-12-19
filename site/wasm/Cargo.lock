@@ -64,51 +64,24 @@ dependencies = [
 
 [[package]]
 name = "glory"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ccb8a1b59261fc4b5864f9b023c6dadec843167620aa9f6ad8d869e55a234cf5"
-dependencies = [
- "glory-core 0.13.0",
- "glory-render 0.13.0",
- "glory-style 0.13.0",
- "glory-ui 0.13.0",
-]
-
-[[package]]
-name = "glory"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
- "glory-core 0.13.1",
+ "glory-core",
  "glory-html",
- "glory-render 0.13.1",
- "glory-style 0.13.1",
- "glory-ui 0.13.1",
+ "glory-render",
+ "glory-style",
+ "glory-ui",
  "glory-web",
 ]
 
 [[package]]
 name = "glory-core"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c4813b4d3599090fee1daeddfb391a1a3c740fa0b654afc4af936c4c835b96d6"
-dependencies = [
- "glory-runtime-types 0.13.0",
-]
-
-[[package]]
-name = "glory-core"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
- "glory-runtime-types 0.13.1",
+ "glory-runtime-types",
 ]
-
-[[package]]
-name = "glory-href"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfc36983d6572efaf1b5200c04142cf3f2cb5bb0221be5696141ab7bc1309d1d"
 
 [[package]]
 name = "glory-href"
@@ -120,20 +93,9 @@ name = "glory-html"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
- "glory-href 0.13.1",
- "glory-render 0.13.1",
- "glory-style 0.13.1",
-]
-
-[[package]]
-name = "glory-render"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "926a1227e2d00286af7a384cb548143eefb854788e9ec2288cba6934de6ff08b"
-dependencies = [
- "glory-href 0.13.0",
- "glory-runtime-types 0.13.0",
- "glory-style 0.13.0",
+ "glory-href",
+ "glory-render",
+ "glory-style",
 ]
 
 [[package]]
@@ -141,16 +103,10 @@ name = "glory-render"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
- "glory-href 0.13.1",
- "glory-runtime-types 0.13.1",
- "glory-style 0.13.1",
+ "glory-href",
+ "glory-runtime-types",
+ "glory-style",
 ]
-
-[[package]]
-name = "glory-runtime-types"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e03575354dd703b9fca86996fa043932c49c301cc2aad70c16a05dcfe11657c"
 
 [[package]]
 name = "glory-runtime-types"
@@ -159,34 +115,17 @@ source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c4
 
 [[package]]
 name = "glory-style"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9106e06b7cac01e38ce89e07e8331249fed06df8b4b815f5e6e9c6d33291d0d9"
-
-[[package]]
-name = "glory-style"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
-
-[[package]]
-name = "glory-ui"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75320c06c80957e45f32561dd0f7bf3d6912d8bd9aa9c856331b7071f134ea29"
-dependencies = [
- "glory-core 0.13.0",
- "glory-render 0.13.0",
- "glory-style 0.13.0",
-]
 
 [[package]]
 name = "glory-ui"
 version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
- "glory-core 0.13.1",
- "glory-render 0.13.1",
- "glory-style 0.13.1",
+ "glory-core",
+ "glory-render",
+ "glory-style",
 ]
 
 [[package]]
@@ -195,10 +134,10 @@ version = "0.13.1"
 source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 dependencies = [
  "futures-util",
- "glory-core 0.13.1",
+ "glory-core",
  "glory-html",
- "glory-render 0.13.1",
- "glory-ui 0.13.1",
+ "glory-render",
+ "glory-ui",
  "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -237,8 +176,8 @@ dependencies = [
 name = "kartis"
 version = "0.13.0"
 dependencies = [
- "glory 0.13.1",
- "glory-style 0.13.1",
+ "glory",
+ "glory-style",
  "libm",
  "serde_json",
  "spade",
@@ -250,7 +189,7 @@ dependencies = [
 name = "kartis-site"
 version = "0.13.0"
 dependencies = [
- "glory 0.13.1",
+ "glory",
  "js-sys",
  "kartis",
  "sapid",
@@ -322,7 +261,7 @@ name = "sapid"
 version = "0.13.0"
 source = "git+https://github.com/taidge/sapid?rev=c8abac241f7a3be94877d75f0b82b977c418e9e6#c8abac241f7a3be94877d75f0b82b977c418e9e6"
 dependencies = [
- "glory 0.13.0",
+ "glory",
 ]
 
 [[package]]
