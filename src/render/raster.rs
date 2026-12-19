@@ -21,7 +21,7 @@ use base64::Engine as _;
 #[cfg(feature = "raster-bidi")]
 pub use bidi::BidiBaseDirection;
 pub use font_selection::FaceDescriptor;
-use glory_render::{GraphicStroke, StrokeCap};
+use glory_style::graphic::{GraphicStroke, StrokeCap};
 use tiny_skia::{FillRule, Mask, Paint, Path, PathBuilder, Pixmap, Rect, Stroke, Transform};
 pub use vertical::{RasterGlyphOrientation, RasterVerticalColumns, RasterVerticalLayout};
 
@@ -232,7 +232,7 @@ pub struct RasterTextLayoutMetrics {
 /// of its contours together so winding-rule holes survive path lowering.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RasterTextOutline {
-    pub glyphs: Vec<Vec<glory_render::PathCommand>>,
+    pub glyphs: Vec<Vec<glory_style::graphic::PathCommand>>,
     pub advance: f64,
 }
 /// One complete monochrome or COLR solid layer in scene coordinates.
@@ -242,7 +242,7 @@ pub struct RasterGlyphLayer {
     pub glyph: usize,
     /// Paint-order layer index within the glyph.
     pub layer: usize,
-    pub commands: Vec<glory_render::PathCommand>,
+    pub commands: Vec<glory_style::graphic::PathCommand>,
     pub color: Color,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -596,7 +596,7 @@ impl FontRegistry {
         missing: MissingGlyphPolicy,
         mode: ColorGlyphMode,
     ) -> Result<RasterPaintedText> {
-        use glory_render::{GraphicPoint as P, PathCommand as C};
+        use glory_style::graphic::{GraphicPoint as P, PathCommand as C};
         validate_label_transform(label)?;
         let text = self.shape(&label.text, label.size, missing)?;
         let transform = LabelTransform::new(label, self.writing_mode, text.advance);
@@ -1485,7 +1485,7 @@ impl RasterCanvas {
         Ok(())
     }
     fn paint_text_layers(&mut self, text: RasterPaintedText) -> Result<()> {
-        use glory_render::PathCommand as C;
+        use glory_style::graphic::PathCommand as C;
         for layer in text.layers {
             self.charge(layer.commands.len())?;
             let mut path = PathBuilder::new();

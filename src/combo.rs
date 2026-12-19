@@ -7,7 +7,7 @@
 //! change identities, colors, legend order or bar placement.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
 
 use crate::scales::BandScale;
 use crate::scene::ensure;

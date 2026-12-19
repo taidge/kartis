@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use super::*;
 struct Painter {

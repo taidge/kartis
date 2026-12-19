@@ -7,7 +7,7 @@
 //! circular-arc boolean geometry.
 use std::f64::consts::{PI, TAU};
 
-use glory_render::{GraphicPoint as P, PathCommand as Cmd};
+use glory_style::graphic::{GraphicPoint as P, PathCommand as Cmd};
 
 use super::GeoSymbolShape;
 use crate::scene::ensure;

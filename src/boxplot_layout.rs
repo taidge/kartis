@@ -5,7 +5,7 @@
 //! their category slot and produce no fabricated statistics.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;

@@ -1,7 +1,7 @@
 //! Borrowed replacement ink for actual Bullet range, measure and marker marks.
 use std::collections::{HashMap, HashSet};
 
-use glory_render::PathCommand;
+use glory_style::graphic::PathCommand;
 
 use super::*;
 use crate::{FillPaint, ScatterNodeGeometry, StrokeDash};

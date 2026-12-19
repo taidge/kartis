@@ -14,15 +14,12 @@ path = "trackpad.rs"
 
 [dev-dependencies]
 kartis = { path = "../.." }
-glory = { path = "../../../glory/crates/glory", default-features = false, features = ["apace-shell-cpu"] }
+glory = { version = "0.14.0", default-features = false, features = ["apace-shell-cpu"] }
 apace-dom = { path = "../../../apace/crates/dom", default-features = false }
 apace-traits = { path = "../../../apace/crates/traits", default-features = false }
 
 
 [patch.crates-io]
-glory-render = { path = "../../../glory/crates/render" }
-glory-style = { path = "../../../glory/crates/style" }
-glory = { path = "../../../glory/crates/glory" }
 apace-dom = { path = "../../../apace/crates/dom" }
 apace-paint = { path = "../../../apace/crates/paint" }
 apace-shell = { path = "../../../apace/crates/shell" }

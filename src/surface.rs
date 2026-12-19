@@ -324,7 +324,7 @@ pub struct SurfaceModel {
     scene: Rc<Scene>,
     lookup: Rc<BTreeMap<String, usize>>,
     group_opacities: Rc<BTreeMap<String, f64>>,
-    widget_replacements: BTreeSet<String>,
+    widget_replacements: Rc<BTreeSet<String>>,
     options: SurfaceOptions,
     index: Option<Rc<Index>>,
     geometry_index: Option<Rc<GeometryIndex>>,
@@ -334,7 +334,7 @@ pub struct SurfaceModel {
     source_pick_suppressed: bool,
     frame_token: SurfaceFrameToken,
     physical_hit: Option<SurfacePhysicalHit>,
-    hidden: BTreeSet<String>,
+    hidden: Rc<BTreeSet<String>>,
     hovered: Vec<String>,
     hover_point: Option<(f64, f64)>,
     selected: Option<String>,
@@ -374,7 +374,7 @@ impl SurfaceModel {
             ),
             scene: Rc::new(scene),
             options,
-            widget_replacements: BTreeSet::new(),
+            widget_replacements: Rc::default(),
             index: None,
             geometry_index: None,
             interaction,
@@ -383,7 +383,7 @@ impl SurfaceModel {
             source_pick_suppressed: false,
             frame_token: SurfaceFrameToken(std::sync::Arc::new(())),
             physical_hit: None,
-            hidden: BTreeSet::new(),
+            hidden: Rc::default(),
             hovered: vec![],
             hover_point: None,
             selected: None,
@@ -708,19 +708,18 @@ impl SurfaceModel {
             let mut mark = Mark::new(
                 crate::POLAR_SPOKE_ID,
                 crate::Geometry::Path(vec![
-                    glory_render::PathCommand::Move(glory_render::GraphicPoint::new(
-                        center[0], center[1],
-                    )),
-                    glory_render::PathCommand::Line(glory_render::GraphicPoint::new(
-                        slice.anchor[0],
-                        slice.anchor[1],
-                    )),
+                    glory_style::graphic::PathCommand::Move(
+                        glory_style::graphic::GraphicPoint::new(center[0], center[1]),
+                    ),
+                    glory_style::graphic::PathCommand::Line(
+                        glory_style::graphic::GraphicPoint::new(slice.anchor[0], slice.anchor[1]),
+                    ),
                 ]),
                 stroke.color,
             );
             mark.label.clear();
             mark.fill = None;
-            mark.stroke = Some(glory_render::GraphicStroke {
+            mark.stroke = Some(glory_style::graphic::GraphicStroke {
                 width: stroke.width / transform.scale,
                 ..stroke
             });
@@ -1207,10 +1206,9 @@ impl SurfaceModel {
         self.scene = Rc::new(scene);
         self.source_paint_order = source_order;
         if self.source_paint_order.is_some() {
-            self.widget_replacements.clear();
+            self.widget_replacements = Rc::default();
         } else {
-            self.widget_replacements
-                .retain(|id| self.lookup.contains_key(id));
+            Rc::make_mut(&mut self.widget_replacements).retain(|id| self.lookup.contains_key(id));
         }
     }
     fn replace_scene(
@@ -1314,7 +1312,7 @@ impl SurfaceModel {
             "invalid surface hidden series",
         )?;
         let mut next = self.clone();
-        next.hidden = hidden;
+        next.hidden = Rc::new(hidden);
         let mut events = if next.hidden != self.hidden {
             next.cancel_editable_brush()?
         } else {
@@ -1504,8 +1502,9 @@ impl SurfaceModel {
                             return Ok(None);
                         }
                         if !(self.interaction.is_some()
-                            && m.stroke
-                                .is_some_and(|stroke| stroke.cap == glory_render::StrokeCap::Butt)
+                            && m.stroke.is_some_and(|stroke| {
+                                stroke.cap == glory_style::graphic::StrokeCap::Butt
+                            })
                             && zero_length_path(&m.geometry))
                             && crate::scene::contains_prepared_clip(
                                 m,
@@ -1983,7 +1982,7 @@ impl SurfaceModel {
 /// All drawable subpaths have zero extent. Butt caps paint no ink here, while
 /// Round/Square zero-length strokes deliberately retain their real footprint.
 fn zero_length_path(geometry: &crate::Geometry) -> bool {
-    use glory_render::PathCommand;
+    use glory_style::graphic::PathCommand;
     let crate::Geometry::Path(path) = geometry else {
         return false;
     };

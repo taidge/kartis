@@ -4,7 +4,7 @@
 //! discs across disjoint group bands. It rejects an infeasible greedy packing.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory_render::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
+use glory_style::graphic::{GraphicPoint, GraphicStroke, PathCommand, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;
