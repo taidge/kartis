@@ -1,5 +1,10 @@
 (async ({page,state,flush,set,mouse,surface,rectEqual,assert,nested}) => {
-  const {writeFile}=await import('node:fs/promises'),{createHash,randomUUID}=await import('node:crypto');
+  const {writeFile,mkdir}=await import('node:fs/promises'),{createHash,randomUUID}=await import('node:crypto');
+  const {execFileSync}=await import('node:child_process');
+  const {join}=await import('node:path');
+  const {target_directory}=JSON.parse(execFileSync('cargo',['metadata','--no-deps','--format-version','1'],{encoding:'utf8'}));
+  const gallery=join(target_directory,'gallery');
+  await mkdir(gallery,{recursive:true});
   const evidenceSuffix=randomUUID();
   const positiveContexts=[],ink=[],safety=[],viewport=[],navigation=[],publication=[],terminalPublication=[],touch={scope:nested?'trustedTapAndInjectedDrag':'coveredByDpr1',trustedTap:[],injectedDrag:[]};
   const configure=async(r,mode=0)=>{await page.evaluate(({r,mode})=>window.hostFixture.editable_brush_configure(r,mode,1,true),{r,mode});await flush();};
@@ -93,7 +98,7 @@
       return{paintedPixels:blue,negativePixels:diff,backing:[first.w,first.h],handleCrop:[x,y,w,h]};
     },{a:[...before],b:[...after],rect:hb,box:sb});
     assert(pixels.paintedPixels>0&&pixels.negativePixels>=8,`${r} real HTML handle ink/negative-control detector failed ${JSON.stringify(pixels)}`);
-    const dpr=await page.evaluate(()=>devicePixelRatio),path=`target/gallery/editable-brush-${evidenceSuffix}-${r}-dpr${dpr}-handles.png`;await writeFile(path,before);
+    const dpr=await page.evaluate(()=>devicePixelRatio),path=join(gallery,`editable-brush-${evidenceSuffix}-${r}-dpr${dpr}-handles.png`);await writeFile(path,before);
     ink.push({renderer:r,...pixels,negativeControlDetected:true,path,sha256:createHash('sha256').update(before).digest('hex')});
 
     // Reproduce the official center->Space overflow with positive coordinates

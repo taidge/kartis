@@ -2,7 +2,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as Cmd, StrokeCap};
 
 use crate::cartesian::path;
 use crate::scene::{MAX_LABEL_BYTES, ensure};

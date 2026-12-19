@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scene::ensure;
 use crate::*;

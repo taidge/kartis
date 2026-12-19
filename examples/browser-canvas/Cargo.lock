@@ -39,33 +39,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "glory-href"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfc36983d6572efaf1b5200c04142cf3f2cb5bb0221be5696141ab7bc1309d1d"
-
-[[package]]
-name = "glory-render"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "926a1227e2d00286af7a384cb548143eefb854788e9ec2288cba6934de6ff08b"
-dependencies = [
- "glory-href",
- "glory-runtime-types",
- "glory-style",
-]
-
-[[package]]
-name = "glory-runtime-types"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e03575354dd703b9fca86996fa043932c49c301cc2aad70c16a05dcfe11657c"
-
-[[package]]
 name = "glory-style"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9106e06b7cac01e38ce89e07e8331249fed06df8b4b815f5e6e9c6d33291d0d9"
+version = "0.13.1"
+source = "git+https://github.com/glory-rs/glory?rev=751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0#751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0"
 
 [[package]]
 name = "js-sys"
@@ -82,7 +58,6 @@ dependencies = [
 name = "kartis"
 version = "0.13.0"
 dependencies = [
- "glory-render",
  "glory-style",
  "libm",
  "wasm-bindgen",

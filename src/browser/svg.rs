@@ -202,6 +202,16 @@ fn clip_definition(document: &web_sys::Document, clip: &ClipPath, id: &str) -> R
     definition.append_child(&path).map_err(host)?;
     Ok(definition)
 }
+fn retire_definitions(definitions: &mut BTreeMap<String, Element>, needed: &BTreeSet<String>) {
+    definitions.retain(|id, node| {
+        let keep = needed.contains(id);
+        if !keep {
+            node.remove();
+        }
+        keep
+    });
+}
+
 struct MarkNode {
     path: Element,
     title: Element,
@@ -281,6 +291,11 @@ impl MarkNode {
         if old.is_none_or(|old| old.opacity != mark.opacity) {
             patch_attr(known, &self.path, "opacity", &mark.opacity.to_string())?;
         }
+        // Remove the trailing clip before dropping stroke attributes so
+        // rollback replays them in their original order on a failed removal.
+        if mark.clip.is_none() && old.is_none_or(|old| old.clip.is_some()) {
+            unset(&self.path, "clip-path")?;
+        }
         if old.is_none_or(|old| old.stroke != mark.stroke) {
             if let Some(stroke) = mark.stroke {
                 attr(&self.path, "stroke", &render::css_color(stroke.color))?;
@@ -317,16 +332,15 @@ impl MarkNode {
         if old.is_none_or(|old| old.label != mark.label) {
             text(&self.title, &mark.label);
         }
-        if old.is_none_or(|old| old.clip != mark.clip) {
-            if let Some(c) = mark.clip {
-                attr(
-                    &self.path,
-                    "clip-path",
-                    &format!("url(#{})", scoped(namespace, &c.svg_id())),
-                )?;
-            } else {
-                unset(&self.path, "clip-path")?;
-            }
+        if let Some(c) = mark
+            .clip
+            .filter(|_| old.is_none_or(|old| old.clip != mark.clip))
+        {
+            attr(
+                &self.path,
+                "clip-path",
+                &format!("url(#{})", scoped(namespace, &c.svg_id())),
+            )?;
         }
         if old.is_none_or(|old| old.clip_path != mark.clip_path) {
             if let Some(clip) = &mark.clip_path {
@@ -710,14 +724,6 @@ impl RetainedSvg {
             .filter_map(|m| m.fill_paint.as_ref())
             .map(FillPaint::svg_id)
             .collect();
-        self.paints.retain(|id, node| {
-            if needed.contains(id) {
-                true
-            } else {
-                node.remove();
-                false
-            }
-        });
         for paint in paint_marks.iter().filter_map(|m| m.fill_paint.as_ref()) {
             let id = paint.svg_id();
             if !self.paints.contains_key(&id) {
@@ -740,14 +746,6 @@ impl RetainedSvg {
                 .filter_map(|m| m.clip)
                 .map(ClipRect::svg_id),
         );
-        self.clips.retain(|id, node| {
-            if needed_clips.contains(id) {
-                true
-            } else {
-                node.remove();
-                false
-            }
-        });
         for clip in clip_values() {
             let id = clip.svg_id();
             if !self.clips.contains_key(&id) {
@@ -933,6 +931,10 @@ impl RetainedSvg {
         {
             surface.append_child(&self.root).map_err(host)?;
         }
+        // Keep accepted definitions alive through every fallible write. A
+        // rejected scene can then reuse them in their original DOM order.
+        retire_definitions(&mut self.paints, &needed);
+        retire_definitions(&mut self.clips, &needed_clips);
         Ok(())
     }
 }

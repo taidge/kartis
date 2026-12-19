@@ -1,5 +1,5 @@
 //! Shared chart scales, numeric formatting and configurable Cartesian axes.
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::scales::{LinearScale, LogScale, PiecewiseScale, PowScale, SymLogScale};
 use crate::scene::ensure;

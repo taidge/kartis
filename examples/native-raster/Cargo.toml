@@ -20,9 +20,9 @@ required-features = ["window"]
 
 [dependencies]
 kartis = {path="../..",features=["raster-bidi"]}
-glory = {version = "0.13.0",default-features=false}
-glory-apace = {version = "0.13.0",features=["shell","raster"]}
-glory-html = {version = "0.13.0"}
+glory = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0",version = "0.13.0",default-features=false}
+glory-apace = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0",version = "0.13.0",features=["shell","raster"]}
+glory-html = { git = "https://github.com/glory-rs/glory", rev = "751dee6d02740d4b3f1d6bbb81c49de4f0b9b5b0",version = "0.13.0"}
 apace-dom = {version="=0.6.0",default-features=false}
 apace-traits = {version="=0.6.0",default-features=false}
 keyboard-types = "0.8.3"

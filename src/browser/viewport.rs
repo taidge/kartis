@@ -183,9 +183,9 @@ impl Engine {
         };
         let result = (|| {
             let mut candidate = binding.controller.clone();
-            let mut state = proposed
-                .clone()
-                .unwrap_or_else(|| self.state.borrow().as_ref().unwrap().gesture());
+            let from_gesture = proposed.is_some();
+            let mut state =
+                proposed.unwrap_or_else(|| self.state.borrow().as_ref().unwrap().gesture());
             let (width, height) =
                 size.unwrap_or((state.model.scene().width, state.model.scene().height));
             let target_plot = if let Some(plot) = &mut binding.plot_layout {
@@ -215,10 +215,10 @@ impl Engine {
             };
             if let Some(request) = request {
                 candidate.apply(request)?;
-            } else if let Some(input) = &proposed {
+            } else if from_gesture {
                 let gesture = {
                     let previous = self.state.borrow();
-                    input
+                    state
                         .model
                         .relayout_gesture(&previous.as_ref().unwrap().model)?
                 };
@@ -289,10 +289,8 @@ impl Engine {
             if request == Some(ViewportRequest::Reset) {
                 state.model.apply(SurfaceInput::Reset)?;
             }
-            let preserve_gestures = proposed.is_some()
-                && size.is_none()
-                && request.is_none()
-                && old_plot == candidate.plot();
+            let preserve_gestures =
+                from_gesture && size.is_none() && request.is_none() && old_plot == candidate.plot();
             let changes = state.model.relayout_with_interaction(
                 scene,
                 candidate.plot(),

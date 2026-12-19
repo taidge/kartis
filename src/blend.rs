@@ -4,7 +4,7 @@
 //! source once, before it composites over the backdrop.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory_render::{GraphicPoint, PathCommand};
+use glory_style::graphic::{GraphicPoint, PathCommand};
 
 use crate::scene::ensure;
 use crate::{Geometry, Mark, Result, Scene};

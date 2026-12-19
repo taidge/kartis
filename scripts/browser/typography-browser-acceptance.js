@@ -45,7 +45,7 @@
       retained: window.typographyNodes ? svgTexts.every((node, i) => node === window.typographyNodes[i]) : true,
       semanticRetained: window.typographySemanticNodes ? semanticTexts.every((node, i) => node === window.typographySemanticNodes[i]) : true,
       pathRetained: window.typographyPath ? document.querySelector('#typography-svg path[data-id="datum"]') === window.typographyPath : true,
-      clip: Boolean(document.querySelector('#typography-svg svg svg[overflow="hidden"] path[data-id="datum"]')),
+      clip: [...document.querySelectorAll('#typography-svg clipPath')].some(c=>document.querySelector('#typography-svg path[data-id="datum"]').getAttribute('clip-path')==='url(#'+c.id+')'&&c.querySelector('rect')?.width.baseVal.value>0),
     };
   });
   const pixels = async () => {

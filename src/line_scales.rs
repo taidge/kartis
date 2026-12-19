@@ -1,7 +1,7 @@
 //! Line layouts with shared, explicitly resolved D3 scale profiles.
 use std::collections::{BTreeMap, BTreeSet};
 
-use glory_render::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
+use glory_style::graphic::{GraphicPoint as P, GraphicStroke, PathCommand as C, StrokeCap};
 
 use crate::line_styles::{LinePointFactory, LinePointRender};
 use crate::scene::ensure;

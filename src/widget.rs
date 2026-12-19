@@ -1486,15 +1486,16 @@ impl State {
             })
         })
     }
-    fn destination(&self, from: NodeId, command: Navigation) -> Option<(Mark, NodeId)> {
-        let marks = self.data_marks();
-        let registry = self.registry.borrow();
-        let index = marks.iter().position(|m| {
-            registry
-                .get(&m.id)
-                .is_some_and(|r| r.try_get().ok().flatten() == Some(from))
-        })?;
-        let last = marks.len().checked_sub(1)?;
+}
+
+struct NavigationIndex {
+    positions: BTreeMap<NodeId, usize>,
+    nodes: Vec<Option<NodeId>>,
+}
+impl NavigationIndex {
+    fn destination(&self, from: NodeId, command: Navigation) -> Option<(usize, NodeId)> {
+        let index = *self.positions.get(&from)?;
+        let last = self.nodes.len().checked_sub(1)?;
         let index = match command {
             Navigation::First => 0,
             Navigation::Last => last,
@@ -1504,9 +1505,7 @@ impl State {
             Navigation::PagePrevious => index.saturating_sub(10),
             Navigation::Reveal => index,
         };
-        let mark = marks[index].clone();
-        let node = registry.get(&mark.id)?.try_get().ok().flatten()?;
-        Some((mark, node))
+        Some((index, self.nodes[index]?))
     }
 }
 impl Widget for Chart {
@@ -3592,13 +3591,34 @@ fn build_data(scope: &Scope, state: State, basic: bool) -> glory::ui::Result {
     let view = if basic {
         view
     } else {
+        let registry = state.registry.clone();
+        let navigation = scope.bond(move || {
+            marks.with(|marks| {
+                let registry = registry.borrow();
+                let nodes: Vec<_> = marks
+                    .iter()
+                    .map(|mark| {
+                        registry
+                            .get(&mark.id)
+                            .and_then(|reference| reference.try_get().ok().flatten())
+                    })
+                    .collect();
+                let positions = nodes
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, id)| id.map(|id| (id, i)))
+                    .collect();
+                NavigationIndex { positions, nodes }
+            })
+        });
         view.semantics(Some(Box::new(Semantics {
             navigation: Some(Orientation::Vertical),
             ..Default::default()
         })))
         .on(EventKind::Navigate, move |event| {
             if let Event::Navigate { from, command } = event
-                && let Some((mark, node)) = nav_state.destination(from, command)
+                && let Some((index, node)) = navigation.with(|nav| nav.destination(from, command))
+                && let Some(mark) = marks.with(|rows| rows.get(index).cloned())
             {
                 if let Some(scope) = weak.upgrade() {
                     match scope.action(Action::Focus(node)) {

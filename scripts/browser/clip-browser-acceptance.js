@@ -29,7 +29,13 @@
     };
     let sum=0;for(let i=0;i<svg.length;i++)sum+=Math.abs(svg[i]-cpu[i]);
     const probes=data=>({fill:pixel(data,120,100),stroke:pixel(data,120,50),cutStroke:pixel(data,120,42),hole:pixel(data,400,190),ring:pixel(data,320,140),dash:pixel(data,476,70),dashCut:pixel(data,483,70),textInside:ink(data,45,190,175,260),textOutside:ink(data,185,160,280,260)});
-    return {meanChannelError:sum/svg.length,svg:probes(svg),canvas:probes(cpu),definitions:source.querySelectorAll('clipPath').length};
+    // Rectangular clips are separate definitions. Check every reference,
+    // then count arbitrary path clips for the lifecycle assertions below.
+    for(const el of source.querySelectorAll('[clip-path]')){
+      const ref=el.getAttribute('clip-path');
+      if(![...source.querySelectorAll('clipPath')].some(c=>ref==='url(#'+c.id+')'))throw Error('Dangling clip reference '+ref);
+    }
+    return {meanChannelError:sum/svg.length,svg:probes(svg),canvas:probes(cpu),definitions:source.querySelectorAll('clipPath:has(> path)').length};
   });
   try{
     await page.evaluate(()=>window.hostFixture.clips_mount());await ready();
@@ -45,7 +51,7 @@
     }
     await page.evaluate(()=>{
       const root=document.querySelector('#clip-svg svg');
-      window.clipProbe={root,paths:[...root.querySelectorAll('path[data-id]')],text:root.querySelector('text'),mutations:0,definitions:[...root.querySelectorAll('clipPath')]};
+      window.clipProbe={root,paths:[...root.querySelectorAll('path[data-id]')],text:root.querySelector('text'),mutations:0,definitions:[...root.querySelectorAll('clipPath:has(> path)')]};
       const observer=new MutationObserver(records=>window.clipProbe.mutations+=records.length);observer.observe(root,{subtree:true,attributes:true,childList:true,characterData:true});window.clipProbe.observer=observer;
       window.hostFixture.clips_phase(0);window.hostFixture.clips_flush();
     });

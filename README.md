@@ -6,6 +6,10 @@ Kartis is a Rust charting library for Glory. Render the same chart as SVG, draw 
 
 [Live gallery](https://kartis.taidge.org) · [API reference](https://docs.rs/kartis) · [Rust examples](examples/)
 
+## Building this checkout
+
+This checkout pins the matching Glory revision for shared path and stroke types in `glory_style::graphic`. Before publishing, use a released Glory version containing those types and update the example manifests together.
+
 ## Getting started
 
 Add Kartis to a project using Rust 1.99 or later.

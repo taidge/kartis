@@ -18,11 +18,11 @@ impl SurfaceModel {
             ids.len() <= crate::MAX_MARKS && ids.iter().all(|id| self.lookup.contains_key(id)),
             "Widget replacement requires current physical mark IDs",
         )?;
-        if ids == self.widget_replacements {
+        if ids == *self.widget_replacements {
             return Ok(Vec::new());
         }
         let mut next = self.clone();
-        next.widget_replacements = ids;
+        next.widget_replacements = Rc::new(ids);
         next.reindex()?;
         let mut events = next.reconcile();
         // A replacement changes actual pointer eligibility even during a live
@@ -307,6 +307,13 @@ mod tests {
         )
         .unwrap();
         move_to(&mut model, (50., 50.));
+        let checkpoint = model.clone();
+        move_to(&mut model, (50., 50.));
+        assert!(Rc::ptr_eq(&checkpoint.hidden, &model.hidden));
+        assert!(Rc::ptr_eq(
+            &checkpoint.widget_replacements,
+            &model.widget_replacements
+        ));
         let old_hit = model.hovered_physical_hit().unwrap().clone();
         let controls = model.controls_scene();
         assert_eq!(old_hit.physical_mark_id, "upper");

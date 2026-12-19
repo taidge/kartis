@@ -123,6 +123,10 @@
         const prototype=CanvasRenderingContext2D.prototype,descriptor=Object.getOwnPropertyDescriptor(prototype,'reset');
         window.__nonlinearResetRestore=()=>{if(descriptor)Object.defineProperty(prototype,'reset',descriptor);else delete prototype.reset;delete window.__nonlinearResetRestore;};
         Object.defineProperty(prototype,'reset',{configurable:true,writable:true,value:undefined});
+        // Invalidate the backing store before observing the fallback. A
+        // retained damage-only paint intentionally skips context resets.
+        const canvas=document.querySelector('#nonlinear-colors-canvas canvas');
+        canvas.width+=1;
         window.__nonlinearFallbackWrites=[];window.__nonlinearFallbackObserver=new MutationObserver(rows=>window.__nonlinearFallbackWrites.push(...rows.filter(row=>row.type==='attributes').map(row=>row.attributeName)));
         window.__nonlinearFallbackObserver.observe(document.querySelector('#nonlinear-colors-canvas canvas'),{attributes:true});
       });
@@ -134,7 +138,9 @@
         fallbackWrites=await page.evaluate(()=>{window.__nonlinearFallbackObserver.disconnect();return window.__nonlinearFallbackWrites;});
         assert(fallbackWrites.includes('width')&&fallbackWrites.includes('height'),'Legacy Canvas fallback did not reset the actual backing');
       } finally {await page.evaluate(()=>{window.__nonlinearFallbackObserver?.disconnect();window.__nonlinearResetRestore?.();});}
-      await page.evaluate(()=>window.hostFixture.nonlinear_colors_phase(9));await flush();await samePaint(9);
+      // Compare two full rasterizations so partial repaint rounding cannot
+      // mask or imitate a recovery failure.
+      await page.evaluate(()=>{document.querySelector('#nonlinear-colors-canvas canvas').width+=1;window.hostFixture.nonlinear_colors_phase(9);});await flush();await samePaint(9);
       resetFallback.push({renderer:'canvas',consumer,actualResetMasked:true,dimensionWrites:fallbackWrites,originalD3Pixels:true,restoredModernGate:true,png:fallbackImage,scope:'Compatibility redraw, excluded from modern zero-DOM evidence'});
       const oldImage=await capture('canvas',await state('canvas'),consumer,9,'gradient-before');
       await page.evaluate(()=>{
@@ -145,7 +151,9 @@
         Object.defineProperty(gradients,'addColorStop',{...stopDescriptor,value:function(...args){if(watched.has(this)){if(!stats.faults&&stats.successfulStops>=1){stats.faults++;throw new DOMException('nonlinear controlled gradient fault','InvalidStateError');}stats.successfulStops++;}return stopDescriptor.value.apply(this,args);}});
         if(resetDescriptor&&typeof resetDescriptor.value==='function')Object.defineProperty(contexts,'reset',{...resetDescriptor,value:function(...args){if(this===context)stats.resetCalls++;return resetDescriptor.value.apply(this,args);}});
         window.__nonlinearGradientRestore=()=>{Object.defineProperty(contexts,'createLinearGradient',createDescriptor);Object.defineProperty(gradients,'addColorStop',stopDescriptor);if(resetDescriptor)Object.defineProperty(contexts,'reset',resetDescriptor);delete window.__nonlinearGradientRestore;};
+        // Force a full paint of the same model instead of a retained no-op.
         // An owned frame must clear foreign clip/save state before it paints.
+        context.canvas.width+=1;
         context.save();context.beginPath();context.rect(0,0,1,1);context.clip();context.setLineDash([17,23]);
       });
       let transaction;
@@ -157,7 +165,7 @@
       assert(afterFault.events.slice(beforeFault.events.length).some(event=>event.type==='error'&&event.message.includes('nonlinear controlled gradient fault')),'Actual gradient API exception was swallowed');
       const recoveredImage=await capture('canvas',afterFault,consumer,9,'gradient-recovery');
       const difference=await page.evaluate(async({a,b})=>{const load=async bytes=>{const image=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:'image/png'}));const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);image.close();return ctx.getImageData(0,0,canvas.width,canvas.height).data;};const left=await load(a),right=await load(b);if(left.length!==right.length)return -1;let difference=0;for(let i=0;i<left.length;i++)difference+=Number(left[i]!==right[i]);return difference;},{a:[...oldImage.bytes],b:[...recoveredImage.bytes]});
-      assert(difference===0,'Recovered Canvas PNG did not exactly restore the accepted full frame/clip');
+      assert(difference===0,`Recovered Canvas PNG differs in ${difference} channels for consumer ${consumer} after ${faultStats.resetCalls} resets`);
       assert(!canvasResetSupported||faultStats.resetCalls>=2,'Modern attempted and recovery frames did not both reset Canvas state');
       await samePaint(9);
       gradientFaults.push({renderer:'canvas',consumer,actualCaughtApi:'CanvasGradient.addColorStop',faults:faultStats.faults,successfulStops:faultStats.successfulStops,resetCalls:faultStats.resetCalls,foreignClipInjected:true,errorObserved:true,revisionRetained:true,modelRetained:true,fullPngRestored:true,differingChannels:difference,beforePng:oldImage.receipt,recoveredPng:recoveredImage.receipt,scope:'One recoverable caught gradient exception; no guarantee for a persistently failing host API'});
