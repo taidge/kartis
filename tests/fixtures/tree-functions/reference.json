@@ -100,7 +100,7 @@
   },
   "compiler": {
     "package": "playwright",
-    "version": "1.66.0",
+    "version": "1.66.1",
     "bundleSha256": "2cbf6bd6513c774430b7386f9cc10d59516f07707edcfb513b4d83467f32ded4"
   },
   "execution": {
