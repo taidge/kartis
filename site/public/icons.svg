@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="1128" fill="none" stroke="black" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+  <path id="index-heading-0" transform="translate(0 0)" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
+  <path id="list-view-1" transform="translate(0 24)" d="M4 5h1m4 0h12M4 12h1m4 0h12M4 19h1m4 0h12"/>
+  <path id="theme-toggle-2" transform="translate(0 48)" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>
+  <path id="theme-toggle-3" transform="translate(0 72)" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
+  <path id="browse-collection-4" transform="translate(0 96)" d="M12 3v17m-7-7 7 7 7-7"/>
+  <path id="copy-install-5" transform="translate(0 120)" d="M9 9h11v12H9zM15 6V3H4v12h2"/>
+  <path id="copy-install-6" transform="translate(0 144)" d="M4 12l5 5L20 6"/>
+  <path id="new-data-7" transform="translate(0 168)" d="M20 9a8 8 0 1 0 0 6M20 4v5h-5"/>
+  <path id="auto-demo-8" transform="translate(0 192)" d="M6 3l14 9-14 9z"/>
+  <path id="auto-demo-9" transform="translate(0 216)" d="M7 4h2v16H7zM15 4h2v16h-2z"/>
+  <path id="docs-link-10" transform="translate(0 240)" d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
+  <path id="repo-link-11" transform="translate(0 264)" d="M7 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM7 7v10m10-10v1q0 5-5 5t-5 4m0 4a2 2 0 1 1 0-4 2 2 0 1 1 0 4Z"/>
+  <path id="nav-line-12" transform="translate(0 288)" d="M3 18l6-8 5 4 7-10"/>
+  <path id="nav-area-13" transform="translate(0 312)" d="M3 20v-7l6-7 6 6 6-5v13zM4 17l5-5 6 5 5-4"/>
+  <path id="nav-bar-14" transform="translate(0 336)" d="M4 20v-9h3v9zM11 20V4h3v16zM18 20V8h3v12z"/>
+  <path id="nav-scatter-15" transform="translate(0 360)" stroke-width="3.3" d="M5 18h.2m5-4h.2m5 1h.2M8 8h.2M16 6h.2M20 10h.2M4 12h.2"/>
+  <path id="nav-radar-16" transform="translate(0 384)" d="M12 2l10 8-4 11H6L2 10zM12 7l6 4-3 6H9l-2-6zM12 2v5m6 4 4-1M6 21l3-4"/>
+  <path id="nav-stream-17" transform="translate(0 408)" d="M2 7c6 6 14-8 20-1M2 12c7 7 13-7 20-1M2 17c7 7 13-6 20-1"/>
+  <path id="nav-bump-18" transform="translate(0 432)" d="M3 6c9 0 9 12 18 12M3 18c9 0 9-12 18-12M3 12h4m10 0h4"/>
+  <path id="nav-area-bump-19" transform="translate(0 456)" d="M2 4c9 0 10 12 20 12v4C12 20 11 9 2 9zM2 16l5-2m10-6 5-3"/>
+  <path id="nav-marimekko-20" transform="translate(0 480)" d="M3 4h18v16H3zM9 4v16m7-16v16M3 14h6m0-5h7m0 3h5"/>
+  <path id="nav-parallel-coordinates-21" transform="translate(0 504)" d="M3 3v18m6-18v18m6-18v18m6-18v18M3 7l6 8 6-4 6 6M3 15l6-8 6 9 6-9"/>
+  <path id="nav-pie-22" transform="translate(0 528)" d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z"/>
+  <path id="nav-radial-bar-23" transform="translate(0 552)" d="M12 2a10 10 0 1 1-9 6M12 6a6 6 0 1 1-5 9M12 10a2 2 0 0 1 1 4"/>
+  <path id="nav-polar-bar-24" transform="translate(0 576)" d="M12 12V2a10 10 0 0 1 9 5zM12 12l9 3a9 9 0 0 1-7 6zM12 12l-6 6a8 8 0 0 1-1-11z"/>
+  <path id="nav-waffle-25" transform="translate(0 600)" d="M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18"/>
+  <path id="nav-funnel-26" transform="translate(0 624)" d="M2 4h20l-8 12v4h-4v-4zM6 10h12"/>
+  <path id="nav-tree-27" transform="translate(0 648)" d="M9 2h6v5H9zM3 16h6v5H3zm12 0h6v5h-6zM12 7v5M6 16v-4h12v4"/>
+  <path id="nav-treemap-28" transform="translate(0 672)" d="M3 4h18v16H3zM13 4v16m0-10h8M3 14h10"/>
+  <path id="nav-sunburst-29" transform="translate(0 696)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v5m5 5h5M4 18l4-3"/>
+  <path id="nav-circle-packing-30" transform="translate(0 720)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM13 10a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM18 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/>
+  <path id="nav-icicle-31" transform="translate(0 744)" d="M3 4h18v5H3zM3 9v10h6V9m0 6h12V9m-6 0v6"/>
+  <path id="nav-chord-32" transform="translate(0 768)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM4 6q4 12 17 3M4 18Q16 16 13 2"/>
+  <path id="nav-sankey-33" transform="translate(0 792)" d="M3 3v7m0 4v7M21 3v7m0 4v7M3 5c12 0 6 12 18 12M3 18C15 18 9 6 21 6M3 9c10 0 8 11 18 11"/>
+  <path id="nav-network-34" transform="translate(0 816)" d="M15 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM6 15l4-6m4 0 4 6M8 18h8"/>
+  <path id="nav-choropleth-35" transform="translate(0 840)" d="M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/>
+  <path id="nav-geo-map-36" transform="translate(0 864)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-9 10 0 20 9-10 0-20Z"/>
+  <path id="nav-heatmap-37" transform="translate(0 888)" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7zM5 8l3-3m8 14 3-3"/>
+  <path id="nav-boxplot-38" transform="translate(0 912)" d="M4 6h6v10H4zM7 2v4m0 10v4m7-11h6v9h-6zm3-5v5m0 9v4"/>
+  <path id="nav-bullet-39" transform="translate(0 936)" d="M2 5h20v5H2zM2 15h15v5H2zM16 3v9m-5 1v9"/>
+  <path id="nav-calendar-40" transform="translate(0 960)" d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 15h1m5 0h1"/>
+  <path id="nav-time-range-41" transform="translate(0 984)" d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 15h10"/>
+  <path id="nav-swarm-42" transform="translate(0 1008)" stroke-width="3.3" d="M5 12h.3m4-5h.3m0 10h.3M13 12h.3m3-5h.3m0 10h.3M20 12h.3"/>
+  <path id="nav-voronoi-43" transform="translate(0 1032)" d="M3 3h18v18H3zM3 9l8 3 4-9m-4 9-3 9m3-9 10 2"/>
+  <path id="nav-delaunay-44" transform="translate(0 1056)" d="M3 20l6-17 12 5-3 13zM3 20L21 8M9 3l9 18"/>
+  <path id="nav-contour-45" transform="translate(0 1080)" d="M3 12C0 3 14 1 18 6S24 22 13 21Q6 21 3 12Zm5 1c-4-6 6-8 8-3s-3 10-8 3Z"/>
+  <path id="nav-density-46" transform="translate(0 1104)" d="M2 20c9 0 4-16 10-16s1 16 10 16ZM2 16h20"/>
+</svg>

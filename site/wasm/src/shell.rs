@@ -91,27 +91,27 @@ fn label(control: &str) -> ui::View {
 fn sapid_theme(mode: &str) -> sapid::Theme {
     let mut theme = if mode == "dark" {
         let mut t = sapid::Theme::green_dark();
-        t.surface = glory::style::Color(24, 34, 32, 255);
-        t.input = glory::style::Color(24, 34, 32, 255);
-        t.foreground = glory::style::Color(237, 244, 236, 255);
-        t.muted = glory::style::Color(180, 199, 188, 255);
-        t.accent = glory::style::Color(158, 219, 189, 255);
-        t.accent_soft = glory::style::Color(35, 59, 51, 255);
-        t.border = glory::style::Color(105, 129, 115, 255);
+        t.surface = glory::style::Color(21, 29, 48, 255);
+        t.input = glory::style::Color(21, 29, 48, 255);
+        t.foreground = glory::style::Color(236, 241, 255, 255);
+        t.muted = glory::style::Color(167, 182, 208, 255);
+        t.accent = glory::style::Color(143, 176, 255, 255);
+        t.accent_soft = glory::style::Color(35, 54, 96, 255);
+        t.border = glory::style::Color(70, 87, 117, 255);
         t
     } else {
         let mut t = sapid::Theme::green_light();
         t.surface = glory::style::Color(255, 255, 255, 255);
         t.input = glory::style::Color(255, 255, 255, 255);
-        t.foreground = glory::style::Color(21, 43, 37, 255);
-        t.muted = glory::style::Color(78, 98, 91, 255);
-        t.accent = glory::style::Color(20, 101, 81, 255);
-        t.accent_soft = glory::style::Color(82, 161, 123, 64);
-        t.border = glory::style::Color(161, 179, 168, 255);
+        t.foreground = glory::style::Color(19, 30, 53, 255);
+        t.muted = glory::style::Color(82, 98, 123, 255);
+        t.accent = glory::style::Color(38, 87, 226, 255);
+        t.accent_soft = glory::style::Color(65, 110, 255, 36);
+        t.border = glory::style::Color(193, 204, 221, 255);
         t
     };
-    theme.focus_ring = glory::style::Color(213, 119, 55, 255);
-    theme.radius = 6.;
+    theme.focus_ring = glory::style::Color(76, 127, 255, 255);
+    theme.radius = 8.;
     if let Ok(tokens) = theme
         .tokens
         .clone()
@@ -231,9 +231,9 @@ fn toolbar() -> impl Widget {
             .role(Role::Navigation)
             .name("Main navigation")
             .fill((
-                link("", "", DOCS, "Documentation ↗"),
-                link("", "", REPO, "GitHub ↗"),
-                button("theme-toggle", "icon-button", "◐").name("Switch to dark theme"),
+                link("", "docs-link", DOCS, "Docs ↗"),
+                link("", "repo-link", REPO, "GitHub ↗"),
+                button("theme-toggle", "icon-button", "").name("Switch to dark theme"),
             )),
     ))
 }
@@ -241,7 +241,7 @@ fn toolbar() -> impl Widget {
 fn sidebar() -> impl Widget {
     block("sidebar", "sidebar").name("Chart navigation").fill((
         block("", "sidebar-head").fill((
-            block("", "index-heading").fill((text("", "Chart index"), text("type-count", "35"))),
+            button("all-charts", "index-heading", "All charts").fill(text("type-count", "35")),
             block("", "search-box").fill((
                 text("", "").class("lens"),
                 ui::input()
@@ -249,53 +249,40 @@ fn sidebar() -> impl Widget {
                     .name("Search chart types")
                     .semantics(Some(Box::new(Semantics {
                         id: Some(id("search")),
-                        placeholder: Some("Find a chart".into()),
+                        placeholder: Some("Search charts".into()),
                         ..Default::default()
                     }))),
                 text("", "/").kind(TextKind::Kbd),
             )),
             block("", "sidebar-links").fill((
-                link("", "", DOCS, "Documentation ↗"),
-                link("", "", REPO, "GitHub ↗"),
+                link("", "docs-link", DOCS, "Docs ↗"),
+                link("", "repo-link", REPO, "GitHub ↗"),
             )),
         )),
+        paragraph(
+            "nav-empty",
+            "No matches. Select All charts to reset the filters.",
+        )
+        .class("nav-empty"),
         navigation::sidebar(),
-    ))
-}
-
-fn hero_title() -> impl Widget {
-    use glory::display::{Template, attr, element, span, text, view};
-    static TITLE: Template = Template::new(&[element(
-        "h1",
-        &[attr("id", "page-title")],
-        &[
-            text("Chart"),
-            span(&[attr("class", "hero-em")], &[text("explorer.")]),
-        ],
-    )]);
-    view(&TITLE)
-}
-
-fn highlight_card(title: &str, copy: &str) -> impl Widget {
-    block("", "highlight-card").fill((
-        text("", title).class("highlight-title"),
-        text("", copy).class("highlight-copy"),
     ))
 }
 
 fn home() -> impl Widget {
     let description = format!(
-        "Explore {} chart types for Rust and Glory. Change the data and see how each chart moves in SVG or Canvas.",
+        "Explore {} interactive charts for Rust and Glory. Change the data, adjust motion and compare SVG with Canvas.",
         catalog::KINDS.len()
     );
     block("catalog-view", "").role(Role::Section).fill((
         block("", "live-hero").fill((
             block("", "hero-copy").fill((
-                hero_title(),
+                text("", "Rust / WebAssembly").class("hero-kicker"),
+                heading(1, "page-title", "Chart explorer"),
                 paragraph("", &description),
                 block("", "hero-actions").fill((
-                    button("browse-collection", "primary-button", "Browse charts ↓"),
-                    button("copy-install", "install-pill", "$ cargo add kartis"),
+                    button("browse-collection", "primary-button", "Browse charts"),
+                    button("copy-install", "install-pill", "cargo add kartis")
+                        .name("Copy cargo add kartis"),
                 )),
             )),
             block("", "live-example")
@@ -303,34 +290,25 @@ fn home() -> impl Widget {
                 .name("Live line chart")
                 .fill((
                     block("", "example-head").fill((
-                        heading(2, "", "Live line chart"),
+                        heading(2, "", "Line chart"),
                         button("hero-open", "text-button", "Open playground ↗"),
                     )),
                     block("hero-mount", ""),
                 )),
         )),
-        block("", "hero-highlights").fill((
-            highlight_card(
-                "35 chart types",
-                "Cartesian, hierarchy, network, geography, and statistical layouts.",
-            ),
-            highlight_card(
-                "SVG & Canvas",
-                "Switch renderers live from a single authored Scene.",
-            ),
-            highlight_card(
-                "Spring physics",
-                "Interruptible property motion across data and layout updates.",
-            ),
-            highlight_card(
-                "Pure Rust / WASM",
-                "Embed in Glory apps or export crisp standalone SVG and PNG.",
-            ),
-        )),
         block("collection", "").role(Role::Section).fill((
-            block("category-title", "catalog-heading").fill((
-                heading(2, "category-label", "All charts"),
-                text("result-count", "35"),
+            block("", "collection-tools").fill((
+                block("category-title", "catalog-heading").fill((
+                    heading(2, "category-label", "Chart library"),
+                    text("result-count", "35"),
+                )),
+                block("", "layout-switch")
+                    .role(Role::Group)
+                    .name("Gallery layout")
+                    .fill((
+                        button("grid-view", "", "").name("Grid view"),
+                        button("list-view", "", "").name("List view"),
+                    )),
             )),
             navigation::categories(),
             navigation::cards(),
@@ -576,8 +554,8 @@ fn stage() -> impl Widget {
                         button("viewport-tablet", "", "Tablet"),
                         button("viewport-mobile", "", "Mobile"),
                     )),
-                button("new-data", "small-button", "↻ New data"),
-                button("auto-demo", "small-button play-button", "Auto-update data"),
+                button("new-data", "small-button", "New data"),
+                button("auto-demo", "small-button play-button", "Auto update"),
             )),
         )),
         block("panel-chart", "stage-panel")
@@ -621,8 +599,8 @@ fn page() -> impl Widget {
                     .class("footer-meta"),
                 )),
                 block("", "footer-links").fill((
-                    link("", "", DOCS, "Documentation ↗"),
-                    link("", "", REPO, "GitHub ↗"),
+                    link("", "docs-link", DOCS, "Docs ↗"),
+                    link("", "repo-link", REPO, "GitHub ↗"),
                     link("", "", LICENSE, "Apache 2.0 ↗"),
                 )),
             )),
@@ -836,14 +814,18 @@ fn groups(slug: &str, settings: &catalog::Settings, theme_mode: &str) -> impl Wi
     ui::fragment(groups)
 }
 
-pub(crate) fn update_swatches(slug: &str, palette: &str) -> Result<(), JsValue> {
+pub(crate) fn update_swatches(
+    slug: &str,
+    settings: &catalog::Settings,
+    theme: &str,
+) -> Result<(), JsValue> {
     let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
         return Ok(());
     };
     let Some(container) = doc.get_element_by_id("palette-swatches") else {
         return Ok(());
     };
-    let colors = catalog::palette_swatches(slug, palette);
+    let colors = catalog::palette_swatches(slug, settings, theme == "dark");
     let mut html = String::with_capacity(colors.len() * 48);
     for color in colors {
         html.push_str(&format!(
@@ -945,6 +927,6 @@ pub(crate) fn configure(
             }
         }
     }
-    update_swatches(slug, settings.get("palette"))?;
+    update_swatches(slug, settings, theme_mode)?;
     Ok(())
 }

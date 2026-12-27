@@ -20,10 +20,10 @@ pub(crate) fn change_setting(control: &catalog::Control, value: String) -> Resul
     if value == control.choices[0].0 {
         settings.0.remove(control.key);
     } else {
-        settings.0.insert(control.key.into(), value.clone());
+        settings.0.insert(control.key.into(), value);
     }
-    if control.key == "palette" {
-        shell::update_swatches(&current.slug, &value)?;
+    if matches!(control.key, "palette" | "highColor") {
+        shell::update_swatches(&current.slug, &settings, &current.theme)?;
     }
     layout(current.variant, settings)
 }
@@ -102,9 +102,9 @@ pub(super) fn apply_theme(theme: &str) -> Result {
             &meta,
             "content",
             if theme == "dark" {
-                "#111c19"
+                "#0d1424"
             } else {
-                "#f8f8f3"
+                "#f6f8fc"
             },
         )?;
     }
@@ -315,6 +315,7 @@ fn copy_feedback(
     let task = window().navigator().clipboard().write_text(&payload);
     spawn_local(async move {
         if JsFuture::from(task).await.is_ok() {
+            let _ = el(id).and_then(|node| attr(&node, "data-copied", "true"));
             let _ = text(id, done_label);
             let _ = events::later(1400, move || {
                 let _ = attr(&el(id)?, "data-copied", "false");
@@ -452,15 +453,12 @@ pub(super) fn click(node: &Element, event: &web_sys::Event) -> Result {
         "download-svg" => download(),
         "download-png" => download_png(),
         "share-link" => share_link(),
-        "copy-install" => {
-            attr(node, "data-copied", "true")?;
-            copy_feedback(
-                "copy-install",
-                "cargo add kartis".into(),
-                "✓ Copied cargo add kartis",
-                "$ cargo add kartis",
-            )
-        }
+        "copy-install" => copy_feedback(
+            "copy-install",
+            "cargo add kartis".into(),
+            "Copied!",
+            "cargo add kartis",
+        ),
         "copy-code" => copy("code"),
         "copy-data" => copy("data"),
         _ => Ok(()),

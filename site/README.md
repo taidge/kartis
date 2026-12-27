@@ -9,9 +9,11 @@ same Rust catalog used by the selected interactive chart. The page does not use
 chart screenshots, React, remote datasets, external fonts or an analytics service.
 
 The home page pairs a live Line demo with a searchable chart index and a gallery
-that can be filtered by family. On smaller screens the index opens from the menu.
-Selecting a type opens a full-width plot with a settings section below it. Use
-**Chart settings** and **Back to chart** to move between them. The
+that can be filtered by family. Switch between grid and list views without losing
+your filters. Press **/** to search and **Enter** to open the first match. Select
+**All charts** in the sidebar to clear both filters. On smaller screens the index
+opens from the menu. Settings appear beside the plot on wide screens and below it
+on narrower screens, where **Chart settings** and **Back to chart** jump between them. The
 playground includes SVG/Canvas, New data, automatic data updates, motion presets,
 light/dark theme, SVG download, real author-input JSON and a core Rust call excerpt.
 Choose a layout preset, then adjust the chart's individual properties and

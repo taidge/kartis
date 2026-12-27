@@ -66,7 +66,7 @@ def main():
     shutil.copytree(HERE / "public", out, dirs_exist_ok=True)
     runtime = out / "_runtime"
     runtime.mkdir()
-    for entry in ("app.js", "style.css"):
+    for entry in ("app.js", "style.css", "icons.svg"):
         (out / entry).replace(runtime / entry)
     package = runtime / "pkg"
     package.mkdir()

@@ -287,6 +287,28 @@ pub(crate) fn entrance_scene(kind: &str, variant: &str, spacing: u32, target: &S
     parts::entrance(kind, variant, spacing, target, &mut start);
     start
 }
+const SERIES: &[Color] = &[
+    Color(51, 99, 247, 255),
+    Color(13, 184, 180, 255),
+    Color(145, 94, 246, 255),
+    Color(255, 122, 83, 255),
+    Color(244, 178, 44, 255),
+];
+const GRID: Color = Color(230, 235, 244, 255);
+pub(crate) const AXIS: Color = Color(94, 110, 134, 255);
+
+// Keep series, legend symbols and picker samples in sync on dark surfaces.
+pub(crate) fn dark_ink(c: Color) -> Color {
+    let Color(r, g, b, a) = c;
+    if r.max(g).max(b) < 90 {
+        return Color(r + 36, g + 44, b + 40, a);
+    }
+    if Color(r, g, b, 255) == SERIES[0] {
+        return Color(102, 148, 255, a);
+    }
+    c
+}
+
 fn config(kind: &str, width: f64, height: f64) -> ChartConfig {
     ChartConfig {
         width: width.clamp(220., 2400.),
@@ -299,15 +321,9 @@ fn config(kind: &str, width: f64, height: f64) -> ChartConfig {
         },
         title: format!("Kartis {kind}"),
         theme: Theme {
-            colors: vec![
-                Color(34, 126, 119, 255),
-                Color(232, 137, 86, 255),
-                Color(113, 127, 187, 255),
-                Color(211, 173, 78, 255),
-                Color(90, 165, 186, 255),
-            ],
-            text: Color(108, 117, 124, 255),
-            grid: Color(233, 236, 235, 255),
+            colors: SERIES.to_vec(),
+            text: AXIS,
+            grid: GRID,
             font_size: if width < 400. { 13. } else { 15. },
             ..Default::default()
         },
@@ -616,6 +632,53 @@ pub fn scene_with_variant(
 ) -> Result<Scene> {
     sample(kind, width, height, seed, variant).map(|sample| sample.scene)
 }
+/// The home preview uses the playground's data and curves with a dark plot
+/// and a translucent wash under each series in both SVG and Canvas.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn preview(width: f64, height: f64, seed: u32, data: Option<&Value>) -> Result<Sample> {
+    let mut c = config("line", width, height);
+    c.margin = Margin {
+        top: 10.,
+        right: 12.,
+        bottom: 31.,
+        left: 32.,
+    };
+    c.theme.background = Color(17, 29, 57, 255);
+    c.theme.text = Color(164, 183, 220, 255);
+    c.theme.grid = Color(50, 66, 100, 255);
+    c.theme.font_size = 12.;
+    c.theme.colors = vec![Color(63, 218, 248, 255), Color(137, 124, 255, 255)];
+    let mut sample = cartesian::sample_with_custom(
+        "area",
+        &c,
+        seed,
+        "",
+        BumpControls::default(),
+        &Settings::default(),
+        data,
+    )?;
+    for mark in &mut sample.scene.marks {
+        if mark.id.starts_with("area-")
+            && let Some(Color(r, g, b, _)) = mark.fill
+        {
+            mark.fill_paint = Some(FillPaint::Linear {
+                start: [0., c.margin.top],
+                end: [0., c.height - c.margin.bottom],
+                stops: vec![
+                    GradientStop::new(0., Color(r, g, b, 255)),
+                    GradientStop::new(1., Color(r, g, b, 0)),
+                ],
+            });
+        } else if mark.id.starts_with("line-")
+            && let Some(stroke) = &mut mark.stroke
+        {
+            stroke.width = 2.8;
+        }
+    }
+    sample.scene.validate()?;
+    Ok(sample)
+}
+
 pub fn sample(kind: &str, width: f64, height: f64, seed: u32, variant: &str) -> Result<Sample> {
     sample_with_spacing(
         kind,
@@ -659,8 +722,8 @@ pub fn sample_with_spacing(
         &Settings::default(),
     )
 }
-pub(crate) fn palette_swatches(kind: &str, palette: &str) -> Vec<String> {
-    appearance_controls::swatches(kind, palette)
+pub(crate) fn palette_swatches(kind: &str, settings: &Settings, dark: bool) -> Vec<String> {
+    appearance_controls::swatches(kind, settings, dark)
 }
 
 pub fn supports_custom_data(kind: &str) -> bool {

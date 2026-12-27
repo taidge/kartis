@@ -74,47 +74,40 @@ fn adapt_dark_fill(c: Color) -> Color {
     let Color(r, g, b, a) = c;
     if r.abs_diff(g) < 16 && g.abs_diff(b) < 16 {
         return if r > 210 {
-            Color(35, 52, 46, a)
+            Color(46, 61, 88, a)
         } else if r < 60 {
-            Color(168, 186, 174, a)
+            Color(180, 197, 228, a)
         } else {
             c
         };
     }
-    let peak = r.max(g).max(b);
-    if peak < 90 {
-        return Color(
-            r.saturating_add(36),
-            g.saturating_add(44),
-            b.saturating_add(40),
-            a,
-        );
-    }
-    if peak > 200 {
-        let mix =
-            |channel: u8, bg: u8| ((u16::from(channel) * 90 + u16::from(bg) * 10) / 100) as u8;
-        return Color(mix(r, 24), mix(g, 34), mix(b, 32), a);
-    }
-    c
+    catalog::dark_ink(c)
 }
 fn themed(mut sample: catalog::Sample, theme: &str) -> catalog::Sample {
     if theme == "dark" {
-        sample.scene.background = Color(24, 34, 32, 255);
+        sample.scene.background = Color(21, 29, 48, 255);
         for label in &mut sample.scene.labels {
             if label.color.0 != 255 || label.color.1 != 255 || label.color.2 != 255 {
-                label.color = Color(178, 195, 184, label.color.3);
+                label.color = Color(181, 196, 222, label.color.3);
             }
+        }
+        for row in &mut sample.scene.legend {
+            row.color = catalog::dark_ink(row.color);
         }
         for mark in &mut sample.scene.marks {
             mark.fill = mark.fill.map(adapt_dark_fill);
             if let Some(stroke) = &mut mark.stroke {
                 let Color(r, g, b, a) = stroke.color;
-                if r.abs_diff(g) < 16 && g.abs_diff(b) < 16 {
+                if (r.abs_diff(g) < 16 && g.abs_diff(b) < 16)
+                    || Color(r, g, b, 255) == catalog::AXIS
+                {
                     stroke.color = if r > 190 {
-                        Color(180, 199, 188, a.min(48))
+                        Color(167, 182, 208, a.min(48))
                     } else {
-                        Color(143, 166, 150, a)
+                        Color(130, 150, 185, a)
                     };
+                } else {
+                    stroke.color = catalog::dark_ink(stroke.color);
                 }
             }
         }
@@ -123,17 +116,26 @@ fn themed(mut sample: catalog::Sample, theme: &str) -> catalog::Sample {
 }
 fn sample(selection: &Selection, width: f64, height: f64) -> Result<catalog::Sample> {
     let start = now_ms();
-    let result = catalog::custom_sample(
-        &selection.slug,
-        (width.max(240.), height.max(220.)),
-        selection.seed,
-        &selection.variant,
-        selection.spacing,
-        selection.bump,
-        &selection.settings,
-        selection.custom_data.as_ref(),
-    )
-    .map(|s| themed(s, &selection.theme));
+    let result = if selection.slug == "line" && page::is_overview() {
+        catalog::preview(
+            width.max(240.),
+            height.max(220.),
+            selection.seed,
+            selection.custom_data.as_ref(),
+        )
+    } else {
+        catalog::custom_sample(
+            &selection.slug,
+            (width.max(240.), height.max(220.)),
+            selection.seed,
+            &selection.variant,
+            selection.spacing,
+            selection.bump,
+            &selection.settings,
+            selection.custom_data.as_ref(),
+        )
+        .map(|s| themed(s, &selection.theme))
+    };
     let elapsed = (now_ms() - start).max(0.0);
     if result.is_ok() {
         RENDER_MS.set(elapsed);
