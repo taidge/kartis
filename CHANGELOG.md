@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Browse the redesigned chart explorer with updated colors, simpler navigation and keyboard shortcuts.
+- Chart geometry now comes from `glory-style`. Chart interactions share checkpoints across updates.
+- Update applications that pass widgets into Kartis to Glory 0.14.2. The native example uses Apace 0.6.1 and the showcase uses Sapid 0.14.0 from crates.io.
+
 ## 0.13.0
 
 - Chart widgets and demos use Glory 0.13.0 from crates.io. Native tests use Apace 0.6.0. Update both Kartis and Glory when passing Glory widgets into Kartis.

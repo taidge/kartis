@@ -97,9 +97,9 @@ jobs:
             git -C "$1" fetch --quiet --depth 1 "https://github.com/glory-rs/$1" "$2"
             git -C "$1" -c core.symlinks=true checkout --quiet --detach FETCH_HEAD
           }
-          checkout_engine apace 391d8c8eca44198b3fafd3825c6dd458092eb7b4
-          checkout_engine takia af493f08699cc01d617eca5f1c2ba80c584721b7
-          checkout_engine wingy 898b18c349db2fd2def227aad3c7be62dc663c4f
+          checkout_engine apace 28238e3675f7198c0b2c0f7f7ffbce1fea421f23
+          checkout_engine takia ffe368928eaa63bfe0daba7d87100099b3dc345d
+          checkout_engine wingy 55caeccb369082453cf121d110b125b1e5386e2c
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: '1.99.0'

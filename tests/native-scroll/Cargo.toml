@@ -14,7 +14,7 @@ path = "trackpad.rs"
 
 [dev-dependencies]
 kartis = { path = "../.." }
-glory = { version = "0.14.0", default-features = false, features = ["apace-shell-cpu"] }
+glory = { version = "0.14.2", default-features = false, features = ["apace-shell-cpu"] }
 apace-dom = { path = "../../../apace/crates/dom", default-features = false }
 apace-traits = { path = "../../../apace/crates/traits", default-features = false }
 

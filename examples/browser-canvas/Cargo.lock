@@ -40,9 +40,9 @@ dependencies = [
 
 [[package]]
 name = "glory-style"
-version = "0.14.0"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d031e7a268b4ee21cc56325e75c372f3dbc20d56b0b1c62b2a827d90caa5ae6"
+checksum = "1bee09304378ec3b61016ad6c2ba0c3cf9029107650619097cff8643ef75d6e4"
 
 [[package]]
 name = "js-sys"
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "kartis"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "glory-style",
  "libm",
