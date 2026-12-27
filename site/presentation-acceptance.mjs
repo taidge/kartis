@@ -53,7 +53,7 @@ export async function checkBrowserPresentation(page, select, settle) {
       await choose(option('tooltip-style'), 'light');
       await hover();
       assert.match(await tip.textContent(), /^-?\d+\.\d{2}$/);
-      assert.equal(await tip.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(251, 253, 248)');
+      assert.equal(await tip.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(249, 251, 255)');
       await choose(option('tooltip-content'), 'hidden');
       await hover();
       await tip.waitFor({state:'hidden'});

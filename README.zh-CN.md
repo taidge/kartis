@@ -26,7 +26,7 @@ cargo run --example gallery
 
 ```toml
 [dependencies]
-kartis = { version = "0.14.0", default-features = false }
+kartis = { version = "0.14.1", default-features = false }
 ```
 
 在仓库根目录运行 `cargo run --no-default-features --example offline_svg > chart.svg` 即可查看[离线示例](examples/offline_svg.rs)。布局、SVG、命中测试和文本测量与交互图表共用场景模型，以及 `glory-render` 和 `glory-style` 中的类型。

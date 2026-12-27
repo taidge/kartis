@@ -183,7 +183,7 @@ dependencies = [
 
 [[package]]
 name = "kartis"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "glory",
  "glory-style",
@@ -196,7 +196,7 @@ dependencies = [
 
 [[package]]
 name = "kartis-site"
-version = "0.14.0"
+version = "0.14.1"
 dependencies = [
  "glory",
  "js-sys",

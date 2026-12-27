@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0
+## 0.14.1
 
 - Browse the redesigned chart explorer with updated colors, simpler navigation and keyboard shortcuts.
 - Chart geometry now comes from `glory-style`. Chart interactions share checkpoints across updates.

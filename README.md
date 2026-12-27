@@ -31,7 +31,7 @@ runtime, widgets and browser bindings out of the normal dependency graph.
 
 ```toml
 [dependencies]
-kartis = { version = "0.14.0", default-features = false }
+kartis = { version = "0.14.1", default-features = false }
 ```
 
 Run the [offline example](examples/offline_svg.rs) from this checkout with
