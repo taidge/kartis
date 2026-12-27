@@ -72,7 +72,9 @@ fn rgb(c: Color) -> Rgb {
     (c.0, c.1, c.2)
 }
 fn neutral(c: Color) -> bool {
-    c.0.max(c.1).max(c.2) - c.0.min(c.1).min(c.2) < 8 || rgb(c) == (108, 117, 124)
+    c.0.max(c.1).max(c.2) - c.0.min(c.1).min(c.2) < 8
+        || rgb(c) == rgb(super::AXIS)
+        || rgb(c) == rgb(super::GRID)
 }
 
 const OKABE_ITO: &[Color] = &[
@@ -97,8 +99,12 @@ const EDITORIAL: &[Color] = &[
     Color(122, 111, 155, 255),
 ];
 
-pub(crate) fn swatches(kind: &str, palette: &str) -> Vec<String> {
-    let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2);
+pub(crate) fn swatches(kind: &str, settings: &Settings, dark: bool) -> Vec<String> {
+    let palette = settings.get("palette");
+    let hex = |c: Color| {
+        let c = if dark { super::dark_ink(c) } else { c };
+        format!("#{:02x}{:02x}{:02x}", c.0, c.1, c.2)
+    };
     let continuous = matches!(
         kind,
         "heatmap" | "calendar" | "time-range" | "choropleth" | "contour" | "density"
@@ -117,28 +123,21 @@ pub(crate) fn swatches(kind: &str, palette: &str) -> Vec<String> {
                 .filter_map(|t| scheme.sample(t).ok().map(hex))
                 .collect();
         }
-        return vec![
-            "#eaf4ec".into(),
-            "#9fd0be".into(),
-            "#4ca593".into(),
-            "#227e77".into(),
-            "#154b47".into(),
-        ];
+        let (from, to) = ramp(kind, settings);
+        return (0..5)
+            .map(|i| {
+                let channel =
+                    |n: usize| (from[n] + (to[n] - from[n]) * f64::from(i) / 4.).round() as u8;
+                hex(Color(channel(0), channel(1), channel(2), 255))
+            })
+            .collect();
     }
     let colors: &[Color] = match palette {
         "tableau10" => CategoricalColorScheme::Tableau10.palette(),
         "dark2" => CategoricalColorScheme::Dark2.palette(),
         "okabe-ito" => OKABE_ITO,
         "editorial" => EDITORIAL,
-        _ => {
-            return vec![
-                "#227e77".into(),
-                "#e88956".into(),
-                "#717fbb".into(),
-                "#d3ad4e".into(),
-                "#5aa5ba".into(),
-            ];
-        }
+        _ => super::SERIES,
     };
     colors.iter().take(6).copied().map(hex).collect()
 }
@@ -151,19 +150,9 @@ struct Ordinal {
 impl Ordinal {
     fn from_colors(colors: &'static [Color]) -> Self {
         let mut mapping = BTreeMap::new();
-        // These are the authored theme colors in config(). Both source palettes assign
-        // the first series slot zero, regardless of sample order or visibility.
-        for (i, color) in [
-            (34, 126, 119),
-            (232, 137, 86),
-            (113, 127, 187),
-            (211, 173, 78),
-            (90, 165, 186),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            mapping.insert(color, colors[i]);
+        // Preserve series order even when a layer hides the first series.
+        for (i, color) in super::SERIES.iter().enumerate() {
+            mapping.insert(rgb(*color), colors[i]);
         }
         for (i, c) in CategoricalColorScheme::Nivo.palette().iter().enumerate() {
             mapping.insert(rgb(*c), colors[i]);
@@ -194,12 +183,12 @@ impl Ordinal {
 fn ramp(kind: &str, settings: &Settings) -> ([f64; 3], [f64; 3]) {
     match kind {
         "choropleth" => ([230., 240., 250.], [40., 120., 190.]),
-        "contour" => ([217., 239., 226.], [19., 119., 122.]),
+        "contour" => ([211., 243., 255.], [35., 89., 210.]),
         "density" => ([240., 229., 214.], [147., 106., 170.]),
         "heatmap" if settings.get("highColor") == "berry" => {
-            ([234., 244., 236.], [160., 58., 106.])
+            ([232., 242., 255.], [160., 58., 106.])
         }
-        "heatmap" | "time-range" => ([234., 244., 236.], [34., 126., 119.]),
+        "heatmap" | "time-range" => ([232., 242., 255.], [51., 99., 247.]),
         _ => ([235., 244., 251.], [31., 99., 171.]),
     }
 }

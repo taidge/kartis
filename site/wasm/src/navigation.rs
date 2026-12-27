@@ -329,8 +329,20 @@ fn filter() -> Result<(), JsValue> {
         }
     }
     element("result-count")?.set_text_content(Some(&count.to_string()));
-    element("category-label")?.set_text_content(Some(&format!("{category} ")));
+    element("category-label")?.set_text_content(Some(if query.is_empty() {
+        "Chart library"
+    } else {
+        "Search results"
+    }));
+    hidden("nav-empty", count != 0)?;
+    update_gallery_link()?;
     hidden("no-results", count != 0)
+}
+
+fn update_gallery_link() -> Result<(), JsValue> {
+    let active =
+        STATE.with_borrow(|s| s.current.is_none() && s.query.is_empty() && s.category == ALL);
+    element("all-charts")?.set_attribute("aria-current", if active { "page" } else { "false" })
 }
 
 fn to_gallery_if_needed() -> Result<(), JsValue> {
@@ -429,6 +441,7 @@ pub(crate) fn selected(slug: Option<&str>, push_history: bool) -> Result<(), JsV
             keyed(&format!("nav-{chart}"))?.set_attribute("aria-current", "true")?;
         }
     }
+    update_gallery_link()?;
     set_menu(false)?;
     if let Some(chart) = slug {
         let nav = element("chart-nav")?;
@@ -507,8 +520,52 @@ pub(crate) fn install() -> Result<(), JsValue> {
         keyed(&format!("filter-{i}"))?.set_attribute("data-category", category)?;
     }
     element("type-count")?.set_text_content(Some(&KINDS.len().to_string()));
+    element("category-title")?.set_attribute("aria-live", "polite")?;
+    for (key, title) in [("grid-view", "Grid view"), ("list-view", "List view")] {
+        let control = element(key)?;
+        control.set_attribute("title", title)?;
+        control.set_attribute("aria-controls", "catalog-grid")?;
+        control.set_attribute(
+            "aria-pressed",
+            if key == "grid-view" { "true" } else { "false" },
+        )?;
+        page::listen(control.as_ref(), "click", move |_| {
+            let list = key == "list-view";
+            element("catalog-grid")?
+                .class_list()
+                .toggle_with_force("list-view", list)?;
+            element("grid-view")?
+                .set_attribute("aria-pressed", if list { "false" } else { "true" })?;
+            element("list-view")?.set_attribute("aria-pressed", if list { "true" } else { "false" })
+        })?;
+    }
+    page::listen(element("all-charts")?.as_ref(), "click", |_| {
+        element("search")?
+            .dyn_into::<HtmlInputElement>()?
+            .set_value("");
+        STATE.with_borrow_mut(|s| s.query.clear());
+        choose_category(ALL)?;
+        element("collection")?.scroll_into_view();
+        Ok(())
+    })?;
     filter()?;
     let search = element("search")?.dyn_into::<HtmlInputElement>()?;
+    page::listen(search.as_ref(), "keydown", |raw| {
+        let event = raw.dyn_into::<KeyboardEvent>()?;
+        if event.key() == "Enter"
+            && !event.is_composing()
+            && STATE.with_borrow(|s| !s.query.is_empty())
+            && let Some(item) = document().query_selector("#chart-nav button:not([hidden])")?
+            && let Some(slug) = item.get_attribute("data-slug")
+        {
+            event.prevent_default();
+            page::navigate(Some(&slug), true)?;
+            let heading = element("chart-title")?;
+            heading.set_tab_index(-1);
+            heading.focus()?;
+        }
+        Ok(())
+    })?;
     let search_value = search.clone();
     page::listen(search.as_ref(), "input", move |_| {
         STATE.with_borrow_mut(|s| s.query = search_value.value().trim().to_lowercase());

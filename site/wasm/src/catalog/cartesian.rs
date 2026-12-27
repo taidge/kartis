@@ -141,9 +141,9 @@ fn lines(seed: u32) -> Vec<Series> {
                         let x = f64::from(i);
                         Point::new(
                             x,
-                            24. + x * (1.6 - j as f64 * 0.5)
-                                + (x * 0.65 + phase(seed) + j as f64).sin() * 8.
-                                + j as f64 * 7.,
+                            21. + x * (2.25 - j as f64 * 1.3)
+                                + (x * 0.83 + phase(seed) + j as f64 * 1.9).sin() * 10.
+                                + (x * 1.53 - phase(seed) + j as f64).cos() * 5.,
                         )
                     })
                     .collect(),
@@ -869,11 +869,11 @@ pub(super) fn sample_with_custom(
                         padding: if variant == "spaced" { 0.4 } else { 0.1 },
                         square: variant == "square",
                         domain: Some([0., 64.]),
-                        low: Color(234, 244, 236, 255),
+                        low: Color(232, 242, 255, 255),
                         high: if settings.get("highColor") == "berry" {
                             Color(160, 58, 106, 255)
                         } else {
-                            Color(34, 126, 119, 255)
+                            SERIES[0]
                         },
                         labels: settings.get("cellLabels") == "show",
                         ..Default::default()
@@ -1084,7 +1084,7 @@ pub(super) fn sample_with_custom(
                         CalendarWeekday::Monday
                     },
                     colors: ColorScaleOptions {
-                        colors: vec![Color(234, 244, 236, 255), Color(34, 126, 119, 255)],
+                        colors: vec![Color(232, 242, 255, 255), SERIES[0]],
                         ..Default::default()
                     },
                     ..Default::default()

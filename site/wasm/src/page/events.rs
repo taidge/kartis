@@ -79,14 +79,7 @@ pub(super) fn set_auto(enabled: bool) -> Result {
             "Automatically load a new dataset every 2.8 seconds"
         },
     )?;
-    text(
-        "auto-demo",
-        if enabled {
-            "Pause updates"
-        } else {
-            "Auto-update data"
-        },
-    )?;
+    text("auto-demo", if enabled { "Pause" } else { "Auto update" })?;
     refresh_timers()
 }
 pub(super) fn start_home_updates() -> Result {

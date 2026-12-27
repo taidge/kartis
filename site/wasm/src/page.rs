@@ -30,6 +30,9 @@ thread_local! {
     static CODE_MODE: Cell<&'static str> = const { Cell::new("core") };
 }
 
+pub(crate) fn is_overview() -> bool {
+    !DETAIL.get()
+}
 fn window() -> Window {
     web_sys::window().expect("browser window")
 }

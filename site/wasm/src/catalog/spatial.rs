@@ -74,7 +74,7 @@ pub(super) fn sample(
                         concat!(
                             "let mut map = geographic_map_layout(&config, &regions, &GeoMapOptions { projection: GeoProjection::",
                             stringify!($name),
-                            ", fill: Some(Color(220, 235, 231, 255)), ..Default::default() })?;\n",
+                            ", fill: Some(Color(213, 229, 250, 255)), ..Default::default() })?;\n",
                             "map.add_graticule(&GeoGraticuleOptions { step_minor: [30., 30.], ..Default::default() }, &GeoStreamOptions { behind: true, ..Default::default() })?;\n",
                             "map.add_symbols(&cities, &GeoSymbolOptions { domain: Some([0., 50.]), radius_range: [4., 14.], ..Default::default() })?;\n",
                             "let scene = map.scene;"
@@ -142,7 +142,7 @@ pub(super) fn sample(
                     &source,
                     &GeoMapOptions {
                         projection,
-                        fill: Some(Color(220, 235, 231, 255)),
+                        fill: Some(Color(213, 229, 250, 255)),
                         ..Default::default()
                     },
                 )?;
@@ -199,7 +199,7 @@ pub(super) fn sample(
                     .diagram(
                         c,
                         &DelaunayDiagramOptions {
-                            triangle_fill: (variant != "wire").then_some(Color(34, 126, 119, 35)),
+                            triangle_fill: (variant != "wire").then_some(Color(51, 99, 247, 35)),
                             site_color: c.theme.color(1),
                             site_radius: if settings.get("siteRadius") == "small" {
                                 2.
@@ -226,7 +226,7 @@ pub(super) fn sample(
                             "Delaunay::new(sites)?.diagram(&config, &DelaunayDiagramOptions { labels: true, ..options })?.scene"
                         }
                         _ => {
-                            "Delaunay::new(sites)?.diagram(&config, &DelaunayDiagramOptions { triangle_fill: Some(Color(34, 126, 119, 35)), ..options })?.scene"
+                            "Delaunay::new(sites)?.diagram(&config, &DelaunayDiagramOptions { triangle_fill: Some(Color(51, 99, 247, 35)), ..options })?.scene"
                         }
                     },
                 )
@@ -362,7 +362,7 @@ pub(super) fn sample(
                             cap: StrokeCap::Butt,
                         }),
                         colors: ColorScaleOptions {
-                            colors: vec![Color(217, 239, 226, 255), Color(19, 119, 122, 255)],
+                            colors: vec![Color(211, 243, 255, 255), Color(35, 89, 210, 255)],
                             domain: Some([0., 80.]),
                             ..Default::default()
                         },
