@@ -97,12 +97,12 @@ jobs:
             git -C "$1" fetch --quiet --depth 1 "https://github.com/glory-rs/$1" "$2"
             git -C "$1" -c core.symlinks=true checkout --quiet --detach FETCH_HEAD
           }
-          checkout_engine apace 28238e3675f7198c0b2c0f7f7ffbce1fea421f23
-          checkout_engine takia ffe368928eaa63bfe0daba7d87100099b3dc345d
+          checkout_engine apace b648c0f7c5a9fb34a2b9b407c65739bf8269debc
+          checkout_engine takia e00e513add8b7a59cc9e81860f2a8b47d1951acf
           checkout_engine wingy 55caeccb369082453cf121d110b125b1e5386e2c
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: '1.99.0'
+          toolchain: '1.100.0'
       - run: cargo test --locked --test trackpad
         working-directory: kartis/tests/native-scroll
 

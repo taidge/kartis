@@ -31,13 +31,13 @@ runtime, widgets and browser bindings out of the normal dependency graph.
 
 ```toml
 [dependencies]
-kartis = { version = "0.14.1", default-features = false }
+kartis = { version = "0.15.0", default-features = false }
 ```
 
 Run the [offline example](examples/offline_svg.rs) from this checkout with
 `cargo run --no-default-features --example offline_svg > chart.svg`. Layouts, SVG,
 hit testing and text measurement use the same scene and the same `glory-style::graphic`
-types as interactive charts with Glory 0.14.
+types as interactive charts with Glory 0.15.
 
 - `widget` and `delaunay` are enabled by default. Enable either independently.
 - `raster` enables CPU image export. Combine it with `widget` for `RasterSurface` and `raster_chart`.

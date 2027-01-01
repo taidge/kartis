@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0
+
+- Update applications that share chart widgets and geometry with Kartis to Glory and glory-style 0.15.
+- The showcase uses Sapid 0.15.1. The native example and scroll tests use Apace 0.7.0 and require Rust 1.100.
+- The Kartis library continues to support Rust 1.99.
+
 ## 0.14.1
 
 - Browse the redesigned chart explorer with updated colors, simpler navigation and keyboard shortcuts.
